@@ -206,15 +206,8 @@ jobs:
       - run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          # --refmap=: no origin/gh-pages. mike refuses to commit when that ref is unrelated to the
-          # local branch, which the switch below and every single-commit publish make it.
-          git fetch -q --no-tags --depth=1 --refmap= origin gh-pages:gh-pages
+          git fetch -q --no-tags --depth=1 origin gh-pages:gh-pages
           mkdir out && git rev-parse gh-pages > out/base
-          # One-time switch from the unversioned site: mike starts from an empty tree. Delete after
-          # the first publish.
-          if ! git cat-file -e gh-pages:versions.json 2>/dev/null; then
-            git branch -qf gh-pages "$(git commit-tree "$(git mktree </dev/null)" -m 'docs: switch to mike')"
-          fi
           mike deploy --alias-type copy dev
           # Prereleases (vX.Y.Z-rc.N) get no docs of their own: dev covers them.
           tag=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/||' |

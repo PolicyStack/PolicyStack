@@ -34,6 +34,15 @@ var catalogs = map[string]string{
 	"redhat-marketplace":  "registry.redhat.io/redhat/redhat-marketplace-index",
 }
 
+// mceChannels maps an advanced-cluster-management channel to the multicluster-engine channel its
+// MultiClusterHub operator subscribes to: the channel constant in stolostron/multiclusterhub-operator
+// pkg/multiclusterengine/multiclusterengine.go on branches release-2.16 and release-2.17. The two
+// version lines realigned at 2.17, so read each new ACM release's row from that file.
+var mceChannels = map[string]string{
+	"release-2.16": "stable-2.11",
+	"release-2.17": "stable-2.17",
+}
+
 // minorSuffix reads the OpenShift minor from a channel name such as stable-4.20.
 var minorSuffix = regexp.MustCompile(`-(\d+\.\d+)$`)
 
@@ -61,8 +70,9 @@ type Cluster struct {
 }
 
 // Generate renders the fleet files in opts.FixturesDir named in names, or every one when names is
-// empty, as run.Run does, and returns Build's output for them.
-func Generate(ctx context.Context, opts run.Options, names []string, extra []Package) ([]byte, error) {
+// empty, as run.Run does, and returns Build's output for them. Each hub file is also rendered with
+// the acm and gitops elements on: the bootstrap installs both from the mirror before they are.
+func Generate(ctx context.Context, opts run.Options, names []string, extra []Package, warn io.Writer) ([]byte, error) {
 	fleet, err := fixtures.LoadDir(opts.FixturesDir)
 	if err != nil {
 		return nil, err
@@ -93,44 +103,75 @@ func Generate(ctx context.Context, opts run.Options, names []string, extra []Pac
 	opts.ExtraValues = append(slices.Clip(opts.ExtraValues), unmap)
 	opts.RenderDir = filepath.Join(dir, "render")
 	opts.Only = []string{"RENDER000", "POLICY050"}
-	targets := slices.Compact(slices.Sorted(slices.Values(names)))
-	if len(targets) == 0 {
-		targets = []string{""}
+	render := func(o run.Options, targets []string) error {
+		if len(targets) == 0 {
+			targets = []string{""}
+		}
+		for _, n := range targets {
+			o.Cluster = n
+			res, err := run.Run(ctx, o)
+			if err != nil {
+				return err
+			}
+			if res.Errors > 0 {
+				var b bytes.Buffer
+				_ = (reporter.Pretty{NoColor: true}).Write(&b, res.Findings)
+				return fmt.Errorf("render failed:\n%s", b.String())
+			}
+		}
+		return nil
 	}
-	for _, n := range targets {
-		opts.Cluster = n
-		res, err := run.Run(ctx, opts)
-		if err != nil {
+	if err := render(opts, slices.Compact(slices.Sorted(slices.Values(names)))); err != nil {
+		return nil, err
+	}
+
+	rels := make([]string, len(fleet))
+	var hubs []string
+	for i, fc := range fleet {
+		if rels[i], err = filepath.Rel(filepath.Clean(opts.FixturesDir), fc.SourceFile); err != nil {
 			return nil, err
 		}
-		if res.Errors > 0 {
-			var b bytes.Buffer
-			_ = (reporter.Pretty{NoColor: true}).Write(&b, res.Findings)
-			return nil, fmt.Errorf("render failed:\n%s", b.String())
+		if filepath.Dir(rels[i]) == "hubs" {
+			hubs = append(hubs, fc.Name)
+		}
+	}
+	// Ranked last and only for hub files, so a spoke never gets the hub's operators.
+	hubOpts := opts
+	hubOpts.RenderDir = filepath.Join(dir, "hubs-render")
+	if len(hubs) > 0 {
+		on := filepath.Join(dir, "hub-bootstrap.yaml")
+		if err := os.WriteFile(on, []byte("stack:\n  acm:\n    enabled: true\n  gitops:\n    enabled: true\n"), 0o600); err != nil {
+			return nil, err
+		}
+		hubOpts.ExtraValues = append(slices.Clip(opts.ExtraValues), on)
+		if err := render(hubOpts, slices.Compact(slices.Sorted(slices.Values(hubs)))); err != nil {
+			return nil, err
 		}
 	}
 
 	clusters := make([]Cluster, 0, len(fleet))
-	for _, fc := range fleet {
-		rel, err := filepath.Rel(filepath.Clean(opts.FixturesDir), fc.SourceFile)
-		if err != nil {
-			return nil, err
-		}
-		files, err := filepath.Glob(filepath.Join(opts.RenderDir, strings.TrimSuffix(rel, ".yaml"), "*.yaml"))
-		if err != nil {
-			return nil, err
-		}
+	for i, fc := range fleet {
 		c := Cluster{Name: fc.Name, Version: fc.Version, Channel: fc.Channel}
-		for _, f := range files {
-			data, err := os.ReadFile(f)
+		renderDirs := []string{opts.RenderDir}
+		if filepath.Dir(rels[i]) == "hubs" {
+			renderDirs = append(renderDirs, hubOpts.RenderDir)
+		}
+		for _, rd := range renderDirs {
+			files, err := filepath.Glob(filepath.Join(rd, strings.TrimSuffix(rels[i], ".yaml"), "*.yaml"))
 			if err != nil {
 				return nil, err
 			}
-			c.Rendered = append(append(c.Rendered, "\n---\n"...), data...)
+			for _, f := range files {
+				data, err := os.ReadFile(f)
+				if err != nil {
+					return nil, err
+				}
+				c.Rendered = append(append(c.Rendered, "\n---\n"...), data...)
+			}
 		}
 		clusters = append(clusters, c)
 	}
-	return Build(clusters, extra)
+	return Build(clusters, extra, warn)
 }
 
 // imageSetConfiguration is the part of oc-mirror's mirror.openshift.io/v2alpha1 schema Build writes.
@@ -219,8 +260,10 @@ type operatorPolicy struct {
 // default, the platform channels spanning the lowest to the highest version. Pinned versions and
 // startingCSV bound an operator channel the same way, with no upper bound while any subscription to
 // it pins none. A package subscribed without a channel gets the head of every channel, so it must
-// pin nothing, and no other subscription to it may name a channel.
-func Build(clusters []Cluster, extra []Package) ([]byte, error) {
+// pin nothing, and no other subscription to it may name a channel. Each advanced-cluster-management
+// channel adds the head of its multicluster-engine channel to the same catalog, unless extra names
+// multicluster-engine; a channel mceChannels does not know is written to warn and adds nothing.
+func Build(clusters []Cluster, extra []Package, warn io.Writer) ([]byte, error) {
 	releases := map[string]*versions{}
 	// catalog image -> package -> channel ("" for the default channel)
 	ops := map[string]map[string]map[string]*versions{}
@@ -298,6 +341,17 @@ func Build(clusters []Cluster, extra []Package) ([]byte, error) {
 	for minor := range minors {
 		for _, p := range extra {
 			use(catalogs["redhat-operators"]+":v"+minor, p.Name, p.Channel).unpinned = true
+		}
+	}
+	if !slices.ContainsFunc(extra, func(p Package) bool { return p.Name == "multicluster-engine" }) {
+		for _, catalog := range slices.Sorted(maps.Keys(ops)) {
+			for _, ch := range slices.Sorted(maps.Keys(ops[catalog]["advanced-cluster-management"])) {
+				if mce, ok := mceChannels[ch]; ok {
+					use(catalog, "multicluster-engine", mce).unpinned = true
+				} else {
+					_, _ = fmt.Fprintf(warn, "warning: %s: no known multicluster-engine channel for advanced-cluster-management channel %q, so multicluster-engine is left out: pass --package multicluster-engine:<channel>\n", catalog, ch)
+				}
+			}
 		}
 	}
 	for _, catalog := range slices.Sorted(maps.Keys(ops)) {

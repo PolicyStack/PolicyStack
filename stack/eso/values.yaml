@@ -17,6 +17,33 @@ stack:
       install:
         description: "Install and manage the External Secrets Operator"
 
+      # Installing the operator starts no controller. ExternalSecretsConfig cluster is what makes the
+      # operator deploy the external-secrets controller, webhook and cert controller into namespace
+      # external-secrets. See converters/config/external-secrets.yaml for the egress rule it carries.
+      config:
+        description: "Deploy the external-secrets controllers with egress to secret providers"
+        dependencies:
+          - name: install
+        templates:
+          external-secrets:
+            description: "ExternalSecretsConfig cluster allowing the controller all egress"
+            # Every rendered field is written out and the CRD defaults nothing under it, so the
+            # API server adds nothing mustonlyhave would report as drift
+            complianceType: mustonlyhave
+            # The ExternalSecretsConfig CRD only exists after the operator installs
+            waitForOperator: external-secrets
+
+      ready:
+        description: "Reports NonCompliant until the external-secrets controllers run"
+        # A status can only be observed, so this policy never enforces
+        remediationAction: inform
+        dependencies:
+          - name: config
+        templates:
+          external-secrets:
+            description: "ExternalSecretsConfig Ready and the controller, webhook and cert controller Deployments Available"
+            remediationAction: InformOnly
+
     # OperatorPolicy installing the External Secrets subscription
     operatorPolicies:
       external-secrets:

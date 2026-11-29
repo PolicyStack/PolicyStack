@@ -1,1 +1,8 @@
+{{- /*
+collector-rbac-removed renders only when a collect-<type>-logs role is neither in collectorRoles
+nor needed by forwardedLogTypes, so default values get no extra ConfigurationPolicy.
+*/ -}}
+{{- $l := .Values.stack.loki }}
+{{- $t := index $l.policies.forwarder.templates "collector-rbac-removed" }}
+{{- $_ := set $t "enabled" (and (eq (include "policy-library.enabled" $t) "true") (ne (include "loki.unlistedRoles" $l.config) "[]")) }}
 {{- include "policy-library.render" . -}}

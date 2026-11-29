@@ -39,6 +39,7 @@ nav = [
     { "ACS" = "elements/acs.md" },
     { "API Hardening" = "elements/api-hardening.md" },
     { "Compliance" = "elements/compliance.md" },
+    { "External Secrets" = "elements/eso.md" },
     { "File Integrity" = "elements/file-integrity.md" },
     { "Global Hub" = "elements/global-hub.md" },
     { "Logging" = "elements/logging.md" },

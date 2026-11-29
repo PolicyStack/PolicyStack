@@ -39,6 +39,10 @@ stack:
         templates:
           trust:
             description: "Registry CA ConfigMap and image config"
+          stale:
+            description: "Reports NonCompliant while config.registryCAs is empty and ConfigMap registry-cas, still trusted for image pulls, exists"
+            complianceType: mustnothave
+            remediationAction: InformOnly
 
       # Add config.trustedCA to the cluster trust bundle through ConfigMap trusted-cas (Proxy trustedCA)
       trusted-ca:
@@ -46,6 +50,10 @@ stack:
         templates:
           proxy:
             description: "trusted-cas ConfigMap and Proxy trustedCA"
+          stale:
+            description: "Reports NonCompliant while config.trustedCA is empty and ConfigMap trusted-cas, still in the trust bundle, exists"
+            complianceType: mustnothave
+            remediationAction: InformOnly
 
       # Own ConfigMap openshift-config-managed/mirrored-release-signatures with config.releaseSignatures. Renders only when that is set
       signatures:

@@ -9,7 +9,8 @@ stack:
   certManager:
     enabled: true
 
-  # External secret sync. Operator only until a ClusterSecretStore is configured.
+  # External Secrets Operator and its controllers. Nothing syncs until a SecretStore or
+  # ClusterSecretStore and ExternalSecrets for your provider are added.
   eso:
     enabled: true
 

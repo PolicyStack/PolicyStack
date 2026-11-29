@@ -55,7 +55,7 @@ Under `stack.acm.config`. Maps merge across layers; lists are replaced whole.
 | `observability.customMetrics` | Metrics collected on top of the default allowlist, written by template metrics. |  |
 | `observability.customMetrics.names` | Metric names | `[]` |
 | `observability.customMetrics.recordingRules` | Entries {record, expr}: expr is a PromQL query run on each managed cluster at every collection interval, and its result is sent to the hub as the metric named by record. | `[]` |
-| `addons` | Policy addon tuning, keyed by addon name. The shipped defaults raise the stock concurrency and rate limits, which are the usual bottleneck at scale. | 2 entries, below |
+| `addons` | Policy addon tuning, keyed by addon name. The shipped defaults raise the stock concurrency and rate limits, which are the usual bottleneck at scale. The addons policy writes them to each managed cluster's ManagedClusterAddOn on the hub: evaluationConcurrency, clientQPS and clientBurst as its policy-evaluation-concurrency, client-qps and client-burst annotations, requests and limits through a spec.configs reference to the AddOnDeploymentConfig of the same name. Each of the three numbers is 1-255: ACM ignores a larger one and keeps its own default (concurrency 2, QPS 30, burst 45). The policy only changes a ManagedClusterAddOn that already exists, so it never installs an addon. The reference overrides any default config set on the ClusterManagementAddOn for these addons. A spec.configs entry with another name already on a ManagedClusterAddOn is kept, and this reference is added next to it. Turning the policy on restarts both addons on every managed cluster. | 2 entries, below |
 
 <details><summary><code>addons</code> default</summary>
 

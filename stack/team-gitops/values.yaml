@@ -14,6 +14,11 @@ stack:
       # the ApplicationSet controller, `disableAdmin: true` disables the local admin user. Set
       # `false` to turn either back off; deleting the key leaves the live value in place.
       # Which clusters get which teams is decided by where you set this in the cascade.
+      # To remove a team, set its `enabled: false`, wait until Policy teams-team-gitops-<cluster> is
+      # Compliant, then delete the entry. This deletes the team's ArgoCD, and the operator removes
+      # that Argo CD instance; what its Applications deployed stays. Namespace <prefix>-<team>
+      # stays too; delete it by hand. Deleting the entry outright leaves the instance running,
+      # unmanaged.
       teams: {}
       # Applied to every team unless the team overrides them
       defaults:
@@ -64,3 +69,8 @@ stack:
         templates:
           instances:
             description: "Namespace and ArgoCD instance per team"
+
+          # Renders only when a team is enabled: false
+          instances-removed:
+            description: "Deletes the ArgoCD instance of each team set to enabled: false"
+            complianceType: mustnothave

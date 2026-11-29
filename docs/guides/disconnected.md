@@ -41,6 +41,16 @@ tools/validator/bin/policystack-validator imageset acm-dc2 prod-west-1 prod-west
 1.  Every fleet file in `fleet/` and `fleet/hubs/`.
 2.  Only the clusters this mirror serves, hub included. A name matches `fleet/<name>.yaml` and `fleet/hubs/<name>.yaml`. `--fleet-dir` reads another directory.
 
+Every fleet file needs `version` or `channel`, because the OpenShift minor tags the catalogs. The hub's file usually has neither yet: the [starter file](../start/install.md#add-the-hubs-fleet-file) holds only `revision`. Add one before you run `imageset`, and merge the same file later ([The hub](#the-hub), step 5):
+
+- **Hub not installed yet:** `version: <x.y.z>`, the release you will install. Only `version` adds a release to the image set (table below), and [The hub](#the-hub), step 1 installs from it. A file with only `channel` mirrors no release, so the install release would have to come from another fleet file's `version` or be added by hand.
+- **Hub already installed:** `channel: stable-<minor>`, the channel it runs on. A `version` here also mirrors that release, and upgrades the hub if it is newer than the one it runs.
+
+!!! note "The hub then shows an upgrade Policy"
+    The `upgrade` element ships enabled, so once that file merges it enforces `channel` as the hub's ClusterVersion `spec.channel`, and starts an upgrade when `version` is newer than the running release ([Fleet file reference](../reference/fleet.md)). That Policy is expected, not drift. On a hub already on that channel and release it changes nothing.
+
+Hub fleet files always get ACM, MCE and GitOps. The bootstrap installs ACM and GitOps from the mirror before the `acm` and `gitops` elements are on ([Installation](../start/install.md#hand-the-operators-to-policystack)), so `imageset` renders each file under `fleet/hubs/` a second time with both elements on and adds their packages. Spokes are rendered once, as they are. The channels come from the hub's layers, as they will be after handover. The bootstrap reads only the element defaults and the site layer, so if a hub layer changes the `acm` or `gitops` channel, also pass the default channel as `--package`.
+
 Each part of the output comes from the render:
 
 | Output | From |
@@ -48,7 +58,8 @@ Each part of the output comes from the render:
 | `platform.channels` | Each fleet file's `channel`, `stable-<minor>` when unset. `minVersion` and `maxVersion` are the lowest and highest `version` on that channel. A fleet file without `version` adds no release, and with no `version` at all there is no `platform` section. |
 | `platform.graph` | `true`, for your OSUS ([Update Service](#update-service)). |
 | `operators[].catalog` | The catalog each OperatorPolicy names before `global.catalogSources` renames it, `redhat-operators` becoming `registry.redhat.io/redhat/redhat-operator-index`. The tag is the cluster's OpenShift minor, from `version`, else from `channel`, so clusters on two minors get two catalogs. |
-| `packages` | Every OperatorPolicy the clusters render, except `mustnothave` ones, with its channel, which is also written as `defaultChannel`: oc-mirror rejects a catalog whose listed channels leave out the catalog's default. Pinned `versions` and `startingCSV` ([Operator versions](operators.md#pinning)) become the channel's `minVersion` and `maxVersion`, without `maxVersion` while any cluster leaves that operator unpinned on the channel. A subscription with no channel lists none, and oc-mirror takes the head of every channel. |
+| `packages` | Every OperatorPolicy the clusters render, except `mustnothave` ones, plus the hub packages above, with its channel, which is also written as `defaultChannel`: oc-mirror rejects a catalog whose listed channels leave out the catalog's default. Pinned `versions` and `startingCSV` ([Operator versions](operators.md#pinning)) become the channel's `minVersion` and `maxVersion`, without `maxVersion` while any cluster leaves that operator unpinned on the channel. A subscription with no channel lists none, and oc-mirror takes the head of every channel. |
+| `multicluster-engine` | Added beside each `advanced-cluster-management` channel, in the same catalog, at the head of the channel the MultiClusterHub operator subscribes MCE to. The pairing is hard-coded in that operator ([`pkg/multiclusterengine/multiclusterengine.go`](https://github.com/stolostron/multiclusterhub-operator/blob/release-2.17/pkg/multiclusterengine/multiclusterengine.go)): `release-2.16` pairs with `stable-2.11`, `release-2.17` with `stable-2.17`. MCE releases line up with ACM from 2.17. |
 
 The command exits 1 and prints only the error when:
 
@@ -59,20 +70,22 @@ The command exits 1 and prints only the error when:
 
 A package from a catalog OpenShift does not ship is left out and named in a comment at the top: its index image is unknown, so add that catalog by hand.
 
+An ACM channel the command has no MCE pairing for, such as a newer release, prints a warning on stderr and leaves `multicluster-engine` out; the exit code stays 0. Read the channel from the operator source above for that release and pass it as `--package multicluster-engine:<channel>`. A `--package multicluster-engine` always replaces the derived channel.
+
 Three things the render cannot see. Add them before you mirror:
 
-- **Packages no element names.** An operator that installs others, such as ACM installing `multicluster-engine`, Global Hub installing `amq-streams`, or ODF's `odf-operator` pulling in `ocs-operator`, `mcg-operator` and more. Take the list from the product's disconnected docs and pass each as `--package <name>[:<channel>]`, repeated. It joins `redhat-operators` at every minor in the output; without a channel, oc-mirror takes the head of every channel:
+- **Packages no element names.** An operator that installs others, such as Global Hub installing `amq-streams`, or ODF's `odf-operator` pulling in `ocs-operator`, `mcg-operator` and more. ACM's `multicluster-engine` is the exception, added for you (above). Take the list from the product's disconnected docs and pass each as `--package <name>[:<channel>]`, repeated. It joins `redhat-operators` at every minor in the output; without a channel, oc-mirror takes the head of every channel:
 
     ```sh
     tools/validator/bin/policystack-validator imageset \
-      --package multicluster-engine:stable-2.12 --package ocs-operator --package mcg-operator \
+      --package ocs-operator --package mcg-operator \
       acm-dc2 prod-west-1 prod-west-2 > imageset-config.yaml
     ```
 
 - **Architectures.** oc-mirror mirrors `amd64` unless `platform.architectures` says otherwise.
 - **The old minor, during a minor upgrade.** The tag follows the fleet file's `version`, the release it targets. Once the bump to 4.21 merges, the output has only `v4.21`, while the clusters still use the `v4.20` catalog until you switch them ([Changing the site data](#changing-the-site-data)). Keep the previous run's `v4.20` block until every cluster has moved.
 
-The output for a hub that enables `acm` and `gitops` and spokes that enable `metallb`, run with the `--package` above but without the ODF packages, after adding `architectures` by hand:
+The output for a hub on the shipped hub layer, which enables no element, and spokes that enable `metallb`, run without `--package`, after adding `architectures` by hand:
 
 ```yaml
 # imageset-config.yaml
@@ -89,7 +102,7 @@ mirror:
   operators:
     - catalog: registry.redhat.io/redhat/redhat-operator-index:v4.20
       packages:
-        - name: advanced-cluster-management
+        - name: advanced-cluster-management # (4)!
           defaultChannel: release-2.17
           channels:
             - name: release-2.17
@@ -97,10 +110,10 @@ mirror:
           defaultChannel: stable
           channels:
             - name: stable
-        - name: multicluster-engine # (4)!
-          defaultChannel: stable-2.12
+        - name: multicluster-engine # (5)!
+          defaultChannel: stable-2.17
           channels:
-            - name: stable-2.12
+            - name: stable-2.17
         - name: openshift-gitops-operator
           defaultChannel: latest
           channels:
@@ -110,7 +123,8 @@ mirror:
 1.  The graph needs both ends of an upgrade: the CVO finds no update from a release that is not in it. Before a `version` bump merges, the clusters still run the old release, so lower `minVersion` to the oldest release a cluster runs. A target outside the range is not in your OSUS graph either, so its bump waits at the guard ([Update Service](#update-service)).
 2.  Mirrors the graph data your OSUS serves, and makes oc-mirror write an `updateService.yaml` for it, whose two values go in `stack.updateService.config` ([Update Service](#update-service)).
 3.  Added by hand. The payload architecture your clusters run (`amd64` in oc-mirror is the `x86_64` release tag). Clusters the hub builds with `hypershift` or `hive` run `multi`, `siteconfig` clusters run `amd64` ([Clusters the hub builds](#clusters-the-hub-builds)). Imported clusters keep the payload they were installed with. List both when you have both.
-4.  From `--package`. ACM installs it itself, so no element lists it. Mirror the channel that pairs with your ACM release: `stable-2.12` for ACM 2.17 (ACM release notes).
+4.  With `openshift-gitops-operator`, from the hub's second render: the hub layer leaves `acm` and `gitops` off, but the bootstrap installs both.
+5.  Derived from `release-2.17`: the MultiClusterHub operator of ACM 2.17 subscribes MCE to `stable-2.17`.
 
 ### PolicyStack releases
 
@@ -205,7 +219,7 @@ stack:
 3.  The `yq` output. Applied as is, with `musthave`: the listed fields are set and nothing else on the object is touched ([ACM policies in brief](../concepts/acm.md#configurationpolicy)).
 4.  The mirror registry's CA, keyed by host. A ConfigMap key cannot contain `:`, so OpenShift reads `..` as the port separator.
 5.  CAs of your other internal HTTPS servers: Git, Helm, OSUS, the RHCOS image server.
-6.  The `remediations` element restricts which registries the cluster may pull from. It only takes effect where it is enabled, and then blocks every registry not listed, the mirror included. Keep the source registries: pods still reference images by their source name and the mirror sets redirect the pull. Lists replace across layers ([Merge rules](../concepts/values.md#merge-rules)), so restate the element's defaults.
+6.  The `remediations` element restricts which registries the cluster may pull from. It only takes effect where it is enabled, and then adds these registries to the cluster's allowlist, which blocks every registry not on it, the mirror included. Keep the source registries: pods still reference images by their source name and the mirror sets redirect the pull. Lists replace across layers ([Merge rules](../concepts/values.md#merge-rules)), so restate the element's defaults. The element only adds: a registry you take out of either list later stays allowed and the Policy stays Compliant. The revoke command is in [`stack/remediations/README.md`](https://github.com/PolicyStack/PolicyStack/blob/main/stack/remediations/README.md#settings).
 7.  Your OSUS graph URL ([Update Service](#update-service)). The `upgrade` element ships enabled, so this repoints every standalone cluster that lists the layer, the hub included, at once.
 
 !!! info "registryCAs or trustedCA"
@@ -269,11 +283,21 @@ The hub needs the mirrored catalog before PolicyStack exists to apply it, becaus
 
 3. [Install the operators](../start/install.md#install-the-operators), adding the site layer with `-f values/datacenters/dc2.yaml`. Its `global.catalogSources` points the ACM and GitOps Subscriptions at the mirrored catalog.
 4. [Install PolicyStack](../start/install.md#install-policystack) with `--set gitRepo=<your internal Git URL>`, once Argo CD can reach Git ([Before you start](#before-you-start)).
-5. List `datacenters/dc2.yaml` in the hub's fleet file, `fleet/hubs/<hubName>.yaml` (`hubName` is the name you installed the hub with, [Hub file](../reference/fleet.md#hub-file)). The `disconnected` element then enforces the same objects by name, so ACM manages the ones you applied instead of creating copies. If they differ from `clusterResources`, the Policy changes them to match.
+5. List `datacenters/dc2.yaml` in the hub's fleet file, `fleet/hubs/<hubName>.yaml` (`hubName` is the name you installed the hub with, [Hub file](../reference/fleet.md#hub-file)), with the `version` or `channel` you mirrored for ([What to mirror](#what-to-mirror)). The `disconnected` element then enforces the same objects by name, so ACM manages the ones you applied instead of creating copies. If they differ from `clusterResources`, the Policy changes them to match.
+
+    ```yaml
+    # fleet/hubs/acm-dc2.yaml
+    revision: main
+    channel: stable-4.20
+    valueFiles:
+      - datacenters/dc2.yaml
+      - topologies/single-node.yaml
+      - topologies/hub.yaml
+    ```
 
 ## What the element applies
 
-Every policy is on; turn one off with `policies.<policy>.enabled: false`. With empty input, `resources`, `registry-ca` and `trusted-ca` apply nothing; the Policy stays, Compliant. `signatures` renders only when `releaseSignatures` is set.
+Every policy is on; turn one off with `policies.<policy>.enabled: false`. With empty input, `resources`, `registry-ca` and `trusted-ca` apply nothing. `resources` then checks nothing, which the validator fails (POLICY082). `registry-ca` and `trusted-ca` then run only their `stale` check, which never changes the cluster (`InformOnly`): NonCompliant while ConfigMap `registry-cas` or `trusted-cas`, left from an earlier value and still trusted, exists ([Changing the site data](#changing-the-site-data)). `signatures` renders only when `releaseSignatures` is set.
 
 | Policy | Applies |
 |---|---|
@@ -291,7 +315,7 @@ Every policy is on; turn one off with `policies.<policy>.enabled: false`. With e
     A Proxy pointing at a ConfigMap other than `user-ca-bundle` is repointed, and its CAs leave the trust bundle. Copy them into `config.trustedCA` first.
 
 ??? info "Turning trusted-ca off"
-    Turning `trusted-ca` off or emptying `config.trustedCA` leaves the Proxy on a stale `trusted-cas`, still trusted. Clean up by hand:
+    Turning `trusted-ca` off or emptying `config.trustedCA` leaves the Proxy on a stale `trusted-cas`, still trusted. After emptying, the policy's `stale` check reports it NonCompliant until both commands below have run. Turning the policy off removes the check with it. Clean up by hand:
 
     ```sh
     oc patch proxy/cluster --type merge -p '{"spec":{"trustedCA":{"name":"user-ca-bundle"}}}' # (1)!
@@ -302,7 +326,7 @@ Every policy is on; turn one off with `policies.<policy>.enabled: false`. With e
 
 ## Changing the site data
 
-No template sets `pruneObjectBehavior` (ACM's setting that deletes what a policy created once the policy goes, [Removal and pruning](../concepts/removal.md)). So an object dropped from `clusterResources`, a policy turned off, or the element disabled stays on the cluster: an old CatalogSource keeps its pod running and the OperatorHub stays disabled. The two CA ConfigMaps and the signature ConfigMap are `mustonlyhave`, so a removed key does disappear, but emptying `registryCAs`, `trustedCA` or `releaseSignatures` leaves the last ConfigMap in place, and for the two CAs the reference to it. Delete them by hand.
+No template sets `pruneObjectBehavior` (ACM's setting that deletes what a policy created once the policy goes, [Removal and pruning](../concepts/removal.md)). So an object dropped from `clusterResources`, a policy turned off, or the element disabled stays on the cluster: an old CatalogSource keeps its pod running and the OperatorHub stays disabled. The two CA ConfigMaps and the signature ConfigMap are `mustonlyhave`, so a removed key does disappear, but emptying `registryCAs`, `trustedCA` or `releaseSignatures` leaves the last ConfigMap in place, and for the two CAs the reference to it. Delete them by hand: for `trusted-cas`, [above](#trusted-cas); for `registry-cas`, `oc patch image.config.openshift.io cluster --type=json -p '[{"op":"remove","path":"/spec/additionalTrustedCA"}]'`, then `oc delete configmap registry-cas -n openshift-config`. Until then, the `stale` check of `registry-ca` or `trusted-ca` reports NonCompliant.
 
 - **A new oc-mirror run.** Regenerate the list and replace `clusterResources` whole: oc-mirror v2's mirror sets cover the entire image set on every run, and a list in a later layer replaces the earlier one rather than adding to it, so a second layer cannot hold "the new objects".
 - **Old signatures.** Each run writes `signature-configmap.json` with only that run's releases. The [yq command](#release-signatures) merges it into `releaseSignatures`, so earlier releases stay. Delete a release's keys once no cluster will upgrade to it.

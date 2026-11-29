@@ -30,7 +30,7 @@ Most removals change what one Application renders. The Application stays; Argo C
 | Element `enabled: false` | Every Policy, the Placement and the PlacementBinding are pruned. The Application stays, with zero resources (`allowEmpty`). | Every Policy of the element is removed. |
 | Policy `enabled: false`, or its `converters/<policy>/` deleted together with its `policies.<policy>` entry in the element's values.yaml and every layer | That Policy is pruned. | That Policy and its templates are removed. |
 | Template `enabled: false`, or its converter file deleted together with its `templates.<template>` entry | The Policy is updated without it; if it was the Policy's last enabled template, the Policy is pruned. | That ConfigurationPolicy is removed. |
-| An object drops out of a template's output: an entry removed from a `config` map, an `{{- if }}` that stops emitting it, a renamed `metadata.name` | The Policy is updated. | The ConfigurationPolicy stays; that object is no longer managed. With prune set, it is deleted. |
+| An object drops out of a template's output: an entry removed from a `config` map, an `{{- if }}` that stops emitting it, a renamed `metadata.name` | The Policy is updated. | The ConfigurationPolicy stays; that object is no longer managed. With prune set, it is deleted. Some elements delete it themselves ([Deleting one entry](#deleting-one-entry)). |
 | Renamed policy | Old Policy pruned, new one created. | Old ConfigurationPolicy removed, new one created. With prune set, the objects are deleted and recreated. |
 | Renamed template | The Policy is updated: the old ConfigurationPolicy is removed and a new one created. | Old ConfigurationPolicy removed, new one created. With prune set, the objects are deleted and recreated. |
 
@@ -122,3 +122,33 @@ Turn the template into a deletion first, then remove it:
     If the template includes the Namespace, `mustnothave` deletes it and everything in it.
 
 This only works for converters that emit plain documents. Open the converter: if it emits `- complianceType:` entries, it is a raw list, and the values key is ignored without an error (acs `central` `hub-access` is). For those, disable the template and delete the objects with `oc delete`. For operators, use the OperatorPolicy's own `mustnothave` ([Stopping and uninstalling](../guides/operators.md#stopping-and-uninstalling)).
+
+### Deleting one entry
+
+Some elements render one object per entry of a `config` map and accept `enabled: false` on the entry. A disabled entry leaves its normal template and is rendered as `mustnothave` in a sibling `*-removed` template, which deletes the object under `enforce` and reports it NonCompliant under `inform`. logging's `*-removed` template always renders. The others render only while an entry is disabled, so values without one render as before.
+
+1. Set `enabled: false` on the entry. Its other keys can stay.
+2. Wait until the Policy is Compliant in namespace `<cluster>` on the hub, on every cluster at its own pin.
+3. Delete the entry.
+
+| Element | Entry | Deletes | Template |
+|---|---|---|---|
+| logging | `config.forwarders.<name>` | The forwarder, its ServiceAccount, Secret and ClusterRoleBindings ([Logging](../elements/logging.md)) | `forwarders-removed` |
+| metallb | `config.ipAddressPools`, `l2Advertisements`, `bgpAdvertisements` or `bgpPeers` `.<name>` | That object in `metallb-system`. Disable the advertisements that reference a pool or peer in the same change | `addressing-metallb-removed` |
+| api-hardening | `config.consoleBanners.<name>` | `ConsoleNotification <name>` ([Console banners](../elements/api-hardening.md#console-banners)) | `config-console-banners-removed` |
+| team-gitops | `config.teams.<team>` | ArgoCD `<argoName>` in `<namespacePrefix>-<team>`. The Namespace stays | `teams-instances-removed` |
+
+Two elements delete without an entry key:
+
+| Element | Change | Deletes | Template |
+|---|---|---|---|
+| loki | A `collect-<type>-logs` role removed from `config.collectorRoles` whose type `config.forwardedLogTypes` doesn't list | ClusterRoleBinding `<role>` | `forwarder-collector-rbac-removed` |
+| machine-health | `config.worker.enabled: false` or `config.infra.enabled: false` | MachineHealthCheck `<machineset>` for each MachineSet of that role | `config-checks` |
+
+Both render nothing new for default values. loki keeps the binding of a type it still forwards, since the logging operator rejects a ClusterLogForwarder whose service account lacks the role. machine-health never deletes storage checks, because `storage` ships off: turning it off again leaves them, so delete them with `oc delete machinehealthcheck -n openshift-machine-api <machineset>`.
+
+!!! warning "Matched by name"
+    `mustnothave` on a named object checks only that the name exists; the other fields don't count. An object with that name is deleted even if you created it by hand.
+
+!!! danger "team-gitops deletes the instance"
+    Deleting a team's ArgoCD makes the operator remove that Argo CD. Its Applications stop syncing; what they deployed stays.

@@ -25,7 +25,7 @@ Under `stack.quay.config`. Maps merge across layers; lists are replaced whole.
 
 | Key | Description | Default |
 |---|---|---|
-| `components` | Quay components the operator manages. Set a component to false to supply it externally, e.g. Postgres or object storage. Keep every kind listed: the operator adds a missing one, and the exact match removes it again. |  |
+| `components` | Quay components the operator manages. Keep every kind listed: the operator adds a missing one, and the exact match removes it again. postgres: false needs database.secret and objectstorage: false needs storage. clair, horizontalpodautoscaler, mirror, monitoring and quay can be set false with nothing else; clairpostgres: false works only with clair: false. route and redis need config.yaml settings, and tls needs ssl.cert and ssl.key in the config bundle. This element offers none of them: keep them true, or the operator blocks the rollout. |  |
 | `components.quay` |  | `true` |
 | `components.clair` |  | `true` |
 | `components.postgres` |  | `true` |
@@ -37,6 +37,17 @@ Under `stack.quay.config`. Maps merge across layers; lists are replaced whole.
 | `components.mirror` |  | `true` |
 | `components.monitoring` |  | `true` |
 | `components.tls` |  | `true` |
+| `database` | External database, read only when components.postgres is false. Its Secret, like storage.secret, lives in quay-enterprise on the managed cluster and never in Git: create it with the eso element or by hand. Create Namespace quay-enterprise and the Secret before setting the component false. Until the Secret exists, the deploy-bundle template fails and applies nothing, the Namespace included. A change to the Secret rewrites the config bundle, and the operator rolls Quay out again. Because the bundle then reads a Secret, ACM censors its diff in the policy status. |  |
+| `database.secret` | Secret whose uri key holds postgresql://user:password@host:port/name, the key a CloudNativePG app Secret has. The database needs the pg_trgm extension. Required with components.postgres: false. | `''` |
+| `storage` | External object storage, read only when components.objectstorage is false. Quay writes to one location, named default. Secret handling is as for database. |  |
+| `storage.type` | s3 (AWS S3, S3Storage driver) or radosgw (Ceph Object Gateway, MinIO and other S3-compatible stores, RadosGWStorage driver). Required with components.objectstorage: false. | `''` |
+| `storage.host` | Endpoint host name, without scheme or port. Required for radosgw. For s3, empty uses the AWS endpoint, and Quay ignores host when region is set: it then connects to s3.&lt;region>.amazonaws.com. Use radosgw for any endpoint that is not AWS. | `''` |
+| `storage.port` | radosgw only | `443` |
+| `storage.secure` | radosgw only: connect over HTTPS | `true` |
+| `storage.bucket` | Bucket name. Required with components.objectstorage: false. | `''` |
+| `storage.region` | s3 only. Empty uses us-east-1. | `''` |
+| `storage.path` | Prefix inside the bucket that Quay stores everything under | `/datastorage/registry` |
+| `storage.secret` | Secret with keys AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, the shape an ObjectBucketClaim Secret has. Required with components.objectstorage: false. | `''` |
 | `featureUserInitialize` | Allow the first user to be created through the unauthenticated initialize API. Until a user exists, anyone who reaches the Route can claim a superuser name. While false, a new registry has no user to log in as: to create the first, set it true and turn on the configure policy in the same change. | `false` |
 | `browserApiCallsXhrOnly` | Restrict browser API calls to XHR | `false` |
 | `featureUserCreation` | Allow self-service user creation | `false` |
@@ -78,6 +89,7 @@ Standards: NIST SP 800-53. Controls: CM-2 Baseline Configuration. Categories: CM
 | Template | Action | Severity | Waits for | Renders | Description |
 |---|---|---|---|---|---|
 | `deploy-bundle` | enforce | medium |  | [bundle](converters/deploy/bundle.yaml) | Quay namespace and config bundle |
+| `deploy-ready` | inform (always) | medium | `deploy-registry` | [ready](converters/deploy/ready.yaml) | Reports NonCompliant until the QuayRegistry is Available |
 | `deploy-registry` | enforce | medium | `install-quay-status`<br>compliant while pending | [registry](converters/deploy/registry.yaml) (mustonlyhave) | QuayRegistry |
 
 ### Policy `install`

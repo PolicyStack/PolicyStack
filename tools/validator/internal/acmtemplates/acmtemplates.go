@@ -48,6 +48,7 @@ var kinds = []struct {
 	{"v1", "ConfigMap", "configmaps", true},
 	{"v1", "Node", "nodes", false},
 	{"v1", "Secret", "secrets", true},
+	{"addon.open-cluster-management.io/v1alpha1", "ManagedClusterAddOn", "managedclusteraddons", true},
 	{"agent-install.openshift.io/v1beta1", "Agent", "agents", true},
 	{"apps/v1", "DaemonSet", "daemonsets", true},
 	{"apps/v1", "StatefulSet", "statefulsets", true},

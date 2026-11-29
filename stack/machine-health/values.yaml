@@ -2,7 +2,10 @@ stack:
   machineHealth:
     enabled: false
 
-    # Which node roles are health-checked, and how aggressively
+    # Which node roles are health-checked, and how aggressively. With worker or infra set to
+    # enabled: false, the element deletes MachineHealthCheck <machineset> in openshift-machine-api
+    # for each MachineSet of that role: the name it gives its own checks, so turning the role off
+    # stops its remediation. A hand-made check with that name is deleted too.
     config:
       worker:
         # Replace unhealthy worker nodes
@@ -12,6 +15,8 @@ stack:
         enabled: true
       storage:
         # Replace unhealthy storage nodes. Off by default; a rebuild triggers Ceph backfill.
+        # Turning it off again leaves the checks it created: delete them with
+        # oc delete machinehealthcheck -n openshift-machine-api <machineset>
         enabled: false
         # Longer than the default: storage nodes take longer to come back
         timeout: 600s

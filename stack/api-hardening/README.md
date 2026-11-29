@@ -38,7 +38,7 @@ Under `stack.apiHardening.config`. Maps merge across layers; lists are replaced 
 | `auditProfile` | APIServer spec.audit.profile: Default, WriteRequestBodies or AllRequestBodies | `WriteRequestBodies` |
 | `apiServerTLSProfile` | APIServer spec.tlsSecurityProfile type: Intermediate or Modern. The default IngressController follows it unless ingressTLSProfile is applied | `Intermediate` |
 | `ingressTLSProfile` | Default IngressController spec.tlsSecurityProfile type: Intermediate or Modern | `Intermediate` |
-| `consoleBanners` | ConsoleNotification name: {text, location, link: {href, text}, color, backgroundColor}. text is required, location is BannerTop (default), BannerBottom or BannerTopBottom, link.href starts with https://. The layer that turns console-banners on fills it | `{}` |
+| `consoleBanners` | ConsoleNotification name: {text, location, link: {href, text}, color, backgroundColor, enabled}. text is required, location is BannerTop (default), BannerBottom or BannerTopBottom, link.href starts with https://. The layer that turns console-banners on fills it. To delete a banner, set its enabled: false, wait until Policy config-api-hardening-&lt;cluster> is Compliant, then delete the entry; deleting the entry outright leaves the banner on the cluster | `{}` |
 | `kubeadminRequireLogin` | kubeadmin removal also waits until a cluster-admin User, or a member of a cluster-admin Group, has logged in through a provider OAuth cluster lists, and the authentication ClusterOperator is Available, not Progressing and not Degraded | `false` |
 
 ## Policies
@@ -49,13 +49,14 @@ Standards: NIST SP 800-53. Controls: SC-28 Protection of Information at Rest, AU
 
 ### Policy `config`
 
-`config-api-hardening-<cluster>`: API server, ingress and console hardening settings. Renders nothing by default: every template is off.
+`config-api-hardening-<cluster>`: API server, ingress and console hardening settings.
 
 | Template | Action | Severity | Renders | Description |
 |---|---|---|---|---|
 | `config-apiserver-tls` (off) | enforce | high | [apiserver-tls](converters/config/apiserver-tls.yaml) | APIServer TLS security profile |
 | `config-audit-profile` (off) | enforce | high | [audit-profile](converters/config/audit-profile.yaml) | APIServer audit log profile |
 | `config-console-banners` (off) | enforce | low | [console-banners](converters/config/console-banners.yaml) (mustonlyhave) | Web console notification banners |
+| `config-console-banners-removed` | enforce | low | [console-banners-removed](converters/config/console-banners-removed.yaml) (mustnothave) | Deletes the banner of each consoleBanners entry set to enabled: false |
 | `config-etcd-encryption` (off) | enforce | high | [etcd-encryption](converters/config/etcd-encryption.yaml) | APIServer etcd encryption type |
 | `config-ingress-tls` (off) | enforce | high | [ingress-tls](converters/config/ingress-tls.yaml) | Default IngressController TLS security profile |
 

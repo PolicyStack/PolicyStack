@@ -1,8 +1,12 @@
 {{- /*
 IPAddressPool objects, one per entry in config.ipAddressPools. The key is the object name and the
 value is the spec verbatim, so addressing stays reviewable in values.
+An entry with enabled: false is left out here and deleted by metallb-removed; enabled never
+reaches the spec.
 */ -}}
 {{- range $name, $spec := .Config.ipAddressPools }}
+{{- if include "policy-library.enabled" $spec }}
+{{- if kindIs "map" $spec }}{{ $spec = omit $spec "enabled" }}{{ end }}
 ---
 apiVersion: metallb.io/v1beta1
 kind: IPAddressPool
@@ -10,4 +14,5 @@ metadata:
   name: {{ $name }}
   namespace: metallb-system
 spec: {{- toYaml $spec | nindent 2 }}
+{{- end }}
 {{- end }}

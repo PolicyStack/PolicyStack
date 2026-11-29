@@ -3,6 +3,8 @@
 
 External Secrets Operator (Red Hat) for syncing secrets from external KMS providers
 
+Guide: https://policystk.io/elements/eso/
+
 Stability: preview ([Compatibility](https://policystk.io/reference/compatibility/#element-stability))
 
 ```yaml
@@ -25,6 +27,14 @@ Each renders into Policy `install` with `<name>-ns` and `<name>-status`. Pin wit
 
 Standards: NIST SP 800-53. Controls: CM-2 Baseline Configuration. Categories: CM Configuration Management.
 
+### Policy `config`
+
+`config-eso-<cluster>`: Deploy the external-secrets controllers with egress to secret providers. Depends on `install-eso-<cluster>`.
+
+| Template | Action | Severity | Waits for | Renders | Description |
+|---|---|---|---|---|---|
+| `config-external-secrets` | enforce | medium | `install-external-secrets-status`<br>compliant while pending | [external-secrets](converters/config/external-secrets.yaml) (mustonlyhave) | ExternalSecretsConfig cluster allowing the controller all egress |
+
 ### Policy `install`
 
 `install-eso-<cluster>`: Install and manage the External Secrets Operator.
@@ -32,3 +42,11 @@ Standards: NIST SP 800-53. Controls: CM-2 Baseline Configuration. Categories: CM
 | Template | Action | Severity | Renders | Description |
 |---|---|---|---|---|
 | `install-external-secrets` | enforce | medium | [operator](#operators) `openshift-external-secrets-operator` | External Secrets Operator (Red Hat build) |
+
+### Policy `ready`
+
+`ready-eso-<cluster>`: Reports NonCompliant until the external-secrets controllers run. Depends on `config-eso-<cluster>`.
+
+| Template | Action | Severity | Renders | Description |
+|---|---|---|---|---|
+| `ready-external-secrets` | inform (always) | medium | [external-secrets](converters/ready/external-secrets.yaml) | ExternalSecretsConfig Ready and the controller, webhook and cert controller Deployments Available |

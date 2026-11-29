@@ -1,0 +1,18 @@
+{{- /*
+Inform-only: the operator has created every component and Quay is Available. The operator sets
+RolloutBlocked=True when the config bundle lacks a setting an unmanaged component needs; Available
+alone can stay True on the old pods while a changed config is blocked.
+*/ -}}
+apiVersion: quay.redhat.com/v1
+kind: QuayRegistry
+metadata:
+  name: registry
+  namespace: quay-enterprise
+status:
+  conditions:
+    - type: Available
+      status: 'True'
+    - type: ComponentsCreated
+      status: 'True'
+    - type: RolloutBlocked
+      status: 'False'

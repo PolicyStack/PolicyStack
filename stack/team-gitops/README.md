@@ -19,7 +19,7 @@ Under `stack.teamGitops.config`. Maps merge across layers; lists are replaced wh
 |---|---|---|
 | `namespacePrefix` | Namespace prefix; each team gets &lt;prefix>-&lt;team> | `openshift-gitops` |
 | `argoName` | Name of the ArgoCD resource inside each team namespace | `argocd-dev` |
-| `teams` | Teams to create, keyed by name. Values override `defaults` below, e.g. `dev: {rbacPolicies: ["g, dev-leads, role:admin"]}` or `test: {ha: true, resources: {server: {limits: {cpu: "1"}}}}`. Per-team switches, each left out of the ArgoCD spec until set: `applicationSet: true` runs the ApplicationSet controller, `disableAdmin: true` disables the local admin user. Set `false` to turn either back off; deleting the key leaves the live value in place. Which clusters get which teams is decided by where you set this in the cascade. | `{}` |
+| `teams` | Teams to create, keyed by name. Values override `defaults` below, e.g. `dev: {rbacPolicies: ["g, dev-leads, role:admin"]}` or `test: {ha: true, resources: {server: {limits: {cpu: "1"}}}}`. Per-team switches, each left out of the ArgoCD spec until set: `applicationSet: true` runs the ApplicationSet controller, `disableAdmin: true` disables the local admin user. Set `false` to turn either back off; deleting the key leaves the live value in place. Which clusters get which teams is decided by where you set this in the cascade. To remove a team, set its `enabled: false`, wait until Policy teams-team-gitops-&lt;cluster> is Compliant, then delete the entry. This deletes the team's ArgoCD, and the operator removes that Argo CD instance; what its Applications deployed stays. Namespace &lt;prefix>-&lt;team> stays too; delete it by hand. Deleting the entry outright leaves the instance running, unmanaged. | `{}` |
 | `defaults` | Applied to every team unless the team overrides them |  |
 | `defaults.rbacPolicies` | RBAC every team instance gets, before its own entries | `['g, system:cluster-admins, role:admin']` |
 | `defaults.resources` | Requests and limits per ArgoCD component. applicationSet applies only to teams with applicationSet: true. An empty controller renders nothing, so the operator default applies; emptying it after setting it leaves the last value live | 7 entries, below |
@@ -87,3 +87,4 @@ Standards: NIST SP 800-53. Controls: CM-2 Baseline Configuration. Categories: CM
 | Template | Action | Severity | Renders | Description |
 |---|---|---|---|---|
 | `teams-instances` | enforce | medium | [instances](converters/teams/instances.yaml) | Namespace and ArgoCD instance per team |
+| `teams-instances-removed` | enforce | medium | [instances-removed](converters/teams/instances-removed.yaml) (mustnothave) | Deletes the ArgoCD instance of each team set to enabled: false |

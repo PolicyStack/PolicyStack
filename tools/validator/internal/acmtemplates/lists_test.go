@@ -60,8 +60,9 @@ pipelines: [{name: logs-to-loki, inputRefs: [application], outputRefs: [logging-
 // TestQuayComponents: every kind is listed once with the managed flag values set, so the operator
 // has none to add and a changed flag replaces the old entry.
 func TestQuayComponents(t *testing.T) {
-	files := valuesFile(t, "stack: {quay: {config: {components: {clair: false, postgres: false}}}}\n")
-	o := find(t, resolveTemplate(t, filepath.Join(repoRoot, "stack/quay"), "quay", files, "deploy-registry"), "QuayRegistry", "registry")
+	files := valuesFile(t, "stack: {quay: {config: {components: {clair: false, postgres: false}, database: {secret: quay-db}}}}\n")
+	db := quaySecret("quay-db", map[string]string{"uri": "postgresql://quay:pw@db:5432/quay"})
+	o := find(t, resolveTemplate(t, filepath.Join(repoRoot, "stack/quay"), "quay", files, "deploy-registry", db), "QuayRegistry", "registry")
 	if o.ComplianceType != "mustonlyhave" {
 		t.Errorf("complianceType %q, want mustonlyhave", o.ComplianceType)
 	}
@@ -79,7 +80,7 @@ components:
   - {kind: route, managed: true}
   - {kind: tls, managed: true}`)
 	// mustonlyhave on these would drop the Secret's other keys and the Namespace's labels.
-	bundle := resolveTemplate(t, filepath.Join(repoRoot, "stack/quay"), "quay", files, "deploy-bundle")
+	bundle := resolveTemplate(t, filepath.Join(repoRoot, "stack/quay"), "quay", files, "deploy-bundle", db)
 	for kind, name := range map[string]string{"Namespace": "quay-enterprise", "Secret": "quay-registry-config-bundle"} {
 		if got := find(t, bundle, kind, name).ComplianceType; got != "musthave" {
 			t.Errorf("%s complianceType %q, want musthave", kind, got)

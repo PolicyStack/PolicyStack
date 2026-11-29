@@ -1,4 +1,9 @@
 {{- /* signatures renders only when config.releaseSignatures is set, so a cluster without it gets no Policy */ -}}
 {{- $d := .Values.stack.disconnected }}
 {{- $_ := set $d.policies.signatures "enabled" (and (eq (include "policy-library.enabled" $d.policies.signatures) "true") (not (empty $d.config.releaseSignatures))) }}
+{{- /* Each stale check renders only while the input it checks is empty */ -}}
+{{- range $p, $input := dict "registry-ca" $d.config.registryCAs "trusted-ca" $d.config.trustedCA }}
+{{- $t := (index $d.policies $p).templates.stale }}
+{{- $_ = set $t "enabled" (and (eq (include "policy-library.enabled" $t) "true") (empty $input)) }}
+{{- end }}
 {{- include "policy-library.render" . -}}

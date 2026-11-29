@@ -1,6 +1,8 @@
 package imageset
 
 import (
+	"bytes"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -250,10 +252,58 @@ func TestBuild(t *testing.T) {
         - name: ocs-operator
 `,
 		},
+		{
+			name: "advanced-cluster-management adds its multicluster-engine channel head",
+			clusters: []Cluster{
+				{Name: "a", Channel: "stable-4.20", Rendered: []byte(policy(sub("advanced-cluster-management", "release-2.17", "versions:\n  - advanced-cluster-management.v2.17.1")))},
+				{Name: "b", Channel: "stable-4.21", Rendered: []byte(policy(sub("advanced-cluster-management", "release-2.16")))},
+			},
+			want: header + `  operators:
+    - catalog: registry.redhat.io/redhat/redhat-operator-index:v4.20
+      packages:
+        - name: advanced-cluster-management
+          defaultChannel: release-2.17
+          channels:
+            - name: release-2.17
+              minVersion: 2.17.1
+              maxVersion: 2.17.1
+        - name: multicluster-engine
+          defaultChannel: stable-2.17
+          channels:
+            - name: stable-2.17
+    - catalog: registry.redhat.io/redhat/redhat-operator-index:v4.21
+      packages:
+        - name: advanced-cluster-management
+          defaultChannel: release-2.16
+          channels:
+            - name: release-2.16
+        - name: multicluster-engine
+          defaultChannel: stable-2.11
+          channels:
+            - name: stable-2.11
+`,
+		},
+		{
+			name:     "an explicit multicluster-engine package wins",
+			clusters: []Cluster{{Name: "a", Channel: "stable-4.20", Rendered: []byte(policy(sub("advanced-cluster-management", "release-2.17")))}},
+			extra:    []Package{{Name: "multicluster-engine", Channel: "stable-2.16"}},
+			want: header + `  operators:
+    - catalog: registry.redhat.io/redhat/redhat-operator-index:v4.20
+      packages:
+        - name: advanced-cluster-management
+          defaultChannel: release-2.17
+          channels:
+            - name: release-2.17
+        - name: multicluster-engine
+          defaultChannel: stable-2.16
+          channels:
+            - name: stable-2.16
+`,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := Build(tc.clusters, tc.extra)
+			got, err := Build(tc.clusters, tc.extra, io.Discard)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -286,7 +336,7 @@ func TestBuildErrors(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := Build([]Cluster{tc.cluster}, nil)
+			_, err := Build([]Cluster{tc.cluster}, nil, io.Discard)
 			if err == nil {
 				t.Fatal("want error")
 			}
@@ -300,9 +350,38 @@ func TestBuildErrors(t *testing.T) {
 }
 
 func TestBuildExtraWithoutChannel(t *testing.T) {
-	_, err := Build([]Cluster{{Name: "a", Version: "4.20.1", Rendered: []byte(policy(sub("x", "stable")))}}, []Package{{Name: "x"}})
+	_, err := Build([]Cluster{{Name: "a", Version: "4.20.1", Rendered: []byte(policy(sub("x", "stable")))}}, []Package{{Name: "x"}}, io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "subscribed both with and without a channel") {
 		t.Errorf("err = %v", err)
+	}
+}
+
+// TestBuildUnknownACMChannel checks that an ACM channel with no known multicluster-engine pairing
+// warns, names the override and still builds the rest.
+func TestBuildUnknownACMChannel(t *testing.T) {
+	clusters := []Cluster{{Name: "a", Channel: "stable-4.20", Rendered: []byte(policy(sub("advanced-cluster-management", "release-2.99")))}}
+	var warn bytes.Buffer
+	got, err := Build(clusters, nil, &warn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := header + `  operators:
+    - catalog: registry.redhat.io/redhat/redhat-operator-index:v4.20
+      packages:
+        - name: advanced-cluster-management
+          defaultChannel: release-2.99
+          channels:
+            - name: release-2.99
+`
+	if string(got) != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	if w := warn.String(); !strings.Contains(w, `advanced-cluster-management channel "release-2.99"`) || !strings.Contains(w, "--package multicluster-engine:<channel>") {
+		t.Errorf("warning = %q", w)
+	}
+	warn.Reset()
+	if _, err := Build(clusters, []Package{{Name: "multicluster-engine", Channel: "stable-2.99"}}, &warn); err != nil || warn.Len() > 0 {
+		t.Errorf("with --package: err = %v, warning = %q", err, warn.String())
 	}
 }
 
@@ -366,7 +445,7 @@ stack:
 		Logger:       slog.New(slog.DiscardHandler),
 	}
 
-	got, err := Generate(t.Context(), opts, []string{"west", "east"}, []Package{{Name: "extra-op"}})
+	got, err := Generate(t.Context(), opts, []string{"west", "east"}, []Package{{Name: "extra-op"}}, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -395,19 +474,69 @@ stack:
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 
-	if _, err := Generate(t.Context(), opts, []string{"west", "nope"}, nil); err == nil || !strings.Contains(err.Error(), "nope: no fleet file") {
+	// A hub gets the operators its bootstrap installs, though no layer enables acm or gitops. The
+	// hub is on another minor, so its catalog shows that west, in the same run, gets neither.
+	write("fleet/hubs/hub1.yaml", "revision: main\nchannel: stable-4.21\nvalueFiles: [site.yaml]\n")
+	if got, err = Generate(t.Context(), opts, []string{"west", "hub1"}, nil, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	want = header + `  platform:
+    channels:
+      - name: stable-4.20
+        minVersion: 4.20.8
+        maxVersion: 4.20.8
+    graph: true
+  operators:
+    - catalog: registry.redhat.io/redhat/redhat-operator-index:v4.20
+      packages:
+        - name: metallb-operator
+          defaultChannel: stable
+          channels:
+            - name: stable
+              minVersion: 4.20.0-202511040000
+              maxVersion: 4.20.0-202511040000
+        - name: openshift-cert-manager-operator
+          defaultChannel: stable-v1
+          channels:
+            - name: stable-v1
+    - catalog: registry.redhat.io/redhat/redhat-operator-index:v4.21
+      packages:
+        - name: advanced-cluster-management
+          defaultChannel: release-2.17
+          channels:
+            - name: release-2.17
+        - name: metallb-operator
+          defaultChannel: stable
+          channels:
+            - name: stable
+              minVersion: 4.20.0-202511040000
+              maxVersion: 4.20.0-202511040000
+        - name: multicluster-engine
+          defaultChannel: stable-2.17
+          channels:
+            - name: stable-2.17
+        - name: openshift-gitops-operator
+          defaultChannel: latest
+          channels:
+            - name: latest
+`
+	if string(got) != want {
+		t.Errorf("hub and spoke: got:\n%s\nwant:\n%s", got, want)
+	}
+
+	if _, err := Generate(t.Context(), opts, []string{"west", "nope"}, nil, io.Discard); err == nil || !strings.Contains(err.Error(), "nope: no fleet file") {
 		t.Errorf("unknown fleet file: err = %v", err)
 	}
 	// Every fleet file, other included, which sets neither version nor channel.
-	if _, err := Generate(t.Context(), opts, nil, nil); err == nil || !strings.Contains(err.Error(), "other: set version") {
+	if _, err := Generate(t.Context(), opts, nil, nil, io.Discard); err == nil || !strings.Contains(err.Error(), "other: set version") {
 		t.Errorf("all fleet files: err = %v", err)
 	}
 	write("fleet/typo.yaml", "revision: main\nverison: 4.20.8\nchannel: stable-4.20\n")
-	if _, err := Generate(t.Context(), opts, []string{"typo"}, nil); err == nil || !strings.Contains(err.Error(), "POLICY050") {
+	if _, err := Generate(t.Context(), opts, []string{"typo"}, nil, io.Discard); err == nil || !strings.Contains(err.Error(), "POLICY050") {
 		t.Errorf("invalid fleet file: err = %v", err)
 	}
 	write("values/clusters/west.yaml", "stack:\n  metallb:\n    config:\n      bgpPeers: [\n")
-	if _, err := Generate(t.Context(), opts, []string{"west"}, nil); err == nil || !strings.Contains(err.Error(), "render failed") {
+	if _, err := Generate(t.Context(), opts, []string{"west"}, nil, io.Discard); err == nil || !strings.Contains(err.Error(), "render failed") {
 		t.Errorf("failed render: err = %v", err)
 	}
 }

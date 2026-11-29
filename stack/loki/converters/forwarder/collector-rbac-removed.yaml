@@ -1,0 +1,13 @@
+{{- /*
+Deletes ClusterRoleBinding <role> for each collect-<type>-logs role that collectorRoles no longer
+lists, so dropping a role revokes it. A role whose type forwardedLogTypes still forwards is kept:
+revoking it would make the operator reject the ClusterLogForwarder. mustnothave on a named object
+matches by name only: any binding with that name is deleted, whatever its subjects.
+*/ -}}
+{{- range fromJsonArray (include "loki.unlistedRoles" .Config) }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ . }}
+{{- end }}

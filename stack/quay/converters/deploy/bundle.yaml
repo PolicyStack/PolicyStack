@@ -5,7 +5,14 @@ metadata:
   labels:
     openshift.io/cluster-monitoring: "true"
 ---
-{{- /* Quay's own config.yaml, delivered as the configBundleSecret the QuayRegistry references. */}}
+{{- /*
+Quay's own config.yaml, delivered as the configBundleSecret the QuayRegistry references.
+
+An unmanaged postgres or objectstorage needs its settings here, or the operator blocks the rollout.
+Each is emitted only while its component is unmanaged: the operator also rejects them for a managed
+one. Credentials stay on the managed cluster and are read with fromSecret; toJson quotes them,
+since they may hold YAML-significant characters.
+*/}}
 {{- $cfg := .Config }}
 apiVersion: v1
 kind: Secret
@@ -22,3 +29,41 @@ stringData:
       {{- range $u := $cfg.superUsers }}
       - {{ $u }}
       {{- end }}
+    {{- if not $cfg.components.postgres }}
+    DB_URI: {{ "{{" }} fromSecret "quay-enterprise" "{{ required "quay: config.database.secret is required with components.postgres: false" $cfg.database.secret }}" "uri" | base64dec | toJson {{ "}}" }}
+    {{- end }}
+    {{- if not $cfg.components.objectstorage }}
+    {{- $s := $cfg.storage }}
+    {{- if not (has $s.type (list "s3" "radosgw")) }}
+    {{- fail (printf "quay: config.storage.type must be s3 or radosgw with components.objectstorage: false, not %q" $s.type) }}
+    {{- end }}
+    {{- $bucket := required "quay: config.storage.bucket is required with components.objectstorage: false" $s.bucket | quote }}
+    {{- $secret := required "quay: config.storage.secret is required with components.objectstorage: false" $s.secret }}
+    DISTRIBUTED_STORAGE_CONFIG:
+      default:
+        {{- if eq $s.type "s3" }}
+        - S3Storage
+        - s3_bucket: {{ $bucket }}
+          {{- with $s.host }}
+          host: {{ . | quote }}
+          {{- end }}
+          {{- with $s.region }}
+          s3_region: {{ . | quote }}
+          {{- end }}
+          storage_path: {{ $s.path | quote }}
+          s3_access_key: {{ "{{" }} fromSecret "quay-enterprise" "{{ $secret }}" "AWS_ACCESS_KEY_ID" | base64dec | toJson {{ "}}" }}
+          s3_secret_key: {{ "{{" }} fromSecret "quay-enterprise" "{{ $secret }}" "AWS_SECRET_ACCESS_KEY" | base64dec | toJson {{ "}}" }}
+        {{- else }}
+        - RadosGWStorage
+        - hostname: {{ required "quay: config.storage.host is required with storage.type: radosgw" $s.host | quote }}
+          port: {{ $s.port }}
+          is_secure: {{ $s.secure }}
+          bucket_name: {{ $bucket }}
+          storage_path: {{ $s.path | quote }}
+          access_key: {{ "{{" }} fromSecret "quay-enterprise" "{{ $secret }}" "AWS_ACCESS_KEY_ID" | base64dec | toJson {{ "}}" }}
+          secret_key: {{ "{{" }} fromSecret "quay-enterprise" "{{ $secret }}" "AWS_SECRET_ACCESS_KEY" | base64dec | toJson {{ "}}" }}
+        {{- end }}
+    DISTRIBUTED_STORAGE_DEFAULT_LOCATIONS: []
+    DISTRIBUTED_STORAGE_PREFERENCE:
+      - default
+    {{- end }}

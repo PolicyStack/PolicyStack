@@ -8,7 +8,7 @@ stack:
     config:
       # Identity provider name: {type, mappingMethod, secret, enabled, ...}. type is HTPasswd, OpenID or LDAP. mappingMethod is claim (default), lookup or add. secret is a Secret in the hub's policy namespace, copied to openshift-config as oauth-<name>, holding key htpasswd (HTPasswd, required), clientSecret (OpenID, required) or bindPassword (LDAP, with bindDN). OpenID also takes clientID and issuer (https://, both required), claims {preferredUsername, name, email, groups}, extraScopes and extraAuthorizeParameters. LDAP takes url (ldap:// or ldaps://, required), bindDN, insecure and attributes {id (required), preferredUsername, name, email}. OpenID and LDAP take ca, a PEM CA bundle, written to ConfigMap oauth-<name>-ca. enabled: false removes the provider. The name is 1-50 lowercase letters, digits and hyphens and appears in every user's identity, so keep it. The login page lists providers by name. The layer that turns the element on fills it
       identityProviders: {}
-      # Users in Group oauth-cluster-admins, which ClusterRoleBinding oauth-cluster-admins binds to ClusterRole cluster-admin. Empty writes neither; emptying it later leaves both as last written
+      # Users in Group oauth-cluster-admins, which ClusterRoleBinding oauth-cluster-admins binds to ClusterRole cluster-admin. Empty deletes both, so emptying the list revokes every grant it made
       clusterAdmins: []
       # Lifetime of an access token in seconds; 0 is the OAuth server default, 86400 (24h). spec.tokenConfig.accessTokenMaxAgeSeconds
       accessTokenMaxAgeSeconds: 0
@@ -40,3 +40,5 @@ stack:
           oauth-ready:
             description: "Reports NonCompliant until the authentication ClusterOperator is Available and not Degraded"
             remediationAction: InformOnly
+          oauth-admins-absent:
+            description: "Deletes Group and ClusterRoleBinding oauth-cluster-admins while clusterAdmins is empty"

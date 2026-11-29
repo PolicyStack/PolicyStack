@@ -1,0 +1,18 @@
+{{- /*
+Deletes the ConsoleNotification of each consoleBanners entry set to enabled: false. mustnothave on a
+named object matches by name only: any banner with that name is deleted, whatever its text.
+
+Raw so the whole list skips hosted control plane guests, where console-banners renders nothing.
+*/ -}}
+{{ "{{-" }} if not ({{ include "api-hardening.hosted" . }}) {{ "}}" }}
+{{- range $name, $b := .Config.consoleBanners }}
+{{- if not (include "policy-library.enabled" $b) }}
+- complianceType: mustnothave
+  objectDefinition:
+    apiVersion: console.openshift.io/v1
+    kind: ConsoleNotification
+    metadata:
+      name: {{ $name }}
+{{- end }}
+{{- end }}
+{{ "{{-" }} end {{ "}}" }}

@@ -2,14 +2,18 @@ stack:
   remediations:
     enabled: false
 
+    # Both lists go on `image.config.openshift.io/cluster` with musthave, which adds list items and never removes them, because stack/disconnected writes `additionalTrustedCA` on the same object.
+    # To revoke, set both live lists to the Git lists once, replacing each `[...]` with that list as JSON:
+    # `oc patch image.config.openshift.io cluster --type=json -p '[{"op":"replace","path":"/spec/registrySources/allowedRegistries","value":[...]},{"op":"replace","path":"/spec/allowedRegistriesForImport","value":[...]}]'`.
+    # Setting `policies.registries.templates.allowlist.complianceType: mustonlyhave` is not a way out: the validator fails it (POLICY037), and it would remove disconnected's `additionalTrustedCA`.
     config:
-      # Registries permitted for `oc import-image`
+      # Registries permitted for `oc import-image`. Removing an entry does not revoke it, and the Policy stays Compliant. Flipping `insecure` adds a second entry for the domain beside the old one, and the Policy then reports Compliant. Revoke by hand, above
       allowedRegistriesForImport:
         - domainName: quay.io
           insecure: false
         - domainName: registry.redhat.io
           insecure: false
-      # Registries the cluster may pull from at runtime
+      # Registries the cluster may pull from at runtime. Removing an entry, or emptying the list, does not revoke it: the cluster still allows it and the Policy stays Compliant. Revoke by hand, above
       allowedRegistries:
         - quay.io
         - registry.redhat.io

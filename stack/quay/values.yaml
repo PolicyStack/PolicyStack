@@ -3,9 +3,13 @@ stack:
     enabled: false
 
     config:
-      # Quay components the operator manages. Set a component to false to supply it
-      # externally, e.g. Postgres or object storage. Keep every kind listed: the operator
-      # adds a missing one, and the exact match removes it again.
+      # Quay components the operator manages. Keep every kind listed: the operator adds a
+      # missing one, and the exact match removes it again. postgres: false needs database.secret
+      # and objectstorage: false needs storage. clair, horizontalpodautoscaler, mirror, monitoring
+      # and quay can be set false with nothing else; clairpostgres: false works only with
+      # clair: false. route and redis need config.yaml settings, and tls needs ssl.cert and
+      # ssl.key in the config bundle. This element offers none of them: keep them true, or the
+      # operator blocks the rollout.
       components:
         quay: true
         clair: true
@@ -18,6 +22,42 @@ stack:
         mirror: true
         monitoring: true
         tls: true
+      # External database, read only when components.postgres is false. Its Secret, like
+      # storage.secret, lives in quay-enterprise on the managed cluster and never in Git: create
+      # it with the eso element or by hand. Create Namespace quay-enterprise and the Secret before
+      # setting the component false. Until the Secret exists, the deploy-bundle template fails and
+      # applies nothing, the Namespace included. A change to the Secret rewrites the config bundle,
+      # and the operator rolls Quay out again. Because the bundle then reads a Secret, ACM
+      # censors its diff in the policy status.
+      database:
+        # Secret whose uri key holds postgresql://user:password@host:port/name, the key a
+        # CloudNativePG app Secret has. The database needs the pg_trgm extension. Required with
+        # components.postgres: false.
+        secret: ""
+      # External object storage, read only when components.objectstorage is false. Quay writes
+      # to one location, named default. Secret handling is as for database.
+      storage:
+        # s3 (AWS S3, S3Storage driver) or radosgw (Ceph Object Gateway, MinIO and other
+        # S3-compatible stores, RadosGWStorage driver). Required with
+        # components.objectstorage: false.
+        type: ""
+        # Endpoint host name, without scheme or port. Required for radosgw. For s3, empty uses
+        # the AWS endpoint, and Quay ignores host when region is set: it then connects to
+        # s3.<region>.amazonaws.com. Use radosgw for any endpoint that is not AWS.
+        host: ""
+        # radosgw only
+        port: 443
+        # radosgw only: connect over HTTPS
+        secure: true
+        # Bucket name. Required with components.objectstorage: false.
+        bucket: ""
+        # s3 only. Empty uses us-east-1.
+        region: ""
+        # Prefix inside the bucket that Quay stores everything under
+        path: /datastorage/registry
+        # Secret with keys AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, the shape an
+        # ObjectBucketClaim Secret has. Required with components.objectstorage: false.
+        secret: ""
       # Allow the first user to be created through the unauthenticated initialize API. Until a
       # user exists, anyone who reaches the Route can claim a superuser name. While false, a new
       # registry has no user to log in as: to create the first, set it true and turn on the
@@ -74,6 +114,15 @@ stack:
             complianceType: mustonlyhave
             metadataComplianceType: musthave
             waitForOperator: quay
+
+          # Waits for registry, so it reads Pending until the QuayRegistry exists. Then it reports
+          # NonCompliant until the operator has rolled Quay out: RolloutBlocked=True means the
+          # config bundle lacks a setting an unmanaged component needs.
+          ready:
+            description: "Reports NonCompliant until the QuayRegistry is Available"
+            remediationAction: InformOnly
+            extraDependencies:
+              - name: registry
 
       # Run the one-shot bootstrap Job and publish the console link. Needs
       # config.featureUserInitialize: true. Opt-in: the Job is

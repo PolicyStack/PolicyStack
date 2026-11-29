@@ -1,0 +1,10 @@
+{{- /*
+Reports a registry-cas left from an earlier config.registryCAs. Emptying registryCAs renders nothing
+in trust, so the ConfigMap and the image config's additionalTrustedCA stay and the mirror CAs are
+still trusted for image pulls. templates/policy.yaml renders this only while registryCAs is empty.
+*/ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: registry-cas
+  namespace: openshift-config

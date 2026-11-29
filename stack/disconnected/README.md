@@ -46,6 +46,7 @@ Standards: NIST SP 800-53. Controls: CM-2 Baseline Configuration, SC-7 Boundary 
 
 | Template | Action | Severity | Renders | Description |
 |---|---|---|---|---|
+| `registry-ca-stale` | inform (always) | high | [stale](converters/registry-ca/stale.yaml) (mustnothave) | Reports NonCompliant while config.registryCAs is empty and ConfigMap registry-cas, still trusted for image pulls, exists |
 | `registry-ca-trust` | enforce | high | [trust](converters/registry-ca/trust.yaml) (mustonlyhave) | Registry CA ConfigMap and image config |
 
 ### Policy `resources`
@@ -71,3 +72,4 @@ Standards: NIST SP 800-53. Controls: CM-2 Baseline Configuration, SC-7 Boundary 
 | Template | Action | Severity | Renders | Description |
 |---|---|---|---|---|
 | `trusted-ca-proxy` | enforce | high | [proxy](converters/trusted-ca/proxy.yaml) (mustonlyhave) | trusted-cas ConfigMap and Proxy trustedCA |
+| `trusted-ca-stale` | inform (always) | high | [stale](converters/trusted-ca/stale.yaml) (mustnothave) | Reports NonCompliant while config.trustedCA is empty and ConfigMap trusted-cas, still in the trust bundle, exists |

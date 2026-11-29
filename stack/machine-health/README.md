@@ -13,7 +13,7 @@ stack:
 
 ## Settings
 
-Which node roles are health-checked, and how aggressively
+Which node roles are health-checked, and how aggressively. With worker or infra set to enabled: false, the element deletes MachineHealthCheck &lt;machineset> in openshift-machine-api for each MachineSet of that role: the name it gives its own checks, so turning the role off stops its remediation. A hand-made check with that name is deleted too.
 
 Under `stack.machineHealth.config`. Maps merge across layers; lists are replaced whole.
 
@@ -24,7 +24,7 @@ Under `stack.machineHealth.config`. Maps merge across layers; lists are replaced
 | `infra` |  |  |
 | `infra.enabled` | Replace unhealthy infra nodes | `true` |
 | `storage` |  |  |
-| `storage.enabled` | Replace unhealthy storage nodes. Off by default; a rebuild triggers Ceph backfill. | `false` |
+| `storage.enabled` | Replace unhealthy storage nodes. Off by default; a rebuild triggers Ceph backfill. Turning it off again leaves the checks it created: delete them with oc delete machinehealthcheck -n openshift-machine-api &lt;machineset> | `false` |
 | `storage.timeout` | Longer than the default: storage nodes take longer to come back | `600s` |
 | `storage.maxUnhealthy` |  | `1` |
 | `storage.nodeStartupTimeout` |  | `15m` |
@@ -45,4 +45,4 @@ Standards: NIST SP 800-53. Controls: CP-10 System Recovery and Reconstitution. C
 
 | Template | Action | Severity | Renders | Description |
 |---|---|---|---|---|
-| `config-checks` | enforce | medium | [checks](converters/config/checks.yaml) | One MachineHealthCheck per discovered MachineSet |
+| `config-checks` | enforce | medium | [checks](converters/config/checks.yaml) (mustnothave) | One MachineHealthCheck per discovered MachineSet |

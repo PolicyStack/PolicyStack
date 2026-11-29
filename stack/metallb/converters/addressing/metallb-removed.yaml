@@ -1,0 +1,19 @@
+{{- /*
+Deletes the object of each config entry set to enabled: false. Advertisements are listed before the
+peers and pools they reference. mustnothave on a named object matches by name only: any object
+of that kind and name in metallb-system is deleted, whatever its spec.
+*/ -}}
+{{- $cfg := .Config }}
+{{- range list (list "L2Advertisement" "l2Advertisements") (list "BGPAdvertisement" "bgpAdvertisements") (list "BGPPeer" "bgpPeers") (list "IPAddressPool" "ipAddressPools") }}
+{{- $kind := first . }}
+{{- range $name, $spec := index $cfg (last .) }}
+{{- if not (include "policy-library.enabled" $spec) }}
+---
+apiVersion: metallb.io/v1beta1
+kind: {{ $kind }}
+metadata:
+  name: {{ $name }}
+  namespace: metallb-system
+{{- end }}
+{{- end }}
+{{- end }}

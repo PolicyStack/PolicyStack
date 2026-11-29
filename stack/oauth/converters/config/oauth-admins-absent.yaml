@@ -1,0 +1,25 @@
+{{- /*
+Empty clusterAdmins deletes Group and ClusterRoleBinding oauth-cluster-admins, so emptying the list
+revokes the last admins instead of leaving them as last written. With clusterAdmins set, the oauth
+template owns both objects and this renders an empty list.
+
+Raw so the names stay literal: ACM treats a templated name as unset, and a mustnothave without a
+name would match every Group and ClusterRoleBinding. Hosted control plane guests skip it, as they
+skip the oauth template.
+*/ -}}
+{{- if not .Config.clusterAdmins }}
+{{ "{{-" }} if not ({{ include "oauth.hosted" . }}) {{ "}}" }}
+- complianceType: mustnothave
+  objectDefinition:
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: oauth-cluster-admins
+- complianceType: mustnothave
+  objectDefinition:
+    apiVersion: user.openshift.io/v1
+    kind: Group
+    metadata:
+      name: oauth-cluster-admins
+{{ "{{-" }} end {{ "}}" }}
+{{- end }}

@@ -22,7 +22,7 @@ Under `stack.oauth.config`. Maps merge across layers; lists are replaced whole.
 | Key | Description | Default |
 |---|---|---|
 | `identityProviders` | Identity provider name: {type, mappingMethod, secret, enabled, ...}. type is HTPasswd, OpenID or LDAP. mappingMethod is claim (default), lookup or add. secret is a Secret in the hub's policy namespace, copied to openshift-config as oauth-&lt;name>, holding key htpasswd (HTPasswd, required), clientSecret (OpenID, required) or bindPassword (LDAP, with bindDN). OpenID also takes clientID and issuer (https://, both required), claims {preferredUsername, name, email, groups}, extraScopes and extraAuthorizeParameters. LDAP takes url (ldap:// or ldaps://, required), bindDN, insecure and attributes {id (required), preferredUsername, name, email}. OpenID and LDAP take ca, a PEM CA bundle, written to ConfigMap oauth-&lt;name>-ca. enabled: false removes the provider. The name is 1-50 lowercase letters, digits and hyphens and appears in every user's identity, so keep it. The login page lists providers by name. The layer that turns the element on fills it | `{}` |
-| `clusterAdmins` | Users in Group oauth-cluster-admins, which ClusterRoleBinding oauth-cluster-admins binds to ClusterRole cluster-admin. Empty writes neither; emptying it later leaves both as last written | `[]` |
+| `clusterAdmins` | Users in Group oauth-cluster-admins, which ClusterRoleBinding oauth-cluster-admins binds to ClusterRole cluster-admin. Empty deletes both, so emptying the list revokes every grant it made | `[]` |
 | `accessTokenMaxAgeSeconds` | Lifetime of an access token in seconds; 0 is the OAuth server default, 86400 (24h). spec.tokenConfig.accessTokenMaxAgeSeconds | `0` |
 | `accessTokenInactivityTimeout` | A token unused this long stops working: a duration such as 15m or 1h30m, at least 300s. Empty never times out. spec.tokenConfig.accessTokenInactivityTimeout | `''` |
 
@@ -39,4 +39,5 @@ Standards: NIST SP 800-53. Controls: IA-2 Identification and Authentication (Org
 | Template | Action | Severity | Renders | Description |
 |---|---|---|---|---|
 | `config-oauth` | enforce | high | [oauth](converters/config/oauth.yaml) (mustonlyhave) | OAuth cluster, the Secrets and CA bundles it reads, and the cluster-admin Group and binding |
+| `config-oauth-admins-absent` | enforce | high | [oauth-admins-absent](converters/config/oauth-admins-absent.yaml) (mustnothave) | Deletes Group and ClusterRoleBinding oauth-cluster-admins while clusterAdmins is empty |
 | `config-oauth-ready` | inform (always) | high | [oauth-ready](converters/config/oauth-ready.yaml) | Reports NonCompliant until the authentication ClusterOperator is Available and not Degraded |

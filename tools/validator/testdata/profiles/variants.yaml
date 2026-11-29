@@ -51,6 +51,12 @@ stack:
         templates:
           metrics:
             enabled: true
+  # api-hardening with a consoleBanners entry disabled, which all-on leaves with every entry enabled
+  apiHardening:
+    enabled: true
+    config:
+      consoleBanners:
+        retired: {enabled: false}
   # compliance with a second binding and applyAll, which all-on leaves on the one default binding
   compliance:
     enabled: true

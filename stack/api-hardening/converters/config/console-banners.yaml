@@ -1,11 +1,13 @@
 {{- /*
 Red Hat's "Creating custom notification banners": one cluster-scoped ConsoleNotification per
-consoleBanners entry. The CRD exists only with the Console capability. An entry removed from
+consoleBanners entry. The CRD exists only with the Console capability. An entry with
+enabled: false is left out here and deleted by console-banners-removed; an entry removed from
 consoleBanners stays on the cluster, unmanaged.
 
 skipObject in location skips each banner on hosted control plane guests.
 */ -}}
 {{- range $name, $b := .Config.consoleBanners }}
+{{- if include "policy-library.enabled" $b }}
 {{- $location := $b.location | default "BannerTop" }}
 {{- include "api-hardening.oneOf" (dict "key" (printf "consoleBanners.%s.location" $name) "value" $location "allowed" (list "BannerTop" "BannerBottom" "BannerTopBottom")) }}
 ---
@@ -28,4 +30,5 @@ spec:
   {{- with $b.backgroundColor }}
   backgroundColor: {{ . | quote }}
   {{- end }}
+{{- end }}
 {{- end }}

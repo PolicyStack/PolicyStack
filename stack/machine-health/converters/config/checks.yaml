@@ -1,5 +1,8 @@
 {{- /*
-One MachineHealthCheck per MachineSet, for enabled roles only.
+One MachineHealthCheck per MachineSet: musthave for an enabled role, mustnothave for worker or
+infra set to enabled: false, so turning either off deletes its checks. Storage ships off, so it gets
+no mustnothave: that would delete checks on clusters whose values never changed. mustnothave on a
+named object matches by name only: any MachineHealthCheck named after that MachineSet is deleted.
 
 MachineSet names and roles are only known on the managed cluster, so the loop is an ACM template.
 Enabled roles and timeouts come from values.
@@ -8,6 +11,8 @@ Storage nodes have longer timeouts because rebuilding one is far more disruptive
 worker.
 */ -}}
 {{- $cfg := .Config }}
+{{- $off := list }}
+{{- range $role, $var := dict "worker" "$isWorker" "infra" "$isInfra" }}{{ if not (index $cfg $role).enabled }}{{ $off = append $off $var }}{{ end }}{{ end }}
 {{ "{{" }}- $machinesets := (lookup "machine.openshift.io/v1beta1" "MachineSet" "openshift-machine-api" "").items {{ "}}" }}
 {{ "{{" }}- range $ms := $machinesets {{ "}}" }}
 {{ "{{" }}-   $role := index (($ms.spec.template.metadata).labels | default dict) "machine.openshift.io/cluster-api-machine-role" {{ "}}" }}
@@ -57,5 +62,15 @@ worker.
           timeout: {{ $cfg.default.timeout }}
       maxUnhealthy: {{ $cfg.default.maxUnhealthy | quote }}
       nodeStartupTimeout: {{ $cfg.default.nodeStartupTimeout }}
+{{- with $off }}
+{{ "{{" }}-   else if or {{ join " " . }} {{ "}}" }}
+- complianceType: mustnothave
+  objectDefinition:
+    apiVersion: machine.openshift.io/v1beta1
+    kind: MachineHealthCheck
+    metadata:
+      name: {{ "{{" }} $name {{ "}}" }}
+      namespace: openshift-machine-api
+{{- end }}
 {{ "{{" }}-   end {{ "}}" }}
 {{ "{{" }}- end {{ "}}" }}

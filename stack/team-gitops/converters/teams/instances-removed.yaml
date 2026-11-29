@@ -1,0 +1,17 @@
+{{- /*
+Deletes ArgoCD <argoName> in <namespacePrefix>-<team> for each team set to enabled: false. The
+operator then removes that Argo CD instance. The team Namespace and everything else in it stay.
+mustnothave on a named object matches by name only: any ArgoCD with that name in that namespace is
+deleted, whatever its spec.
+*/ -}}
+{{- $cfg := .Config }}
+{{- range $team, $spec := $cfg.teams }}
+{{- if not (include "policy-library.enabled" $spec) }}
+---
+apiVersion: argoproj.io/v1beta1
+kind: ArgoCD
+metadata:
+  name: {{ $cfg.argoName }}
+  namespace: {{ printf "%s-%s" $cfg.namespacePrefix $team }}
+{{- end }}
+{{- end }}

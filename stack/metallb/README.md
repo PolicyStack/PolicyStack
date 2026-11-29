@@ -22,7 +22,7 @@ Shipped with `enabled: false`. Turn one on in a values layer.
 
 ## Settings
 
-MetalLB configuration. Map keys are object names; values are MetalLB API specs.
+MetalLB configuration. Map keys are object names; values are MetalLB API specs, plus `enabled`. To delete an object, set its entry's `enabled: false`, wait until Policy addressing-metallb-&lt;cluster> is Compliant, then delete the entry. Deleting the entry outright leaves its object on the cluster, unmanaged. Disable the advertisements that reference a pool or peer in the same change.
 
 Under `stack.metallb.config`. Maps merge across layers; lists are replaced whole.
 
@@ -58,6 +58,7 @@ Standards: NIST SP 800-53. Controls: SC-7 Boundary Protection. Categories: SC Sy
 |---|---|---|---|---|
 | `addressing-bgp` | enforce | medium | [bgp](converters/addressing/bgp.yaml) (mustonlyhave) | BGPAdvertisements |
 | `addressing-l2` | enforce | medium | [l2](converters/addressing/l2.yaml) (mustonlyhave) | L2Advertisements |
+| `addressing-metallb-removed` | enforce | medium | [metallb-removed](converters/addressing/metallb-removed.yaml) (mustnothave) | Deletes the object of each config entry set to enabled: false |
 | `addressing-peers` | enforce | medium | [peers](converters/addressing/peers.yaml) (mustonlyhave) | BGPPeers |
 | `addressing-pools` | enforce | medium | [pools](converters/addressing/pools.yaml) (mustonlyhave) | IPAddressPools |
 

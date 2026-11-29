@@ -1,1 +1,7 @@
+{{- /* metallb-removed renders only when an entry is enabled: false, so default values get no extra ConfigurationPolicy */ -}}
+{{- $m := .Values.stack.metallb }}
+{{- $t := index $m.policies.addressing.templates "metallb-removed" }}
+{{- $off := false }}
+{{- range $key := list "ipAddressPools" "l2Advertisements" "bgpAdvertisements" "bgpPeers" }}{{ range index $m.config $key }}{{ if not (include "policy-library.enabled" .) }}{{ $off = true }}{{ end }}{{ end }}{{ end }}
+{{- $_ := set $t "enabled" (and (eq (include "policy-library.enabled" $t) "true") $off) }}
 {{- include "policy-library.render" . -}}

@@ -33,7 +33,7 @@ Under `stack.loki.config`. Maps merge across layers; lists are replaced whole.
 | `queryTimeout` | How long a query may run before it is cut off | `3m` |
 | `schemaEffectiveDate` | Schema start date. Only change this when migrating schema versions. | `'2024-09-22'` |
 | `forwardedLogTypes` | Log types forwarded into Loki: application, infrastructure and/or audit | `[infrastructure, application]` |
-| `collectorRoles` | ClusterRoles the collector needs to read those log types | 3 entries, below |
+| `collectorRoles` | ClusterRoles the collector needs to read those log types. Removing collect-application-logs, collect-infrastructure-logs or collect-audit-logs deletes the ClusterRoleBinding of that name, whatever its subjects, unless forwardedLogTypes still lists that type. Remove the type from forwardedLogTypes as well to revoke the role | 3 entries, below |
 
 <details><summary><code>collectorRoles</code> default</summary>
 
@@ -68,6 +68,7 @@ Standards: NIST SP 800-53. Controls: AU-6 Audit Review, Analysis, and Reporting,
 | `forwarder-clusterlogforwarder` | enforce | medium | `forwarder-collector-rbac`<br>compliant while pending | [clusterlogforwarder](converters/forwarder/clusterlogforwarder.yaml) (mustonlyhave) | ClusterLogForwarder |
 | `forwarder-collector` | enforce | medium |  | [collector](converters/forwarder/collector.yaml) | Collector ServiceAccount |
 | `forwarder-collector-rbac` | enforce | medium |  | [collector-rbac](converters/forwarder/collector-rbac.yaml) | Collector ClusterRoleBindings |
+| `forwarder-collector-rbac-removed` | enforce | medium | `forwarder-clusterlogforwarder` | [collector-rbac-removed](converters/forwarder/collector-rbac-removed.yaml) (mustnothave) | Deletes the binding of each collect-&lt;type>-logs role neither listed nor forwarded |
 
 ### Policy `install`
 

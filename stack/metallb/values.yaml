@@ -2,7 +2,11 @@ stack:
   metallb:
     enabled: false
 
-    # MetalLB configuration. Map keys are object names; values are MetalLB API specs.
+    # MetalLB configuration. Map keys are object names; values are MetalLB API specs, plus
+    # `enabled`. To delete an object, set its entry's `enabled: false`, wait until Policy
+    # addressing-metallb-<cluster> is Compliant, then delete the entry. Deleting the entry outright
+    # leaves its object on the cluster, unmanaged. Disable the advertisements that reference a
+    # pool or peer in the same change.
     config:
       # IPAddressPool specs, e.g.
       # internal: {addresses: ["192.168.100.1-192.168.100.20"], autoAssign: true}
@@ -79,6 +83,11 @@ stack:
             description: "BGPPeers"
             # Exact match, so a spec field removed from config is removed from the object
             complianceType: mustonlyhave
+
+          # Renders only when a config entry is enabled: false
+          metallb-removed:
+            description: "Deletes the object of each config entry set to enabled: false"
+            complianceType: mustnothave
 
     operatorPolicies:
       metallb:

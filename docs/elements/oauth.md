@@ -35,8 +35,8 @@ On each cluster, Policy `config-oauth-<cluster>` then writes:
 | Secret `openshift-config/oauth-<provider>` | A copy of the hub Secret, for each provider with `secret` |
 | ConfigMap `openshift-config/oauth-<provider>-ca` | `ca.crt`, for each provider with `ca` |
 | `OAuth` `cluster` | Every enabled provider, in name order, plus the [token settings](#token-lifetimes) |
-| Group `oauth-cluster-admins` | The users in `clusterAdmins` |
-| ClusterRoleBinding `oauth-cluster-admins` | That Group, bound to ClusterRole `cluster-admin` |
+| Group `oauth-cluster-admins` | The users in `clusterAdmins`. Deleted while `clusterAdmins` is empty |
+| ClusterRoleBinding `oauth-cluster-admins` | That Group, bound to ClusterRole `cluster-admin`. Deleted while `clusterAdmins` is empty |
 
 `config-oauth-ready` is inform-only. It reports NonCompliant until the `authentication` ClusterOperator is Available and not Degraded. That catches what the API server accepts but the OAuth server can't use: a copied Secret without the expected key, an unreadable CA bundle, an issuer it can't discover. A wrong password, a bad htpasswd line or a wrong client secret shows up only as a failed login, so log in through each provider you change.
 
@@ -136,10 +136,17 @@ Secrets, CA bundles and `OAuth` are in one template on purpose. If a hub Secret 
 
 `clusterAdmins` lists user names: the `User` names OpenShift shows, such as `alice` with `claim` mapping. They go into Group `oauth-cluster-admins`, which ClusterRoleBinding `oauth-cluster-admins` binds to `cluster-admin`. The element owns the Group, so a user added to it by hand is removed. Removing a name from `clusterAdmins` revokes that user's `cluster-admin` at the next evaluation.
 
-- Empty `clusterAdmins` writes neither object. Emptying it later leaves the Group and binding as last written. To revoke the last admin, delete Group `oauth-cluster-admins` by hand.
+- Empty `clusterAdmins`, the default, deletes both objects. Template `config-oauth-admins-absent` is a `mustnothave` on Group and ClusterRoleBinding `oauth-cluster-admins`, so emptying the list revokes the last admins at the next evaluation. It also deletes objects of that name made by hand. With `clusterAdmins` set it checks nothing, and the `config-oauth` template owns both objects.
+- Setting the first name or emptying the list changes both templates. Until the cluster has the new version of both, one evaluation can delete the Group and binding just written, or write back the ones just deleted. The next evaluation corrects it.
 - Don't use `oauth-cluster-admins` as a group name in your OpenID `groups` claim or LDAP group sync. The OAuth server and the element would keep rewriting each other's member list.
 - To grant `cluster-admin` to a group your identity provider already manages, bind it yourself or through another element. The element writes only its own Group.
 - [ACS](acs.md) maps the OpenShift group `cluster-admins` to its Admin role by default. To give these users ACS Admin as well, add `oauth-cluster-admins: [Admin]` under `stack.acs.config.auth.groups`.
+
+!!! warning "Emptying the list after `kubeadmin` is gone"
+    Once `kubeadmin` is removed, emptying `clusterAdmins` leaves no human `cluster-admin` unless another binding grants it. Nothing is lost for good: the policy controller applies Policies with its own credentials, so adding a name back to `clusterAdmins` in Git recreates the Group and binding. The installer's certificate-based `kubeconfig` keeps working throughout.
+
+!!! note "External OIDC clusters"
+    A cluster using external OIDC authentication has no OAuth server and doesn't serve `user.openshift.io`, so the element doesn't fit it. There, `config-oauth-admins-absent` reports NonCompliant because the Group kind doesn't exist.
 
 ## Token lifetimes
 
@@ -154,7 +161,7 @@ Both are written to `spec.tokenConfig` only when set. A change applies to tokens
 
 This element creates the two things [API Hardening's `kubeadmin` Policy](api-hardening.md#removing-kubeadmin) waits for: an identity provider and, once `clusterAdmins` is set, a cluster-admin binding to a non-system Group. The two elements don't depend on each other. API Hardening reads the cluster state, so it works the same with providers configured by hand.
 
-By default that check doesn't prove anyone can log in, so log in as one of `clusterAdmins` before turning the `kubeadmin` Policy on. `kubeadminRequireLogin: true` in API Hardening also makes removal wait for two things. First, a user bound to `cluster-admin` (through this Group or any other binding) has logged in through a provider `OAuth` lists. Second, the authentication operator has settled. That proves a login once worked under that provider name, not that it works with today's credentials. On a cluster adopted with existing users, or after changing a provider's hub Secret, log in again before turning the Policy on.
+By default that check doesn't prove anyone can log in, or that the Group has members: a binding to an empty or missing Group passes for as long as the binding exists. Log in as one of `clusterAdmins` before turning the `kubeadmin` Policy on. When `clusterAdmins` is the only source of human cluster-admins, also set `kubeadminRequireLogin: true` in API Hardening. It makes removal wait for two things. First, a user bound to `cluster-admin` (through this Group or any other binding) has logged in through a provider `OAuth` lists. Second, the authentication operator has settled. That proves a login once worked under that provider name, not that it works with today's credentials. On a cluster adopted with existing users, or after changing a provider's hub Secret, log in again before turning the Policy on.
 
 ```yaml
 stack:
@@ -169,7 +176,16 @@ stack:
 
 ## Turning it off
 
-The element sets no pruning. Disabling it leaves `OAuth`, the copied Secrets, the Group and the `cluster-admin` binding as last written. Emptying `clusterAdmins` first doesn't revoke anyone either ([Cluster admins](#cluster-admins)). Delete Group and ClusterRoleBinding `oauth-cluster-admins` by hand. Removing a provider or an htpasswd user stops new logins but doesn't end existing sessions. Tokens already issued last until they expire, 24 hours by default. To end them sooner, delete the user's `OAuthAccessToken` objects:
+The element sets no pruning. Disabling it leaves `OAuth`, the copied Secrets, the Group and the `cluster-admin` binding as last written. To revoke the cluster-admin grant, empty `clusterAdmins` first ([Cluster admins](#cluster-admins)) and disable the element only once both objects are gone from every cluster. Compliant doesn't prove it: the Policy reports Compliant before, during and after the change. Check each cluster instead:
+
+```sh
+oc get group oauth-cluster-admins               # Error from server (NotFound)
+oc get clusterrolebinding oauth-cluster-admins  # Error from server (NotFound)
+```
+
+Or delete Group and ClusterRoleBinding `oauth-cluster-admins` by hand after disabling.
+
+Removing a provider or an htpasswd user stops new logins but doesn't end existing sessions. Tokens already issued last until they expire, 24 hours by default. To end them sooner, delete the user's `OAuthAccessToken` objects:
 
 ```sh
 oc delete oauthaccesstokens --field-selector userName=alice

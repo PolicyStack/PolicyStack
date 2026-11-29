@@ -43,7 +43,8 @@ Any other value fails the render once its template is on. Each section below say
 |---|---|---|
 | `config-api-hardening-<cluster>` | `config-etcd-encryption`, `config-audit-profile`, `config-apiserver-tls` | One field each of `APIServer` `cluster` |
 | | `config-ingress-tls` | `spec.tlsSecurityProfile` of `IngressController` `default` in `openshift-ingress-operator` |
-| | `config-console-banners` | One `ConsoleNotification` per `consoleBanners` entry |
+| | `config-console-banners` | One `ConsoleNotification` per enabled `consoleBanners` entry |
+| | `config-console-banners-removed` | `mustnothave` on the `ConsoleNotification` of each entry with `enabled: false`. Renders only while one is disabled |
 | `kubeadmin-api-hardening-<cluster>` | `kubeadmin-removal`, `kubeadmin-absent` | Deletes Secret `kube-system/kubeadmin` ([kubeadmin](#removing-kubeadmin)) |
 
 `APIServer` and `IngressController` are shared with other elements and with the cluster's own operators (`cert-manager` sets serving certificates, `infra-nodes` sets ingress node placement). Their templates use `musthave`, so each sets only its own field and leaves the rest alone. The element owns each `ConsoleNotification`, so `console-banners` uses `mustonlyhave`: a field removed from an entry is removed from the banner. Changing one of these fields rolls out new API server or router pods; expect several minutes of rolling restarts per change.
@@ -146,8 +147,27 @@ stack:
 | `location` | No | `BannerTop` (default), `BannerBottom` or `BannerTopBottom` |
 | `link` | No | `href`, which must start with `https://`, and `text`, both required |
 | `color`, `backgroundColor` | No | Any CSS color |
+| `enabled` | No | `false` deletes the banner, see below |
 
-Layers merge `consoleBanners` by key. A field removed from an entry, such as `link`, is removed from the banner. An entry removed from it, or set to `null` in a later layer, stays on the cluster unmanaged; delete it with `oc delete consolenotification <name>`. On a cluster installed without the Console capability the `ConsoleNotification` kind doesn't exist, and the template reports NonCompliant.
+Layers merge `consoleBanners` by key. A field removed from an entry, such as `link`, is removed from the banner. On a cluster installed without the Console capability the `ConsoleNotification` kind doesn't exist, and the template reports NonCompliant.
+
+To delete a banner, set `enabled: false` on its entry. The other fields can stay or go; `text` is no longer required:
+
+```yaml
+stack:
+  apiHardening:
+    config:
+      consoleBanners:
+        maintenance:
+          enabled: false
+```
+
+`console-banners` stops rendering it, and `config-console-banners-removed` deletes `ConsoleNotification maintenance` under `enforce` (under `inform` it reports it NonCompliant). Once `config-api-hardening-<cluster>` is Compliant, delete the entry. `config-console-banners-removed` renders only while an entry is disabled, and deletes nothing on HCP guests, where no banner is applied.
+
+!!! warning
+    The deletion matches by name only: any `ConsoleNotification` named after the entry is deleted, including one created by hand.
+
+An entry removed from `consoleBanners`, or set to `null` in a later layer, stays on the cluster unmanaged; delete it with `oc delete consolenotification <name>`.
 
 ## Removing kubeadmin
 

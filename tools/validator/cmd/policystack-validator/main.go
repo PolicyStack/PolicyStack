@@ -220,7 +220,7 @@ func printImageSet(args []string) int {
 		HelmBin:      *helmBin,
 		ExtraValues:  extras,
 		Logger:       slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
-	}, fs.Args(), packages)
+	}, fs.Args(), packages, os.Stderr)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 1

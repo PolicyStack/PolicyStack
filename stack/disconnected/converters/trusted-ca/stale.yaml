@@ -1,0 +1,10 @@
+{{- /*
+Reports a trusted-cas left from an earlier config.trustedCA. Emptying trustedCA renders nothing in
+proxy, so the ConfigMap and the Proxy's trustedCA stay and its CAs are still in the cluster trust
+bundle. templates/policy.yaml renders this only while trustedCA is empty.
+*/ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trusted-cas
+  namespace: openshift-config

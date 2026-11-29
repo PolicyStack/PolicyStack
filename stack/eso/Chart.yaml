@@ -1,6 +1,7 @@
 apiVersion: v2
 name: eso
 description: External Secrets Operator (Red Hat) for syncing secrets from external KMS providers
+home: https://policystk.io/elements/eso/
 type: application
 version: 0.1.0
 appVersion: "1.16.0"

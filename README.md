@@ -9,14 +9,20 @@ Documentation: https://policystk.io/ (source in [`docs/`](docs/)). Each element'
 To use PolicyStack, create your own repository from one release `vX.Y.Z` with the launcher, `tools/policystack`. You need git, make, [mise](https://mise.jdx.dev) activated in your shell, and `oc`; mise installs the rest ([Your workstation](https://policystk.io/start/install/#your-workstation)). Install on the hub from your repository ([Installation](https://policystk.io/start/install/)):
 
 1. Fetch only the launcher from a release, and create the repository with it:
+
+   <!-- x-release-please-start-version -->
+
    ```sh
-   git clone --depth 1 --filter=blob:none --sparse --branch v1.0.0 \
+   git clone --depth 1 --filter=blob:none --sparse --branch v1.1.0 \
      https://github.com/PolicyStack/PolicyStack.git ~/policystack
    git -C ~/policystack sparse-checkout set tools/policystack
    cd ~/policystack && mise trust && mise install
    mise run ps -- install ~/my-fleet
    cd ~/my-fleet && mise trust && mise install
    ```
+
+   <!-- x-release-please-end -->
+
    The launcher asks for the release and the elements; `acm`, `gitops` and `upgrade` are always included. Push the repository somewhere Argo CD can read. Take later releases with `mise run update`, from your repository ([Upgrading PolicyStack](https://policystk.io/guides/upgrading/)).
 2. Install ACM and OpenShift GitOps, unless the hub already runs them:
    ```sh

@@ -62,8 +62,9 @@ run: build
 	./$(BINARY) --repo-root ../..
 
 # Packages lib/policy-library into every chart's charts/ ahead of time. validate does it on every run.
+# Every dependency is file://: no repositories.yaml, whose uncached indexes helm would still open.
 deps:
-	@for c in $(CHARTS); do helm dependency update --skip-refresh $$c >/dev/null || exit 1; done
+	@for c in $(CHARTS); do HELM_REPOSITORY_CONFIG=/dev/null helm dependency update --skip-refresh $$c >/dev/null || exit 1; done
 
 # Run by hand: refetches crds/ from the pinned SHAs.
 crds:
@@ -78,7 +79,8 @@ crds:
 #    testdata/profiles file alone (docs/develop/validation.md#profiles). In CI, sort -u drops the
 #    annotations two runs both report.
 # 3. A copy's real fleet, when it has one. Upstream ships none. POLICY052 (fleet pins) and
-#    POLICY053 (promoted commits) run here only: the fixtures' revisions are not real pins.
+#    POLICY053 (promoted commits) run here only: the fixtures' revisions are not real pins. A copy
+#    with neither renders nothing, which it says, so a silent run is not read as a pass.
 validate: build
 	@cd $(ROOT) && failed=0; skip=; \
 	if [ -d $(FIXTURES) ]; then \
@@ -93,6 +95,8 @@ validate: build
 	fi; \
 	if [ -n "$$(ls fleet/*.yaml fleet/hubs/*.yaml 2>/dev/null)" ]; then \
 	  $(VALIDATOR) --fixtures-dir fleet --extra-values $(BASELINE) $$skip || failed=1; \
+	elif [ ! -d $(FIXTURES) ]; then \
+	  echo "nothing rendered: fleet/ has no fleet file (fleet/<cluster>.yaml or fleet/hubs/<hub>.yaml), see https://policystk.io/develop/validation/#what-validate-runs"; \
 	fi; \
 	exit $$failed
 

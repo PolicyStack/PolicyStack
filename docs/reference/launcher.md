@@ -4,7 +4,8 @@ The launcher, `tools/policystack`, creates your repository, adds elements to it 
 newer upstream releases. It runs copier in process, one copy per scope (the framework, or one
 element), and records each in that scope's `.copier-answers.yml`
 ([Answers files](../guides/upgrading.md#answers-files)). This page lists its commands, flags, exit
-codes, the state it keeps, and the `upgrades/` formats upstream writes for it. Walkthroughs:
+codes, the state it keeps, the `upgrades/` formats upstream writes for it, release candidates,
+and copier without the launcher. Walkthroughs:
 [Installation](../start/install.md#create-your-repository) and
 [Upgrading PolicyStack](../guides/upgrading.md).
 
@@ -15,7 +16,7 @@ codes, the state it keeps, and the `upgrades/` formats upstream writes for it. W
 | [mise](https://mise.jdx.dev) | Installs uv and Python at the versions `mise.toml` pins (`mise install`), and runs the tasks below |
 | make | `mise run validate`, and so `mise run update`, run the validator through `tools/validator/Makefile` |
 | git 2.43 or later | `git merge-file --object-id`, used to carry your edits into files upstream renamed. Not checked at start |
-| Network access to upstream's Git and to PyPI | Upstream through `git`, so `url.insteadOf` mirrors apply. PyPI once: uv installs copier 9.19.1 and the other packages `tools/policystack/uv.lock` pins into `tools/policystack/.venv`. Without either: [Disconnected](../start/install.md#disconnected) |
+| Network access to upstream's Git and to PyPI | Upstream through `git`, so `url.insteadOf` mirrors apply. PyPI once: uv installs copier 9.19.1 and the other packages `tools/policystack/uv.lock` pins into `tools/policystack/.venv`. Without either: [Workstation](../guides/disconnected.md#workstation) |
 
 Tested on Linux only.
 
@@ -55,19 +56,40 @@ fetched from an upstream release ([Create your repository](../start/install.md#c
 It copies the framework, then each element in its own scope: `acm`, `gitops` and `upgrade`
 (always, locked in the picker), the ones you picked, every element a picked example file names
 under `stack`, turned on (`stack.<key>.enabled: true`) or only configured, since POLICY035 fails a
-key that names a missing element, and every hard dependency of those, transitively. The summary
-prints a `+ <element> enabled by <file>`, `+ <element> configured by <file>` or
-`+ <element> needed by <element>` line for each element you didn't pick; `acm`, `gitops` and
-`upgrade` get none. A hard dependency
-is an `element:` named by a policy that doesn't ship `enabled: false`. One named only by such a
-disabled policy is listed under `not added` and not copied. The picked example files are copied
-byte for byte and are yours from then on. Then `git init -b main` and one commit,
+key that names a missing element, and every hard dependency of those, transitively
+([Dependencies](#dependencies)). The summary prints a `+ <element> enabled by <file>`,
+`+ <element> configured by <file>` or `+ <element> needed by <element>` line for each element you
+didn't pick; `acm`, `gitops` and `upgrade` get none. The picked example files are copied byte for
+byte and are yours from then on. Then `git init -b main` and one commit,
 `chore: PolicyStack <tag>`, which also holds the hub's fleet file when `--hub` named one. That
-file lists no layers, but the hub always reads `values/clusters/<hub>.yaml` last: if you picked
-that example, the hub applies it as soon as `helm install` runs, and the summary says so in a
-`note:` line. Otherwise the file changes nothing on the hub. Nothing is pushed.
+file lists no layers. Nothing is pushed.
 
-A failure or Ctrl-C before the commit removes `DIR`.
+A cluster reads `values/clusters/<name>.yaml` last without listing it, so each picked cluster file
+gets a `note:` line in the summary:
+
+| Note | When |
+|---|---|
+| `note: the hub applies values/clusters/<name>.yaml at helm install, no PR` | `<name>` is the `--hub` name |
+| `note: values/clusters/<name>.yaml applies to <name> once fleet/<name>.yaml exists` | Any other `<name>`. With `--hub`, it adds `; POLICY052 warns until then`: `validate` runs once `fleet/` has a file |
+
+A failure or Ctrl-C before the commit removes `DIR`. After the commit it prints
+`created DIR: one commit on main, nothing pushed.` and `Next:`, the rest of
+[Installation](../start/install.md#create-your-repository) as numbered steps:
+
+| Step | Text |
+|---|---|
+| 1 | `cd DIR && mise trust && mise install` |
+| 2 | `git remote add origin <your repository URL> && git push -u origin main` |
+| 3 | `protect the repository:` and its URL |
+| 4 | `unless the hub already runs ACM, install the operators:` and its URL |
+| 5 | `private repository only, give Argo CD its secret:` and the URL of [Install PolicyStack](../start/install.md#install-policystack) |
+| 6 | `helm install policystack ./install -n openshift-gitops --set hubName=<hub> --set gitRepo=<your repository URL>`, with `<hub>` the `--hub` name if one was given |
+| 7 | Without a hub name only: `write fleet/hubs/<hub>.yaml:` and the URL of [Add the hub's fleet file](../start/install.md#add-the-hubs-fleet-file) |
+| Last | `enroll a cluster:` and the URL of [First cluster](../start/first-cluster.md) |
+
+Each URL opens that section in the docs of the installed release,
+`https://policystk.io/<X.Y>/start/...`, with `<X.Y>` the release's major and minor; a prerelease
+links `dev`.
 
 `--hub` is checked first, before anything is fetched or written. It must be a lowercase DNS label
 of at most 30 characters, the [naming budget](../concepts/policies.md#naming-limits), and not
@@ -90,7 +112,8 @@ mise run ps -- add [element...]
 Copies elements, plus every hard dependency not already in `stack/`, at the framework's release,
 the `_commit` in `/.copier-answers.yml`. Without names it opens a picker of the elements you don't
 have; without a terminal, names are required. One commit on the branch you are on,
-`feat: add <elements> (<tag>)`.
+`feat: add <elements> (<tag>)`. To copy an element without the launcher:
+[Without the launcher](#without-the-launcher).
 
 Refuses: an element already in `stack/`, an unknown name (with the closest match), and an element
 that first ships after your framework's release, naming that release:
@@ -130,7 +153,7 @@ these notes:
 
 | Note | When |
 |---|---|
-| `hub chart changed: before merging, run on every hub from this branch: helm upgrade ...` | `install/` changed ([Install chart](../guides/upgrading.md#install-chart)) |
+| `hub chart changed: before merging, run on every hub from this branch: helm upgrade ...` | `install/` differs between your release and the target other than in the `version:` line of `install/Chart.yaml`, not counting `install/operators/`, which `install/.helmignore` leaves out of the chart `helm upgrade` applies. A release that changes only the version needs no `helm upgrade`. Launchers up to v1.1.0 print the note on every framework update ([Install chart](../guides/upgrading.md#install-chart)) |
 | `major release: follow docs/guides/upgrading.md#majors ...` | The target is a new major ([Majors](../guides/upgrading.md#majors)) |
 
 Refuses, before any change:
@@ -144,6 +167,23 @@ Refuses, before any change:
 - On a major, a tracked element upstream removed. Delete it, or only its answers file to keep it as
   yours, commit, and rerun.
 - An upgrade step that can't be applied to every file it matches.
+
+## Dependencies
+
+Some elements depend on another: `odf`, for one, waits on Policies of `storage-nodes`. A hard
+dependency is an `element:` named by a policy that doesn't ship `enabled: false`. `install` and
+`add` copy every hard dependency with the element that needs it, transitively
+(`+ storage-nodes needed by odf`).
+
+A dependency named only by a policy that ships disabled is not copied: `loki`'s optional policies
+wait on `coo` and `logging`, and the summary lists them under `not added`. Once a layer a fleet
+file lists turns such a policy on without its element, CI fails it with
+[POLICY011](rules.md), naming the element; add it then with `add`. POLICY011 runs only for the
+clusters in `fleet/` ([What `validate` runs](../develop/validation.md#what-validate-runs)).
+
+`update` copies no dependencies. For each element it updates, the plan prints
+`note: <element> at <tag> needs: mise run ps -- add <missing>` when the new release needs one you
+don't have, and a `note:` for the optional ones.
 
 ## Exit codes
 
@@ -236,3 +276,33 @@ and `update`.
 
 A blocked release is never a stop. For a major, the stop moves to the newest release of that major
 that isn't blocked.
+
+## Release candidates
+
+A prerelease, `vX.Y.Z-rc.N`, is for trying a release before it ships; the [contract](compatibility.md#versions) doesn't cover it. Fetch the launcher from the candidate, and name it:
+
+```sh
+git clone --depth 1 --filter=blob:none --sparse --branch v1.0.0-rc.3 \
+  https://github.com/PolicyStack/PolicyStack.git ~/policystack
+git -C ~/policystack sparse-checkout set tools/policystack
+cd ~/policystack && mise trust && mise install
+mise run ps -- install --to v1.0.0-rc.3 ~/<repo> # (1)!
+```
+
+1.  Or `--pre` in place of `--to v1.0.0-rc.3`, to pick among candidates and releases. A candidate must ship `tools/policystack`; `v1.0.0-rc.1` and `v1.0.0-rc.2` predate the launcher. Later, `mise run update` moves the repository from the candidate to the release.
+
+## Without the launcher
+
+The launcher runs copier 9.19.1 from its own environment, so copier needs no install of its own. To run copier by hand, from your repository's root:
+
+```sh
+copier() { mise x -- uv run --project tools/policystack copier "$@"; }
+fw=$(sed -n 's/^_commit: //p' .copier-answers.yml)
+copier copy --vcs-ref "$fw" -d element=odf https://github.com/PolicyStack/PolicyStack.git stack/odf # (1)!
+git add stack/odf && git commit -m "feat: add odf ($fw)"
+```
+
+1.  For a new repository, define the function with `--project ~/policystack/tools/policystack` and run `copier copy --defaults --vcs-ref <tag> https://github.com/PolicyStack/PolicyStack.git ~/<repo>` without `-d element`. That copies the framework only: `cd ~/<repo>`, copy `acm`, `gitops` and `upgrade` with the command above, then `git init -b main` and commit.
+
+!!! warning "Pass `--vcs-ref` with your framework's tag"
+    Without it copier copies the newest release, which can be newer than your framework, and POLICY061 fails it. Delete the directory and copy it again with your framework's tag. copier also copies no dependencies and checks no tags.

@@ -49,7 +49,7 @@ Upstream ships no live fleet files; your repository adds them. Working examples 
     ```
 
     1.  The hub is a cluster like any other: every element these layers enable, at the action they set, runs on the hub too.
-    2.  Settings for the hub's own `acm` and `gitops` elements ([Hand the operators to PolicyStack](../start/install.md#hand-the-operators-to-policystack)). Listed last, so only `values/clusters/acm-dc1.yaml` overrides it. Hubs in one datacenter, such as an active hub and its DR hub, can list the same file.
+    2.  Settings for the hub's own `acm` and `gitops` elements ([Hand the operators to PolicyStack](../guides/operators.md#hand-the-operators-to-policystack)). Listed last, so only `values/clusters/acm-dc1.yaml` overrides it. Hubs in one datacenter, such as an active hub and its DR hub, can list the same file.
 
 ## File name
 

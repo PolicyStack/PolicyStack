@@ -21,6 +21,8 @@ from . import migrate, repo
 from .repo import ANSWERS, Refused, git
 
 URL = "https://github.com/PolicyStack/PolicyStack.git"
+DOCS = "https://policystk.io"
+CLUSTER_FILE = re.compile(r"values/clusters/([^/]+)\.yaml")
 HUB = (
     "hub chart changed: before merging, run on every hub from this branch:\n"
     "  helm upgrade policystack ./install -n openshift-gitops --reset-then-reuse-values"
@@ -157,6 +159,31 @@ def _copy(url: str, mirror: Path, tag: str, root: Path, scopes) -> None:
         repo.copy(url, mirror, tag, root, scope)
 
 
+def _docs(tag: str) -> str:
+    """The docs site's version of tag: mike publishes X.Y, and a prerelease's docs are dev."""
+    v = cat.version(tag)
+    return f"{DOCS}/{'dev' if v.is_prerelease else f'{v.major}.{v.minor}'}/start/"
+
+
+def _next(tag: str, dst: Path, hub: str) -> str:
+    """The rest of docs/start/install.md, in its order."""
+    page, url = _docs(tag), "<your repository URL>"
+    steps = [
+        f"cd {dst} && mise trust && mise install",
+        f"git remote add origin {url} && git push -u origin main",
+        f"protect the repository: {page}install/#protect-the-repository",
+        f"unless the hub already runs ACM, install the operators: {page}install/#install-the-operators",
+        f"private repository only, give Argo CD its secret: {page}install/#install-policystack",
+        (
+            f"helm install policystack ./install -n openshift-gitops "
+            f"--set hubName={hub or '<hub>'} --set gitRepo={url}"
+        ),
+        *([] if hub else [f"write fleet/hubs/<hub>.yaml: {page}install/#add-the-hubs-fleet-file"]),
+        f"enroll a cluster: {page}first-cluster/",
+    ]
+    return "Next:\n" + "\n".join(f"  {i}. {step}" for i, step in enumerate(steps, 1))
+
+
 def install(a) -> None:
     dst = Path(a.dir).absolute()
     if why := _bad_hub(a.hub or ""):
@@ -210,8 +237,14 @@ def install(a) -> None:
         print(f"  example files, yours from now on: {', '.join(files)}")
     if fleet:
         print(f"  hub fleet file: {fleet} (revision: main)")
-        if f"values/clusters/{a.hub}.yaml" in files:  # read last by every hub Application
-            print(f"  note: the hub applies values/clusters/{a.hub}.yaml at helm install, no PR")
+    for f in files:  # a cluster file is read last, unlisted, by the cluster it names
+        if not (m := CLUSTER_FILE.fullmatch(f)):
+            continue
+        if m[1] == a.hub:
+            print(f"  note: the hub applies {f} at helm install, no PR")
+        else:
+            warns = "; POLICY052 warns until then" * bool(fleet)  # validate needs a fleet file
+            print(f"  note: {f} applies to {m[1]} once fleet/{m[1]}.yaml exists{warns}")
     _confirm()
     try:  # all or nothing: a failure or Ctrl-C removes what this run created
         dst.mkdir(parents=True, exist_ok=True)
@@ -227,17 +260,7 @@ def install(a) -> None:
         with repo.undoing():
             shutil.rmtree(dst, ignore_errors=True)
         raise
-    write = (
-        f"  helm install policystack {dst}/install -n openshift-gitops --set hubName={a.hub} "
-        "--set gitRepo=<your repository URL>\n  write fleet/<cluster>.yaml"
-        if fleet
-        else "  write fleet/hubs/<hub>.yaml and fleet/<cluster>.yaml"
-    )
-    print(
-        f"created {dst}: one commit on main, nothing pushed. Next (docs/start/install.md):\n"
-        f"  git -C {dst} remote add origin <your repository URL> && git -C {dst} push -u origin main\n"
-        f"{write}, then: mise run validate"
-    )
+    print(f"created {dst}: one commit on main, nothing pushed.\n{_next(tag, dst, a.hub)}")
 
 
 def add(a) -> None:
@@ -385,11 +408,12 @@ def update(a) -> int:
         print("up to date: nothing changed upstream for the installed elements")
         return 0
     framework = repo.changes(mirror, current, tag, ".") if current != tag else []
-    hub = any(p.startswith("install/") for c in framework for p in c[1:])
+    hub = current != tag and repo.hub_changed(mirror, current, tag)
     if resume and not hub:  # the framework commit this branch may already have
         done = f"--grep=chore(policystack): update framework to {tag}"
-        log = ("log", "-1", "--format=%h", "-F", done, "--", "install/")
-        hub = bool(git(*log, cwd=root))
+        log = ("log", "-1", "--format=%H", "-F", done, "--", "install/")
+        if c := git(*log, cwd=root).strip():
+            hub = repo.hub_changed(root, f"{c}^", c)
     if current == tag:
         print(f"PolicyStack {tag}: elements behind it")
     else:

@@ -162,6 +162,14 @@ pymdownx.superfences.custom_fences = [
 "guides/upgrading.md#merge-upstream" = "guides/upgrading.md#framework-updates"
 "guides/upgrading.md#example-values-files" = "concepts/values.md#example-files"
 "concepts/overview.md#your-forks-ci" = "concepts/overview.md#your-repositorys-ci"
+# Optional paths moved out of Installation.
+"start/install.md#release-candidates" = "reference/launcher.md#release-candidates"
+"start/install.md#disconnected" = "guides/disconnected.md#workstation"
+"start/install.md#dependencies" = "reference/launcher.md#dependencies"
+"start/install.md#without-the-launcher" = "reference/launcher.md#without-the-launcher"
+"start/install.md#existing-hub-check-compatibility" = "guides/operators.md#existing-hub-check-compatibility"
+"start/install.md#enable-the-elements" = "guides/operators.md#enable-the-elements"
+"start/install.md#teardown" = "reference/install.md#teardown"
 
 [project.extra]
 generator = false

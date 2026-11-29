@@ -11,7 +11,7 @@
 #
 # Turns on no element: nothing on a hub is both needed and safe to switch on from a shared layer.
 # This hub's ACM and Argo CD deliver PolicyStack, and the acm and gitops elements stay off until
-# handover (docs/start/install.md#hand-the-operators-to-policystack), which you do in
+# handover (docs/guides/operators.md#hand-the-operators-to-policystack), which you do in
 # acm/<hubName>.yaml. Listing this file changes nothing on the hub until gitops is on; after that it
 # removes the instance and link Policies if a layer had them on.
 stack:

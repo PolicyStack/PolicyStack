@@ -1,6 +1,6 @@
 # Hub sizing
 
-Argo CD settings for hubs with many clusters. PolicyStack does not manage the hub's Argo CD instance, `openshift-gitops` ([Enable the elements](../start/install.md#enable-the-elements)), so you set these once by hand on the `ArgoCD` resource. They apply to the whole instance, not only to PolicyStack's Applications.
+Argo CD settings for hubs with many clusters. PolicyStack does not manage the hub's Argo CD instance, `openshift-gitops` ([Enable the elements](../guides/operators.md#enable-the-elements)), so you set these once by hand on the `ArgoCD` resource. They apply to the whole instance, not only to PolicyStack's Applications.
 
 ## What grows
 

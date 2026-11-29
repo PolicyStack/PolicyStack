@@ -114,6 +114,7 @@ func All() []Check {
 		&BareMetalCheck{},       // POLICY051
 		&FleetPinCheck{},        // POLICY052 (Root, Branch set by run.buildRegistry)
 		&PromotionCheck{},       // POLICY053 (fields set by run.buildRegistry)
+		&DuplicateKeyCheck{},    // POLICY054
 		&PinningCheck{},         // POLICY060
 		&AnswersCheck{},         // POLICY061 (Root set by run.buildRegistry)
 		&LintCheck{},            // POLICY070 (Runner set by run.buildRegistry)

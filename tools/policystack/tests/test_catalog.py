@@ -97,6 +97,10 @@ def test_examples(elements):
     # configured, not turned on: install still copies it, or POLICY035 fails the key
     assert ex["values/topologies/single-node.yaml"] == {"acm": False, "image-registry": False}
     assert ex["values/clusters/prod-east-1.yaml"]["machine-health"] is True
+    # the starter profile turns on exactly these, nothing that needs a disk or StorageClass
+    assert ex["values/profiles/platform.yaml"] == dict.fromkeys(
+        ["cert-manager", "coo", "eso", "logging", "nfd", "node-maintenance"], True
+    )
 
 
 @pytest.mark.parametrize(

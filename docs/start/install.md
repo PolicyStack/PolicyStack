@@ -2,7 +2,7 @@
 
 PolicyStack runs on the ACM hub: a Helm release from `install/` points the hub's Argo CD at your repository, and ACM delivers the Policies Argo CD renders, hub objects that describe a cluster's configuration ([ACM policies in brief](../concepts/acm.md), [what the release creates](#install-policystack)).
 
-- An **element** is a Helm chart under `stack/` that turns settings for one product into Policies. Every element ships off.
+- An **element** is a Helm chart under `stack/` that turns settings for one product into Policies. Every element ships off except `upgrade`, which acts only when a fleet file sets `version` or `channel`.
 - A **layer** is a values file under `values/` that turns elements on and configures them.
 - A **fleet file**, `fleet/<cluster>.yaml`, enrolls one cluster and lists the layers it reads. The hub is itself a managed cluster, enrolled by `fleet/hubs/<hub>.yaml`.
 
@@ -15,7 +15,7 @@ You create your own repository with the launcher (`mise run ps`), which copies t
 5. [Install the operators](#install-the-operators) (skip on a hub that already runs ACM)
 6. [Install PolicyStack](#install-policystack)
 7. [Add the hub's fleet file](#add-the-hubs-fleet-file)
-8. [Hand the operators to PolicyStack](#hand-the-operators-to-policystack) (later, once the stack is proven)
+8. [Hand the operators to PolicyStack](../guides/operators.md#hand-the-operators-to-policystack) (later, once the stack is proven)
 
 Once [Create your repository](#create-your-repository) has made it, run every command from the root of your repository's clone, logged in to the hub as a cluster administrator.
 
@@ -39,7 +39,7 @@ Once [Create your repository](#create-your-repository) has made it, run every co
 
 ### Your workstation
 
-Install these once, on the Linux or macOS machine you run every command from. A disconnected workstation takes step 1 from its own package repositories and the rest from [Disconnected](#disconnected).
+Install these once, on the Linux or macOS machine you run every command from. A disconnected workstation takes step 1 from its own package repositories and the rest from a folder you carry in ([Workstation](../guides/disconnected.md#workstation)).
 
 1.  git 2.43 or later, and make, from your OS's packages, and a git identity. make runs `mise run validate`; the launcher commits under your identity.
 
@@ -88,8 +88,10 @@ Argo CD reads only your repository. Upstream ships no fleet files and no live co
 
 The launcher ships in every release, under `tools/policystack`. Your repository doesn't exist yet, so fetch just the launcher from a release and run it there:
 
+<!-- x-release-please-start-version -->
+
 ```sh
-git clone --depth 1 --filter=blob:none --sparse --branch v1.0.0 \
+git clone --depth 1 --filter=blob:none --sparse --branch v1.1.0 \
   https://github.com/PolicyStack/PolicyStack.git ~/policystack # (1)!
 git -C ~/policystack sparse-checkout set tools/policystack # (2)!
 cd ~/policystack && mise trust && mise install # (3)!
@@ -101,6 +103,8 @@ mise run ps -- install ~/<repo> # (4)!
 3.  Installs the tools the release's `mise.toml` pins. Your repository gets the same `mise.toml`, so it reuses them.
 4.  An absolute path outside `~/policystack`: mise runs the task from `~/policystack`, and the launcher refuses a directory inside a Git work tree. The first run installs the Python packages `tools/policystack/uv.lock` pins.
 
+<!-- x-release-please-end -->
+
 In a terminal, the launcher asks four things. Arrow keys move, space ticks, Enter confirms, and typing filters a list by name:
 
 | Prompt | Lists | Pick |
@@ -108,170 +112,106 @@ In a terminal, the launcher asks four things. Arrow keys move, space ticks, Ente
 | `Release` | Every release, newest first. A release upstream later found broken is shown with its reason and can't be picked ([Blocked releases](../reference/launcher.md#blocked-releases)) | The newest |
 | `Elements` | Every element with its stability. The line under the list shows the highlighted element's description and what it needs. `acm`, `gitops` and `upgrade` are ticked and locked | What you want now. [Add elements](#add-elements) works later too |
 | `Example values files` | Upstream's `values/`, each with the elements it turns on and those it only configures | None, or the [topology layers](../concepts/values.md#topology-layers) that fit your clusters ([Example files](#example-files)) |
-| `Hub name (hubName), for fleet/hubs/<hub>.yaml; empty: none` | Free text, checked as you type | Your `<hub>`. The launcher writes `fleet/hubs/<hub>.yaml` with `revision: main` into the first commit. Leave it empty to write the file later ([Add the hub's fleet file](#add-the-hubs-fleet-file)) |
+| `Hub name (hubName), for fleet/hubs/<hub>.yaml; empty: none` | Free text, checked as you type | Your `<hub>`. The launcher writes `fleet/hubs/<hub>.yaml` with `revision: main` into the first commit: the hub then reads `stack/` and `values/` from your `main` branch ([Revision](../reference/fleet.md#revision)). Leave it empty to write the file later ([Add the hub's fleet file](#add-the-hubs-fleet-file)) |
 
 It then prints what it will create and asks `Proceed?`. The same install without prompts, as a script would run it:
 
+<!-- x-release-please-start-version -->
+
 ```sh
-mise run ps -- install --to v1.0.0 --elements odf,loki \
-  --examples values/clusters/prod-east-1.yaml --hub hub-east ~/fleet
+mise run ps -- install --to v1.1.0 --elements odf,loki \
+  --examples values/topologies/standard.yaml --hub hub-east ~/fleet
 ```
 
 ```text
-PolicyStack v1.0.0 into /home/me/fleet
+PolicyStack v1.1.0 into /home/me/fleet
   framework: install/, lifecycle/, lib/, tools/, CI, mise.toml
-  elements: acm, gitops, infra-nodes, loki, machine-health, odf, storage-nodes, upgrade, user-monitoring
-    + infra-nodes enabled by values/clusters/prod-east-1.yaml
-    + machine-health enabled by values/clusters/prod-east-1.yaml
+  elements: acm, gitops, loki, odf, storage-nodes, upgrade
     + storage-nodes needed by odf
-    + user-monitoring enabled by values/clusters/prod-east-1.yaml
   not added, named only by policies that ship disabled; POLICY011 fails once a cluster enables one: loki -> coo, loki -> logging
-  example files, yours from now on: values/clusters/prod-east-1.yaml
+  example files, yours from now on: values/topologies/standard.yaml
   hub fleet file: fleet/hubs/hub-east.yaml (revision: main)
-copying framework (1/10)
-copying acm (2/10)
+copying framework (1/7)
+copying acm (2/7)
 ...
-copying user-monitoring (10/10)
-created /home/me/fleet: one commit on main, nothing pushed. Next (docs/start/install.md):
-  git -C /home/me/fleet remote add origin <your repository URL> && git -C /home/me/fleet push -u origin main
-  helm install policystack /home/me/fleet/install -n openshift-gitops --set hubName=hub-east --set gitRepo=<your repository URL>
-  write fleet/<cluster>.yaml, then: mise run validate
+copying upgrade (7/7)
+created /home/me/fleet: one commit on main, nothing pushed.
+Next:
+  1. cd /home/me/fleet && mise trust && mise install
+  2. git remote add origin <your repository URL> && git push -u origin main
+  3. protect the repository: https://policystk.io/<X.Y>/start/install/#protect-the-repository
+  4. unless the hub already runs ACM, install the operators: https://policystk.io/<X.Y>/start/install/#install-the-operators
+  5. private repository only, give Argo CD its secret: https://policystk.io/<X.Y>/start/install/#install-policystack
+  6. helm install policystack ./install -n openshift-gitops --set hubName=hub-east --set gitRepo=<your repository URL>
+  7. enroll a cluster: https://policystk.io/<X.Y>/start/first-cluster/
 ```
 
-The `+` lines are elements you didn't pick that the install adds, and why ([Dependencies](#dependencies)). With no hub name (`--hub ''`, an empty answer, or no `--hub` and no terminal to ask in), no fleet file is written and the last line reads `write fleet/hubs/<hub>.yaml and fleet/<cluster>.yaml, then: mise run validate`. The `helm install` line is the one in [Install PolicyStack](#install-policystack), with your hub name filled in. Each element takes a few seconds to copy. If anything fails, or you press Ctrl-C, the directory is removed and you can run it again. Every flag and refusal: [install](../reference/launcher.md#install).
+<!-- x-release-please-end -->
 
-Push it, and trust its `mise.toml`. `mise install` adds only tools that the release you picked pins differently from the one you fetched the launcher from. From here on, run the launcher from your repository with `mise run ps`; delete `~/policystack`.
+A `+` line is an element you didn't pick that the install adds, and why: `odf` waits on Policies of `storage-nodes` ([Dependencies](../reference/launcher.md#dependencies)). `not added` names elements that only optional policies wait on: once a layer turns such a policy on, CI fails with validator rule POLICY011 ([Validator rules](../reference/rules.md)) until you [add](#add-elements) the element.
+
+`Next` is the rest of this page and [First cluster](first-cluster.md), in order. Each step that isn't a command links its section in the docs for the release you installed: `<X.Y>` is its major and minor, such as `1.1`, and `dev` for a prerelease. With no hub name (`--hub ''`, an empty answer, or no `--hub` and no terminal to ask in), no fleet file is written, step 6 reads `--set hubName=<hub>`, and a step 7, `write fleet/hubs/<hub>.yaml`, linking [Add the hub's fleet file](#add-the-hubs-fleet-file), comes before `enroll a cluster`. If anything fails, or you press Ctrl-C, the directory is removed and you can run it again. Every summary line, flag and refusal: [install](../reference/launcher.md#install).
+
+Next steps 1 and 2: trust its `mise.toml`, and push it. `mise install` adds only tools that the release you picked pins differently from the one you fetched the launcher from. From here on, run the launcher from your repository with `mise run ps`; delete `~/policystack`.
 
 ```sh
-cd ~/<repo>
+cd ~/<repo> && mise trust && mise install
 git remote add origin https://github.com/<org>/<repo>.git
 git push -u origin main
-mise trust && mise install
 ```
 
 You now have the framework (`install/`, `lifecycle/`, `lib/`, `tools/`, the CI workflows and hooks, `mise.toml`, the root `values.yaml`), one directory per element under `stack/`, and a `.copier-answers.yml` at the root and in each element, which records the release copied there:
 
+<!-- x-release-please-start-version -->
+
 ```yaml title=".copier-answers.yml"
 # Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
-_commit: v1.0.0
+_commit: v1.1.0
 _src_path: https://github.com/PolicyStack/PolicyStack.git
 element: ''
 ```
 
-`mise run update` reads `_commit` to know what to merge, and the validator reads it to check every fleet pin (POLICY052) and every element's release (POLICY061). Never edit it by hand ([Answers files](../guides/upgrading.md#answers-files)).
+<!-- x-release-please-end -->
+
+`mise run update` reads `_commit` to know what to merge. The validator, the checker that `mise run validate` and CI run on your repository ([Validation](../develop/validation.md)), reads it too: its rule POLICY052 checks that each fleet file's `revision` is on a release this framework can render, and POLICY061 that no element is newer than the framework ([Validator rules](../reference/rules.md)). Never edit it by hand ([Answers files](../guides/upgrading.md#answers-files)).
 
 Left out: everything that stays upstream, such as the docs, the upstream README and CODEOWNERS, and the example `values/` files you didn't pick. Who owns each path from here on: [The repository](../concepts/overview.md#the-repository).
 
-### Release candidates
+To try a release candidate: [Release candidates](../reference/launcher.md#release-candidates). To create the repository with copier alone: [Without the launcher](../reference/launcher.md#without-the-launcher). On a workstation without internet access: [Workstation](../guides/disconnected.md#workstation).
 
-A prerelease, `vX.Y.Z-rc.N`, is for trying a release before it ships; the [contract](../reference/compatibility.md#versions) doesn't cover it. Fetch the launcher from the candidate, and name it:
+### Example files
 
-```sh
-git clone --depth 1 --filter=blob:none --sparse --branch v1.0.0-rc.3 \
-  https://github.com/PolicyStack/PolicyStack.git ~/policystack
-git -C ~/policystack sparse-checkout set tools/policystack
-cd ~/policystack && mise trust && mise install
-mise run ps -- install --to v1.0.0-rc.3 ~/<repo> # (1)!
-```
+A picked example file is copied into your `values/` and is yours from then on: updates never merge into it. It turns its elements on as soon as a fleet file lists it, so read it first ([Example files](../concepts/values.md#example-files)). Two kinds fit a new repository:
 
-1.  Or `--pre` in place of `--to v1.0.0-rc.3`, to pick among candidates and releases. A candidate must ship `tools/policystack`; `v1.0.0-rc.1` and `v1.0.0-rc.2` predate the launcher. Later, `mise run update` moves the repository from the candidate to the release.
+- `values/topologies/`, one file per node layout: hub, single-node, compact and standard. They turn no element on; each sets only what an element needs on that layout once a layer enables it ([Topology layers](../concepts/values.md#topology-layers)).
+- `values/profiles/platform.yaml`, a working platform: six operators that need no Secret, disk or StorageClass first, `cert-manager`, `eso`, `nfd`, `node-maintenance`, `coo` and `logging`. Its header says what each does with its defaults, and names `compliance` and `user-monitoring` as the next step once the cluster has a default StorageClass. On a hub, `acm` and `gitops` manage the ACM and Argo CD that deliver PolicyStack, so the profile leaves them off until [handover](../guides/operators.md#hand-the-operators-to-policystack) ([Platform profile](../concepts/values.md#platform-profile)).
 
-### Disconnected
-
-A machine without internet access needs what the steps above download: upstream's Git repository, the tools mise installs, the launcher's Python packages, and the Go modules `validate` builds the validator from. Collect them into one folder on a connected machine with the same OS and CPU architecture, because most of them are binaries. Carry it across, and every command on this page works unchanged.
-
-On the connected machine, after [Your workstation](#your-workstation) steps 1 and 2:
-
-```sh
-mkdir ~/ps-offline && cd ~/ps-offline
-git clone --mirror https://github.com/PolicyStack/PolicyStack.git
-git -C PolicyStack.git archive v1.0.0 mise.toml tools/policystack tools/validator/go.mod tools/validator/go.sum \
-  | tar -x # (1)!
-cp "$(command -v mise)" .
-export MISE_DATA_DIR=$PWD/mise-data UV_CACHE_DIR=$PWD/uv-cache GOMODCACHE=$PWD/go-mod
-./mise trust mise.toml && ./mise install
-./mise x -- uv sync --project tools/policystack
-./mise x -- go -C tools/validator mod download
-rm -rf mise.toml tools # (2)!
-curl -fsSL https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/stable-4.20/openshift-client-linux.tar.gz \
-  | tar -xz oc # (3)!
-```
-
-1.  The files that name what to download, from the release you will install or a [release candidate](#release-candidates).
-2.  The folder ends up at about 1.3 GB: the tools mise installed, about 800 MB, and the Go modules, about 300 MB.
-3.  `oc` for Linux on x86_64, for a 4.20 hub: use your hub's version, as in [Your workstation](#your-workstation) step 3.
-
-Carry `~/ps-offline` to your home directory on the site machine. Install git and make there from your OS's package repositories ([Your workstation](#your-workstation) step 1); the folder replaces steps 2 and 3. Then:
-
-```sh
-git -C ~/ps-offline/PolicyStack.git push --mirror https://git.example.internal/mirrors/PolicyStack.git # (1)!
-git config --global url."https://git.example.internal/mirrors/PolicyStack.git".insteadOf \
-  https://github.com/PolicyStack/PolicyStack.git # (2)!
-cat >> ~/.bashrc <<'EOF'
-export PATH=~/ps-offline:$PATH MISE_DATA_DIR=~/ps-offline/mise-data MISE_OFFLINE=1 \
-  UV_CACHE_DIR=~/ps-offline/uv-cache UV_OFFLINE=1 GOMODCACHE=~/ps-offline/go-mod GOPROXY=off
-eval "$(mise activate bash)"
-EOF
-exec bash # (3)!
-oc login https://api.<hub-domain>:6443
-```
-
-1.  An empty repository on your Git server, which now holds upstream's releases. Argo CD never reads it; only the launcher does.
-2.  Sends every fetch of upstream to your mirror. It must be `--global`: the launcher and copier fetch outside your repository, where a repository's own config doesn't apply. Keep passing the GitHub URL, never the mirror, as `--src`, so your answers files record the GitHub URL.
-3.  Every new shell finds `mise` and `oc` in `~/ps-offline`, and mise, uv and Go read everything from the folder and never reach the network. The `eval` line activates mise, as [Your workstation](#your-workstation) step 2 does, and `exec bash` loads all of it into this shell.
-
-For each new release you take, repeat the connected steps into a fresh folder and both site steps: the mirror brings the new tags, and the folder brings any tool or package the new release pins. The rest of a disconnected site (operator images, catalogs, the hub): [Disconnected clusters](../guides/disconnected.md).
+`install` also copies every element a picked file names under `stack`, turned on (`+ cert-manager enabled by values/profiles/platform.yaml`) or only configured (`+ image-registry configured by values/topologies/single-node.yaml`), because POLICY035 fails a key for an element your repository doesn't have.
 
 ## Add elements
 
-Each element is copied on its own into `stack/<element>/`, from the framework's release, and gets its own `.copier-answers.yml`. Every repository has `acm`, `gitops` and `upgrade`: [Install the operators](#install-the-operators) reads the first two, and `upgrade` applies a fleet file's `version` and `channel`. To add another later, from your repository's root:
+Each element is copied on its own into `stack/<element>/`, with its own `.copier-answers.yml`. Every repository has `acm`, `gitops` and `upgrade`: [Install the operators](#install-the-operators) reads the first two, and `upgrade` applies a fleet file's `version` and `channel`. To add another later, from your repository's root:
+
+<!-- x-release-please-start-version -->
 
 ```sh
 mise run ps -- add local-storage # (1)!
 ```
 
-1.  Without a name it lists the elements you don't have. It commits on the branch you are on, as `feat: add local-storage (v1.0.0)`, so open a PR for it like any other change.
+1.  Without a name it lists the elements you don't have. It commits on the branch you are on, as `feat: add local-storage (v1.1.0)`, so open a PR for it like any other change.
 
 ```text
-add at v1.0.0 (your framework release)
+add at v1.1.0 (your framework release)
   elements: local-storage
 copying local-storage (1/1)
 committed; nothing pushed
 ```
 
-An element may be older than your framework, never newer: a newer one may need framework code you don't have, and POLICY061 fails it. So `add` always copies at your framework's `_commit`, and refuses an element that first ships in a later release, naming the release to update the framework to first ([Framework updates](../guides/upgrading.md#framework-updates)).
+<!-- x-release-please-end -->
 
-Each element is either stable or preview, shown in the picker and at the top of its `README.md`. A preview element may change incompatibly in a framework minor ([Element stability](../reference/compatibility.md#element-stability)). Each element's settings are in its `README.md`.
+`add` copies at your framework's `_commit`, with every element the new one depends on ([Dependencies](../reference/launcher.md#dependencies)). An element may be older than your framework, never newer: a newer one may need framework code you don't have, and POLICY061 fails it. So `add` refuses an element that first ships in a later release, and names the release to update the framework to first ([Framework updates](../guides/upgrading.md#framework-updates)).
 
-Elements you write yourself also go under `stack/`, without an answers file ([Writing an element](../develop/elements.md)).
-
-### Dependencies
-
-Some elements depend on another: `odf`, for one, waits on Policies of `storage-nodes`. `install` and `add` copy every such dependency with the element that needs it (`+ storage-nodes needed by odf`).
-
-A dependency named only by a policy that ships disabled is not copied: `loki`'s optional policies wait on `coo` and `logging`, and the summary lists them under `not added`. Once a fleet file enables such a policy without its element, CI fails it with [POLICY011](../reference/rules.md), naming it; add the element then. In your repository `validate` checks nothing until `fleet/` has a file. From then on it renders elements only for the clusters in `fleet/`, but checks the keys of every file under `values/` (POLICY035), listed by a fleet file or not ([What `validate` runs](../develop/validation.md#what-validate-runs)).
-
-### Example files
-
-A picked example file is copied byte for byte into your `values/` and is yours from then on: updates never merge upstream's changes into it. It turns its elements on as soon as a fleet file lists it. `install` copies every element an example names under `stack`, turned on (`+ machine-health enabled by ...`) or only configured (`+ image-registry configured by values/topologies/single-node.yaml`), because POLICY035 fails a key that names an element your repository doesn't have. Read it before listing it ([Example files](../concepts/values.md#example-files)).
-
-The four `values/topologies/` files describe a node layout (hub, single-node, compact, standard) and turn no element on, so listing one changes nothing on a cluster until a layer enables an element it configures ([Topology layers](../concepts/values.md#topology-layers)). Pick the ones that match your clusters.
-
-### Without the launcher
-
-The launcher runs copier 9.19.1 from its own environment, so copier needs no install of its own. To run copier by hand, from your repository's root:
-
-```sh
-copier() { mise x -- uv run --project tools/policystack copier "$@"; }
-fw=$(sed -n 's/^_commit: //p' .copier-answers.yml)
-copier copy --vcs-ref "$fw" -d element=odf https://github.com/PolicyStack/PolicyStack.git stack/odf # (1)!
-git add stack/odf && git commit -m "feat: add odf ($fw)"
-```
-
-1.  For a new repository, define the function with `--project ~/policystack/tools/policystack` and run `copier copy --defaults --vcs-ref <tag> https://github.com/PolicyStack/PolicyStack.git ~/<repo>` without `-d element`. That copies the framework only: `cd ~/<repo>`, copy `acm`, `gitops` and `upgrade` with the command above, then `git init -b main` and commit.
-
-!!! warning "Pass `--vcs-ref` with your framework's tag"
-    Without it copier copies the newest release, which can be newer than your framework, and POLICY061 fails it. Delete the directory and copy it again with your framework's tag. copier also copies no dependencies and checks no tags.
+Each element is stable or preview, shown in the picker and at the top of its `README.md`, which also lists its settings. A preview element may change incompatibly in a framework minor ([Element stability](../reference/compatibility.md#element-stability)). Elements you write yourself also go under `stack/`, without an answers file ([Writing an element](../develop/elements.md)).
 
 ## Protect the repository
 
@@ -287,7 +227,7 @@ git add stack/odf && git commit -m "feat: add odf ($fw)"
 2.  Add a ruleset on the default branch (**Settings > Rules > Rulesets**). Without one nothing blocks a merge:
 
     - Require a pull request with code owner review.
-    - Require the status checks `ci` and `pr-title`. The picker lists only checks that have run, so open one PR first (the layer PR in [Add the hub's fleet file](#add-the-hubs-fleet-file) works), or type the names.
+    - Require the status checks `ci` and `pr-title`. Type each name into **Add checks** and add it: the list suggests only checks that have already run, and none has yet.
     - Block force pushes and deletion.
 
     These checks run on every PR ([CI workflows](../reference/ci.md), [Validator rules](../reference/rules.md)):
@@ -303,9 +243,11 @@ git add stack/odf && git commit -m "feat: add odf ($fw)"
 
 ## Install the operators
 
+The operators run as this step installs them until you hand them to PolicyStack. That handover turns on the `acm` and `gitops` elements, whose Policies then manage the Subscriptions and the MultiClusterHub as they manage any other operator ([Hand the operators to PolicyStack](../guides/operators.md#hand-the-operators-to-policystack)). It comes later, once the stack is proven.
+
 === "New hub"
 
-    Installs ACM and OpenShift GitOps and creates the MultiClusterHub. The chart renders a Namespace, OperatorGroup and Subscription for each operator (ACM on channel `release-2.17`, GitOps on `latest`, both with automatic approval) plus the MultiClusterHub. These are the same names and specs the `acm` and `gitops` elements enforce, so [handover](#hand-the-operators-to-policystack) later adopts them in place. `helm template | oc apply` leaves no Helm release, so after handover only the elements own these objects.
+    Installs ACM and OpenShift GitOps and creates the MultiClusterHub. The chart renders a Namespace, OperatorGroup and Subscription for each operator (ACM on channel `release-2.17`, GitOps on `latest`, both with automatic approval) plus the MultiClusterHub. These are the same names and specs the `acm` and `gitops` elements enforce, so handover later adopts them in place. `helm template | oc apply` leaves no Helm release, so after handover only the elements own these objects.
 
     ```sh
     until helm template install/operators -f stack/acm/values.yaml -f stack/gitops/values.yaml \
@@ -361,8 +303,8 @@ git add stack/odf && git commit -m "feat: add odf ($fw)"
 
     Common on clusters that came with OpenShift GitOps, such as demo environments. The chart always renders both operators, so first match it to the GitOps you have. Otherwise it adds a second OperatorGroup next to yours, and OLM marks the running GitOps operator `Failed` with `TooManyOperatorGroups` and stops upgrading it.
 
-    1.  Run step 1 of [Existing hub: check compatibility](#existing-hub-check-compatibility) and compare the result with its table.
-    2.  Write the fix into `values/acm/<hub>.yaml`, the layer [handover](#enable-the-elements) uses later. Most installs differ only in the OperatorGroup name, such as `openshift-gitops-operator-og`:
+    1.  Run step 1 of [Existing hub: check compatibility](../guides/operators.md#existing-hub-check-compatibility) and compare the result with its table.
+    2.  Write the fix into `values/acm/<hub>.yaml`, the layer handover uses later ([Enable the elements](../guides/operators.md#enable-the-elements)). Most installs differ only in the OperatorGroup name, such as `openshift-gitops-operator-og`:
 
         ```yaml
         # values/acm/<hub>.yaml
@@ -384,11 +326,11 @@ git add stack/odf && git commit -m "feat: add odf ($fw)"
           --set stack.gitops.operatorPolicies.gitops=null | oc apply -f -; do sleep 30; done
     ```
 
-    Leave the `gitops` element off at [handover](#hand-the-operators-to-policystack) in that case.
+    Leave the `gitops` element off at handover in that case.
 
 === "Hub that already runs ACM and GitOps"
 
-    Skip this step. Your operators keep running as they are. Run the [compatibility checks](#existing-hub-check-compatibility) before enabling the `acm` or `gitops` element.
+    Skip this step. Your operators keep running as they are. Run the [compatibility checks](../guides/operators.md#existing-hub-check-compatibility) before enabling the `acm` or `gitops` element.
 
     If only ACM runs, install GitOps from OperatorHub following the Red Hat docs (namespace `openshift-gitops-operator`, channel `latest`). Don't run this chart: it renders both, and would create a second Subscription for ACM.
 
@@ -421,7 +363,7 @@ helm install policystack ./install -n openshift-gitops \
   --set hubName=<hub> --set gitRepo=https://github.com/<org>/<repo>.git
 ```
 
-Both values are required and stored in the release; upgrades reuse them. The release's chart version is the framework release it came from, which [upgrades](../guides/upgrading.md#install-chart) compare against. The release creates ([Install chart](../reference/install.md)):
+Both values are required and stored in the release; upgrades reuse them. A framework update needs a `helm upgrade` only when it changes what this chart renders, and the launcher says when ([Install chart](../guides/upgrading.md#install-chart)). The release creates ([Install chart](../reference/install.md)):
 
 | Object | Why |
 |---|---|
@@ -429,7 +371,7 @@ Both values are required and stored in the release; upgrades reuse them. The rel
 | ApplicationSet `policystack-lifecycle` | One Application per cluster this hub builds. Creates nothing until a fleet file sets `hub: <hub>` ([Cluster lifecycle](../concepts/lifecycle.md)). |
 | Namespace `pstack` | Holds the Policies. |
 | GitOpsCluster `argo-acm-importer-global`, Placement `global` | Create the Argo CD cluster secret for every ManagedCluster ([Cluster secrets](../concepts/architecture.md#cluster-secrets)). |
-| ManagedClusterSetBinding `global` | ACM lets a Placement choose only from cluster sets bound into its namespace. `global` is ACM's built-in set containing every ManagedCluster. Bound in `openshift-gitops` (for the GitOpsCluster) and `pstack` (for the element Placements). |
+| ManagedClusterSetBinding `global` | A Placement chooses only from cluster sets bound into its namespace. Binds ACM's built-in set of every ManagedCluster into `openshift-gitops` and `pstack`. |
 | ClusterRole and binding `openshift-gitops-policy-admin` | Let Argo CD manage Policies, Placements and PlacementBindings. |
 
 Verify:
@@ -474,7 +416,7 @@ oc get applications.argoproj.io -n openshift-gitops | grep <hub>  # (1)!
 
 1.  ACM installs a second `applications` kind, so use the full name.
 
-Then turn elements on through layers. A layer sets `stack.<element>.enabled`; the key is the element name in camelCase ([Enable an element](first-cluster.md#enable-an-element)):
+Then turn elements on through layers. A layer sets `stack.<element>.enabled`; the key is the element name in camelCase ([Enable an element](first-cluster.md#enable-an-element)). The element must be in `stack/`: if you didn't pick `cert-manager` or the platform profile, run `mise run ps -- add cert-manager` first, or CI fails the key with POLICY035:
 
 ```yaml
 # values/environments/hub.yaml
@@ -491,12 +433,14 @@ revision: main
 valueFiles:
   - environments/hub.yaml        # (1)!
   - topologies/single-node.yaml  # (2)!
-  - topologies/hub.yaml          # (3)!
+  - profiles/platform.yaml       # (3)!
+  - topologies/hub.yaml          # (4)!
 ```
 
 1.  The layer above.
 2.  The hub's own node layout, if you copied the topology layers: `single-node.yaml`, `compact.yaml` or `standard.yaml` ([Topology layers](../concepts/values.md#topology-layers)).
-3.  Facts every hub shares. It keeps PolicyStack off the Argo CD instance that delivers it once `gitops` is on, and changes nothing before. List it last. If you wrote `acm/<hub>.yaml` under [Single node or disconnected hub](#install-the-operators), list that just before it.
+3.  If you copied it: the six platform operators in [Example files](#example-files), `cert-manager` among them, so with it the layer above adds nothing. Leave it out to turn elements on one at a time.
+4.  Facts every hub shares. It keeps PolicyStack off the Argo CD instance that delivers it once `gitops` is on, and changes nothing before. List it last. If you wrote `acm/<hub>.yaml` under [Single node or disconnected hub](#install-the-operators), list that just before it.
 
 !!! warning "Listed layers apply at once, with `enforce`"
     Every shipped element enforces by default, so the hub changes as soon as the PR merges. If you copied a layer from upstream's examples ([Example files](../concepts/values.md#example-files)), read it first: they turn elements on. Or put `global.remediationAction: inform` in `values/clusters/<hub>.yaml` to report without changing anything ([Dry run](../guides/rollout.md#dry-run)).
@@ -534,120 +478,10 @@ oc get policies.policy.open-cluster-management.io -n local-cluster
 
 Managed clusters follow the same pattern with `fleet/<cluster>.yaml` ([First cluster](first-cluster.md)).
 
-## Hand the operators to PolicyStack
+## Later: hand the operators over {#hand-the-operators-to-policystack}
 
-Optional. Without it, both operators keep their Subscriptions as installed (Install the operators sets automatic approval, so they upgrade on their own within their channels), and PolicyStack can't pin their versions. Handover enables the `acm` and `gitops` elements on the hub. Their `install` Policy, generated from each element's `operatorPolicies` ([The install Policy](../concepts/elements.md#the-install-policy)), then enforces the operators' Subscription and OperatorGroup: channel, approved versions and upgrades. The `acm` element's `hub` Policy enforces the MultiClusterHub.
+Once the hub's Applications have stayed Synced and Healthy through a few changes, and after [First cluster](first-cluster.md), you can [hand the operators to PolicyStack](../guides/operators.md#hand-the-operators-to-policystack).
 
-Wait until the hub's other Applications have stayed Synced and Healthy through a few changes. PolicyStack is delivered by this ACM and this Argo CD, so a bad value in these two elements can break the path that would deliver the fix.
-
-### Existing hub: check compatibility
-
-The `install` Policy's OperatorPolicy (the ACM template that manages a Subscription and OperatorGroup, [OperatorPolicy](../concepts/acm.md#operatorpolicy)) names its Subscription after the operator package and finds it by namespace and that name. An element adopts an operator only when the namespace, OperatorGroup name and Subscription name match the element.
-
-!!! warning
-    A namespace or Subscription name mismatch makes the OperatorPolicy create a second Subscription.
-
-1.  List the operators' Subscriptions, OperatorGroups and the MultiClusterHub:
-
-    ```sh
-    oc get subscriptions.operators.coreos.com -A \
-      -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,PACKAGE:.spec.name,CHANNEL:.spec.channel \
-      | grep -E 'advanced-cluster-management|openshift-gitops-operator'
-    oc get operatorgroups -n <NS>   # <NS> from the first command
-    oc get mch -A
-    ```
-
-2.  Compare them with the names each element expects:
-
-    | Element | Namespace | OperatorGroup | Subscription |
-    |---|---|---|---|
-    | `acm` | `open-cluster-management` | `open-cluster-management` | `advanced-cluster-management` |
-    | `gitops` | `openshift-gitops-operator` | `openshift-gitops-operator` | `openshift-gitops-operator` |
-
-3.  Fix each mismatch in `values/acm/<hub>.yaml`, the same layer [the next step](#enable-the-elements) enables both elements in. Short keys in the Fix column are under `stack.<element>.operatorPolicies.<element>`, for example `stack.acm.operatorPolicies.acm.subscription.channel`.
-
-    | Mismatch | Fix |
-    |---|---|
-    | NAME differs from PACKAGE | Leave that element off. The OperatorPolicy would create a second Subscription for the same package. |
-    | NS differs, such as GitOps in `openshift-operators` | Set `namespace` and `operatorGroup.name` to match, or leave the element off. Otherwise the Policy creates a second Subscription and OperatorGroup in the element's namespace, which OLM refuses to install, and the Policy stays NonCompliant. |
-    | Console-created OperatorGroup, `<ns>-xxxxx` | Set `operatorGroup.name` to it. Another name makes the Policy NonCompliant. |
-    | Older channel | Set `subscription.channel` to it, then move one minor at a time. |
-    | MultiClusterHub not `multiclusterhub` in `open-cluster-management` | Leave `acm` off. The `hub` Policy manages only that name. |
-    | MultiClusterHub on `Basic` | Set `stack.acm.config.availabilityConfig: Basic`, or handover switches it to `High`. |
-
-    For example, GitOps in `openshift-operators`:
-
-    ```yaml
-    # values/acm/<hub>.yaml
-    stack:
-      gitops:
-        operatorPolicies:
-          gitops:
-            namespace: openshift-operators
-            operatorGroup:
-              name: global-operators
-    ```
-
-### Enable the elements
-
-Enable both elements in the hub's layer, and list that layer in `fleet/hubs/<hub>.yaml` in the same PR:
-
-```yaml
-# values/acm/<hub>.yaml
-stack:
-  acm:
-    enabled: true
-  gitops:
-    enabled: true
-    policies:
-      instance:
-        enabled: false  # (1)!
-      link:
-        enabled: false  # (2)!
-```
-
-1.  `instance` and `link` are the `gitops` element's other Policies, from `converters/instance/` and `converters/link/` ([Reading an element's README](../concepts/elements.md#reading-an-elements-readme), [gitops README](https://github.com/PolicyStack/PolicyStack/blob/main/stack/gitops/README.md)). `instance` manages the Argo CD instance that delivers PolicyStack. Never let PolicyStack reconcile it: a bad value there breaks the path that fixes it.
-2.  The console link depends on `instance`. Left on, it would stay Pending.
-
-!!! warning "Don't rerun Install the operators after handover"
-    `oc apply` writes the channel and automatic approval from whatever values you pass. The `install` Policy changes them back, but in between OLM can follow the wrong channel or approve an upgrade past a `versions` pin.
-
-Verify:
-
-```sh
-oc get policies.policy.open-cluster-management.io -n local-cluster | grep -E 'acm|gitops'
-# pstack.hub-acm-<hub>          enforce   Compliant
-# pstack.install-acm-<hub>      enforce   Compliant
-# pstack.install-gitops-<hub>   enforce   Compliant
-oc get csv -n open-cluster-management   # the same CSV as before, not a reinstall
-```
-
-All three turn Compliant within a few minutes. NonCompliant on `install` means a name in the compatibility table doesn't match: read the template's message ([Check compliance](first-cluster.md#check-compliance)) and fix the override.
-
-ACM and GitOps upgrades now follow the hub's fleet `revision` like any other element ([Operator versions](../guides/operators.md)).
-
-## Teardown
-
-```sh
-oc delete applicationset policystack policystack-lifecycle -n openshift-gitops
-```
-
-This deletes every Application, and each Application deletes the Policies it rendered. ACM then stops applying them, but what they created on the clusters stays, operators included ([What happens on the managed cluster](../concepts/removal.md#what-happens-on-the-managed-cluster)). Clusters this hub built keep running, unmanaged ([Abandon](../guides/lifecycle.md#abandon)).
-
-Every other chart object carries `helm.sh/resource-policy: keep`, so `helm uninstall` removes only the release record. Once `oc get policies.policy.open-cluster-management.io -n pstack` returns nothing, remove the rest. Skip any object you created yourself and adopted with `--take-ownership`:
-
-```sh
-helm uninstall policystack -n openshift-gitops
-oc delete gitopscluster argo-acm-importer-global -n openshift-gitops  # (1)!
-oc delete placement global -n openshift-gitops
-oc delete managedclustersetbinding global -n openshift-gitops
-oc delete clusterrolebinding,clusterrole openshift-gitops-policy-admin
-oc delete namespace pstack
-```
-
-1.  ACM then removes the cluster secrets it created, unless another GitOpsCluster selects the same clusters.
-
-!!! note "`--cascade=orphan` is not a way to stop"
-    It deletes only the ApplicationSets. The Applications keep syncing from Git, so PolicyStack keeps managing every cluster. Use it to recreate the ApplicationSets without touching the Policies.
+To remove PolicyStack from a hub: [Teardown](../reference/install.md#teardown).
 
 Next: [First cluster](first-cluster.md).

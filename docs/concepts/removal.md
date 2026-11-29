@@ -50,7 +50,7 @@ Every 3 minutes the `policystack` ApplicationSet regenerates one Application for
 | Global Hub only: a managed hub's `deploy-mode` label, which makes the global hub read its fleet file from `fleet/hubs/`, is removed. Its Day-2 Applications are deleted unless `fleet/<hub>.yaml` exists, and every `lifecycle-<cluster>` Application with `hub: <hub>` is deleted, abandoning those clusters. | [Global Hub](../guides/global-hub.md) |
 | Cluster detached. ACM's GitOpsCluster deletes its Argo CD cluster secret, which the ApplicationSet lists clusters from. | [ApplicationSets](architecture.md) |
 | The Argo CD cluster secret or its `clusterID` label disappears, for example during an ACM upgrade. | [Pausing removals](../guides/rollout.md#pausing-removals) |
-| ApplicationSet deleted | [Teardown](../start/install.md#teardown) |
+| ApplicationSet deleted | [Teardown](../reference/install.md#teardown) |
 
 `applicationsSync: create-update` on the ApplicationSet pauses every row except deleting the ApplicationSet; creates and updates continue ([Pausing removals](../guides/rollout.md#pausing-removals)). Don't rename an element or `hubName` while paused: the old Policies stay next to the new ones and their template names collide.
 

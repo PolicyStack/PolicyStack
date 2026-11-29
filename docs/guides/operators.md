@@ -1,6 +1,6 @@
 # Operator versions
 
-How to pin, upgrade, stop managing and uninstall the OLM operators elements install. The examples use the `metallb` element.
+How to pin, upgrade, stop managing and uninstall the OLM operators elements install, and how to hand the hub's own ACM and GitOps operators to PolicyStack. The examples use the `metallb` element.
 
 ## How an element installs an operator
 
@@ -37,7 +37,7 @@ Set these on `stack.<element>.operatorPolicies.<key>` in a values layer.
 - The OperatorPolicy owns approval. `subscription.installPlanApproval` fails the render with a schema error. `upgradeApproval` accepts only `Automatic` or `None`: `Manual` renders, CI fails it (POLICY030), and on a cluster the Policy reports the OperatorPolicy's validation error. A manual policy is a `versions` pin or `upgradeApproval: None`.
 - Under `inform`, including a [dry run](rollout.md#dry-run), nothing is approved or created. A new cluster gets no operator and the Policy reports NonCompliant. A non-empty `versions` also flags an installed CSV missing from it. An installed operator whose Subscription is `Automatic` keeps upgrading: OLM approves those InstallPlans itself.
 - `versions` holds exact CSV names; wildcards are not supported.
-- The hub's ACM and GitOps operators follow the same rules once their elements are on ([Hand the operators to PolicyStack](../start/install.md#hand-the-operators-to-policystack)).
+- The hub's ACM and GitOps operators follow the same rules once their elements are on ([Hand the operators to PolicyStack](#hand-the-operators-to-policystack)).
 
 ## Pinning
 
@@ -161,3 +161,117 @@ Keep both changes in one layer. The render checks each cluster's merged values a
 waitForOperator "metallb" on policy "config" matches no enabled entry in operatorPolicies
 waitForOperator "metallb" on policy "config" names an operator with complianceType mustnothave, which is being uninstalled
 ```
+
+## Hand the operators to PolicyStack
+
+Optional. Until you hand them over, the hub's ACM and OpenShift GitOps operators keep the Subscriptions [Install the operators](../start/install.md#install-the-operators) created, with automatic approval, so they upgrade on their own within their channels and PolicyStack can't pin their versions. Handover enables the `acm` and `gitops` elements on the hub. Their `install` Policy, generated from each element's `operatorPolicies` ([The install Policy](../concepts/elements.md#the-install-policy)), then enforces the operators' Subscription and OperatorGroup: channel, approved versions and upgrades. The `acm` element's `hub` Policy enforces the MultiClusterHub.
+
+Wait until the hub's other Applications have stayed Synced and Healthy through a few changes. PolicyStack is delivered by this ACM and this Argo CD, so a bad value in these two elements can break the path that would deliver the fix.
+
+### Existing hub: check compatibility
+
+The `install` Policy's OperatorPolicy (the ACM template that manages a Subscription and OperatorGroup, [OperatorPolicy](../concepts/acm.md#operatorpolicy)) names its Subscription after the operator package and finds it by namespace and that name. An element adopts an operator only when the namespace, OperatorGroup name and Subscription name match the element.
+
+!!! warning
+    A namespace or Subscription name mismatch makes the OperatorPolicy create a second Subscription.
+
+1.  List the operators' Subscriptions, OperatorGroups and the MultiClusterHub:
+
+    ```sh
+    oc get subscriptions.operators.coreos.com -A \
+      -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,PACKAGE:.spec.name,CHANNEL:.spec.channel \
+      | grep -E 'advanced-cluster-management|openshift-gitops-operator'
+    oc get operatorgroups -n <NS>   # <NS> from the first command
+    oc get mch -A
+    ```
+
+2.  Compare them with the names each element expects:
+
+    | Element | Namespace | OperatorGroup | Subscription |
+    |---|---|---|---|
+    | `acm` | `open-cluster-management` | `open-cluster-management` | `advanced-cluster-management` |
+    | `gitops` | `openshift-gitops-operator` | `openshift-gitops-operator` | `openshift-gitops-operator` |
+
+3.  Fix each mismatch in `values/acm/<hub>.yaml`, the same layer [the next step](#enable-the-elements) enables both elements in. Short keys in the Fix column are under `stack.<element>.operatorPolicies.<element>`, for example `stack.acm.operatorPolicies.acm.subscription.channel`.
+
+    | Mismatch | Fix |
+    |---|---|
+    | NAME differs from PACKAGE | Leave that element off. The OperatorPolicy would create a second Subscription for the same package. |
+    | NS differs, such as GitOps in `openshift-operators` | Set `namespace` and `operatorGroup.name` to match, or leave the element off. Otherwise the Policy creates a second Subscription and OperatorGroup in the element's namespace, which OLM refuses to install, and the Policy stays NonCompliant. |
+    | Console-created OperatorGroup, `<ns>-xxxxx` | Set `operatorGroup.name` to it. Another name makes the Policy NonCompliant. |
+    | Older channel | Set `subscription.channel` to it, then move one minor at a time. |
+    | MultiClusterHub not `multiclusterhub` in `open-cluster-management` | Leave `acm` off. The `hub` Policy manages only that name. |
+    | MultiClusterHub on `Basic` | Set `stack.acm.config.availabilityConfig: Basic`, or handover switches it to `High`. |
+
+    For example, GitOps in `openshift-operators`:
+
+    ```yaml
+    # values/acm/<hub>.yaml
+    stack:
+      gitops:
+        operatorPolicies:
+          gitops:
+            namespace: openshift-operators
+            operatorGroup:
+              name: global-operators
+    ```
+
+### Enable the elements
+
+Enable both elements in the hub's layer, and list that layer in `fleet/hubs/<hub>.yaml` in the same PR. If the file already exists, from the compatibility fixes above or `availabilityConfig` at install, merge these keys into it at every level: `enabled` goes into the existing `stack.acm` and `stack.gitops` maps, not a second `stack:`, `acm:` or `gitops:`. Helm keeps only the last of two equal keys and drops the first with everything under it, so the fixes would be lost; the validator warns with POLICY054. A hub with a single node and a console-created OperatorGroup ends up with:
+
+```yaml
+# values/acm/<hub>.yaml
+stack:
+  acm:
+    enabled: true
+    config:
+      availabilityConfig: Basic
+  gitops:
+    enabled: true
+    operatorPolicies:
+      gitops:
+        operatorGroup:
+          name: openshift-gitops-operator-og
+    policies:
+      instance:
+        enabled: false
+      link:
+        enabled: false
+```
+
+A new file holds only the enables:
+
+```yaml
+# values/acm/<hub>.yaml
+stack:
+  acm:
+    enabled: true
+  gitops:
+    enabled: true
+    policies:
+      instance:
+        enabled: false  # (1)!
+      link:
+        enabled: false  # (2)!
+```
+
+1.  `instance` and `link` are the `gitops` element's other Policies, from `converters/instance/` and `converters/link/` ([Reading an element's README](../concepts/elements.md#reading-an-elements-readme), [gitops README](https://github.com/PolicyStack/PolicyStack/blob/main/stack/gitops/README.md)). `instance` manages the Argo CD instance that delivers PolicyStack. Never let PolicyStack reconcile it: a bad value there breaks the path that fixes it.
+2.  The console link depends on `instance`. Left on, it would stay Pending.
+
+!!! warning "Don't rerun Install the operators after handover"
+    `oc apply` writes the channel and automatic approval from whatever values you pass. The `install` Policy changes them back, but in between OLM can follow the wrong channel or approve an upgrade past a `versions` pin.
+
+Verify:
+
+```sh
+oc get policies.policy.open-cluster-management.io -n local-cluster | grep -E 'acm|gitops'
+# pstack.hub-acm-<hub>          enforce   Compliant
+# pstack.install-acm-<hub>      enforce   Compliant
+# pstack.install-gitops-<hub>   enforce   Compliant
+oc get csv -n open-cluster-management   # the same CSV as before, not a reinstall
+```
+
+All three turn Compliant within a few minutes. NonCompliant on `install` means a name in the compatibility table doesn't match: read the template's message ([Check compliance](../start/first-cluster.md#check-compliance)) and fix the override.
+
+ACM and GitOps upgrades now follow the hub's fleet `revision` like any other element: pin, bump and change channel as in the sections above. Moving ACM across minors: [ACM and GitOps](upgrading.md#acm-and-gitops).

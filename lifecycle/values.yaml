@@ -45,7 +45,8 @@ install:
   # hypershift: metadata and spec merged over the generated HostedCluster
   hostedCluster: {}
   # hypershift: NodePool spec per pool, merged over the generated spec. The NodePool is named
-  # <cluster>-<pool>.
+  # <cluster>-<pool>. remove: true on a pool deletes it and, except on None, its nodes; dropping the
+  # entry only stops managing it.
   nodePools: {}
   # Extra hub objects, created before the cluster and deleted after it is gone
   manifests: []

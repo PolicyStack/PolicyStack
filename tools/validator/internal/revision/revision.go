@@ -105,3 +105,19 @@ func Extract(ctx context.Context, dir, commit, dst string) (err error) {
 func git(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	return exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...) //nolint:gosec // G204: no shell; fixed binary
 }
+
+// List returns the names of the entries directly in dir at commit, files and directories alike. A
+// dir missing at commit has none.
+func List(ctx context.Context, repo, commit, dir string) ([]string, error) {
+	out, err := git(ctx, repo, "ls-tree", "--name-only", "-z", commit, dir+"/").Output()
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for p := range strings.SplitSeq(strings.TrimSuffix(string(out), "\x00"), "\x00") {
+		if p != "" {
+			names = append(names, path.Base(p))
+		}
+	}
+	return names, nil
+}

@@ -272,7 +272,8 @@ For a stable engine or platform:
 
 Not covered at any maturity: `hostedCluster`, `nodePools`, `hive.installConfig` and
 `hive.clusterDeployment`. They are merged into Red Hat's objects as you write them, and follow the
-HyperShift and Hive APIs.
+HyperShift and Hive APIs. The exception is `nodePools.<pool>.remove`: PolicyStack reads it and never
+merges it, so it is an `install` key covered by the rules above.
 
 ### Maturity
 

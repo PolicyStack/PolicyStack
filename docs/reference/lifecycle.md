@@ -37,7 +37,7 @@ Defaults are in [`lifecycle/values.yaml`](https://github.com/PolicyStack/PolicyS
     | `agentNamespace` | `""` | Namespace of the InfraEnv and Agents you created. Required on `Agent`. |
     | `services` | `APIServer: LoadBalancer`, others `Route` | Service name to `servicePublishingStrategy`. `APIServer`, `OAuthServer`, `Konnectivity`, `Ignition`: HyperShift needs all four. Maps merge, so setting one keeps the defaults for the others. Fixed at create. |
     | `hostedCluster` | `{}` | `metadata` and `spec` merged over the generated HostedCluster: your values win, maps merge, lists replace. `spec.release` is ignored. Removing a field later does not remove it from the live object. `metadata.labels` are copied to the ManagedCluster once, at creation; later changes are not, so edit the ManagedCluster directly. |
-    | `nodePools` | `{}` | Pool name to NodePool spec, without a `spec:` wrapper, merged over the generated spec. `release` is ignored. Named `<cluster>-<pool>`. No `replicas` means 0. Removing a pool stops managing it; delete the NodePool by hand ([Removing a NodePool](../guides/lifecycle.md#removing-a-nodepool)). |
+    | `nodePools` | `{}` | Pool name to NodePool spec, without a `spec:` wrapper, merged over the generated spec. `release` is ignored. Named `<cluster>-<pool>`. No `replicas` means 0. `remove: true` deletes the NodePool, from any layer; deleting the entry only stops managing it ([Removing a NodePool](../guides/lifecycle.md#removing-a-nodepool)). |
 
     `hcp-agent` reads `environments/prod.yaml`, `datacenters/dc1.yaml`, `platforms/agent.yaml`, [`values/clusters/hcp-agent.yaml`](https://github.com/PolicyStack/PolicyStack/blob/main/values/clusters/hcp-agent.yaml) and its fleet file. PolicyStack ships no `fleet/`; the example fleet file is the header comment of `values/clusters/hcp-agent.yaml`, with the `nodePools` of the Agent example in [Building clusters](../guides/lifecycle.md#examples). The merged `install`, trimmed:
 
@@ -295,8 +295,8 @@ Mode column: **enforce** creates or patches (`musthave`), or deletes with `mustn
 | `credentials` | enforce | Namespace `install.namespace`, `<cluster>-pull-secret`, `<cluster>-ssh-key`, etcd key on `Agent`/`None` | Namespace `<cluster>`, `-pull-secret`, `-creds`, `-install-config`, `-certs` on vSphere | Namespace `<cluster>`, `-pull-secret`, `-bmc`. Fails on an empty BMC `username` or `password`. |
 | `manifests` | enforce | `install.manifests` | same | same |
 | `precheck` | enforce | Only with `install.precheck`: creates its objects and waits for each to reach its `status`. Renders nothing once the root object exists. | same | same |
-| `cluster` | enforce | HostedCluster, NodePools | ClusterDeployment, ManagedCluster, KlusterletAddonConfig | ClusterImageSet, ClusterInstance, KlusterletAddonConfig |
-| `ready` | InformOnly | The HostedCluster's desired version and newest Completed version both equal `version`, and every NodePool reports `version` | `spec.installed: true` | `Provisioned` True and every host joined (Agent stage `Done`) or removed. Names the pending host's BareMetalHost while it exists, otherwise the ClusterInstance. |
+| `cluster` | enforce | HostedCluster, NodePools; deletes each NodePool set `remove: true` | ClusterDeployment, ManagedCluster, KlusterletAddonConfig | ClusterImageSet, ClusterInstance, KlusterletAddonConfig |
+| `ready` | InformOnly | The HostedCluster's desired version and newest Completed version both equal `version`, every NodePool reports `version`, and every NodePool set `remove: true` is gone | `spec.installed: true` | `Provisioned` True and every host joined (Agent stage `Done`) or removed. Names the pending host's BareMetalHost while it exists, otherwise the ClusterInstance. |
 
 `absent-lifecycle-<cluster>`:
 

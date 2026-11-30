@@ -78,7 +78,7 @@
             "spec": {"type": "object"}
           }
         },
-        "nodePools": {"type": "object", "additionalProperties": {"type": "object"}},
+        "nodePools": {"type": "object", "additionalProperties": {"type": "object", "properties": {"remove": {"type": "boolean"}}}},
         "manifests": {
           "type": "array",
           "items": {"type": "object", "required": ["apiVersion", "kind", "metadata"]}

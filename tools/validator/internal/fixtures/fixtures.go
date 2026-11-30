@@ -129,14 +129,15 @@ func loadFiles(dir string) ([]*Cluster, error) {
 		if err != nil {
 			return nil, err
 		}
-		c := parse(data)
+		c := Parse(data)
 		c.Name, c.SourceFile = name, path
 		out = append(out, c)
 	}
 	return out, nil
 }
 
-func parse(data []byte) *Cluster {
+// Parse reads one fleet file. Name and SourceFile are left to the caller.
+func Parse(data []byte) *Cluster {
 	c := &Cluster{}
 	var f fleetFile
 	dec := yaml.NewDecoder(bytes.NewReader(data))

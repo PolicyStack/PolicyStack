@@ -30,6 +30,11 @@ stack:
       remediations: {}
       # Accepted findings. Rule name (the compliance.openshift.io/rule annotation): reason.
       waivers: {}
+      # Manual checks a person did, read by template findings-manual only. Rule name (the
+      # compliance.openshift.io/rule annotation): {by, expires, reason}, all required. by is who is
+      # accountable, expires a YYYY-MM-DD date from which, at 00:00 UTC, the rule is reported again,
+      # reason what was checked (evidence or ticket). Clears MANUAL results only; a FAIL needs a waiver.
+      reviews: {}
 
     default:
       remediationAction: enforce
@@ -110,6 +115,17 @@ stack:
           drift:
             description: "Applied remediations not declared in git"
             remediationAction: InformOnly
+
+          # MANUAL results the operator can't check, reported until config.reviews holds a current review.
+          manual:
+            enabled: false
+            description: "MANUAL results without a current review"
+            remediationAction: InformOnly
+            severity: medium
+            # A review expiring fires no event. Both states poll, or an expired review would never show.
+            evaluationInterval:
+              compliant: 1h
+              noncompliant: 1h
 
       # Enforce config.remediations. Applying them reboots nodes, so it is opt-in per cluster.
       remediate:

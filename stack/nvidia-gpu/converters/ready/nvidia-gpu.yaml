@@ -1,0 +1,18 @@
+{{- /*
+NVIDIA documents no instance check beyond the operand pods. The operator sets state ready and
+condition Ready with reason Reconciled only once the driver, container toolkit, device plugin,
+DCGM, GPU feature discovery and validator are running on every GPU node. It also sets state ready,
+with reason NFDLabelsMissing or NoGPUNodes, when no node carries the NFD labels or none has an NVIDIA
+device, and deploys nothing; requiring Reconciled keeps those NonCompliant. A failure is state
+notReady with condition Error naming the component.
+*/ -}}
+apiVersion: nvidia.com/v1
+kind: ClusterPolicy
+metadata:
+  name: gpu-cluster-policy
+status:
+  state: ready
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: Reconciled

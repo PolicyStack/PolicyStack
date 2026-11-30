@@ -1,0 +1,80 @@
+stack:
+  nvidiaGpu:
+    enabled: false
+
+    # GPU nodes come from MachineSets or bare-metal hosts with NVIDIA GPUs. This element installs the driver and device plugin that make them schedulable.
+    config:
+      # How MIG-capable GPUs are advertised: single (every GPU on a node uses one MIG profile), mixed (profiles differ per GPU) or none. A node picks its profile with the nvidia.com/mig.config label. spec.mig.strategy
+      migStrategy: single
+      # Time-slicing profile name: the number of pods that share each GPU, 2 or more. Rendered into ConfigMap device-plugin-config in nvidia-gpu-operator. A node uses the profile its nvidia.com/device-plugin.config label names, else timeSlicingDefault. Empty turns time-slicing off
+      timeSlicing: {}
+      # Profile for GPU nodes without the nvidia.com/device-plugin.config label: a timeSlicing key, or empty for no sharing. spec.devicePlugin.config.default
+      timeSlicingDefault: ""
+      # NVIDIA driver version from nvcr.io/nvidia/driver, such as 595.91.07; the operator appends the GPU nodes' OS, -rhel9 on OpenShift 4.20 to 4.22. Empty uses the digest in the operator's CSV, which oc-mirror copies. Clearing it leaves the old version on the ClusterPolicy. spec.driver.version
+      driverVersion: ""
+
+    default:
+      remediationAction: enforce
+      severity: medium
+      categories:
+        - CM Configuration Management
+      controls:
+        - CM-2 Baseline Configuration
+      standards:
+        - NIST SP 800-53
+
+    policies:
+      install:
+        description: "Install the NVIDIA GPU Operator"
+
+      config:
+        description: "Deploy the NVIDIA ClusterPolicy, time-slicing profiles and GPU dashboard"
+        dependencies:
+          - name: install
+          # The operator deploys to nodes NFD labels with pci-10de.present
+          - name: install
+            element: nfd
+        templates:
+          nvidia-gpu:
+            description: "ClusterPolicy gpu-cluster-policy"
+            # The ClusterPolicy CRD only exists after the operator installs
+            waitForOperator: gpu-operator
+          # Renders only while config.timeSlicing has a profile
+          gpu-time-slicing:
+            description: "ConfigMap device-plugin-config with the time-slicing profiles"
+            # The element owns the ConfigMap, so a removed profile is removed on the cluster
+            complianceType: mustonlyhave
+            metadataComplianceType: musthave
+          gpu-dashboard:
+            description: "NVIDIA DCGM Exporter Dashboard in the OpenShift console"
+            # The dashboard's Grafana legends use {{ }}, which ACM would otherwise evaluate
+            disableTemplating: true
+
+      ready:
+        description: "Reports NonCompliant until the driver, device plugin and every other GPU component is running"
+        # A status can only be observed, so this policy never enforces
+        remediationAction: inform
+        dependencies:
+          - name: config
+        templates:
+          nvidia-gpu:
+            description: "ClusterPolicy gpu-cluster-policy ready with reason Reconciled"
+            remediationAction: InformOnly
+
+    operatorPolicies:
+      gpu-operator:
+        description: "NVIDIA GPU Operator"
+        displayName: "NVIDIA GPU Operator"
+        namespace: nvidia-gpu-operator
+        clusterMonitoring: true
+        operatorGroup:
+          name: nvidia-gpu-operator-group
+          # The CSV supports OwnNamespace and SingleNamespace only
+          targetNamespaces:
+            - nvidia-gpu-operator
+        subscription:
+          name: gpu-operator-certified
+          # GPU Operator 26.7, supported by NVIDIA on OpenShift 4.18 to 4.22. stable would cross majors on its own
+          channel: v26.7
+          source: certified-operators
+        versions: []

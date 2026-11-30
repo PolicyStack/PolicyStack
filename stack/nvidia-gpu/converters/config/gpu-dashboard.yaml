@@ -1,0 +1,15 @@
+{{- /*
+NVIDIA's GPU monitoring dashboard for the OpenShift console (Observe > Dashboards), from DCGM
+metrics the ServiceMonitor already collects. files/dcgm-exporter-dashboard.json is
+grafana/dcgm-exporter-dashboard.json from NVIDIA/dcgm-exporter tag 4.9.0 (Apache-2.0), the exporter
+GPU Operator 26.7.3 ships. Its Grafana legends use {{ }}, so ACM templating is off for this template.
+*/ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nvidia-dcgm-exporter-dashboard
+  namespace: openshift-config-managed
+  labels:
+    console.openshift.io/dashboard: "true"
+data:
+  dcgm-exporter-dashboard.json: {{ .Files.Get "files/dcgm-exporter-dashboard.json" | quote }}

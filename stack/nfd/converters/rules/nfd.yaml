@@ -1,0 +1,19 @@
+{{- /*
+One NodeFeatureRule per enabled config.rules entry, holding one rule named after it. nfd-master
+reads nfd.k8s-sigs.io/v1alpha1 in any namespace; on OpenShift the CRD is namespaced, so the rules
+live with the operator. The nfd.openshift.io/v1 kind in Red Hat's example is not served.
+*/ -}}
+{{- include "nfd.validate" .Config }}
+{{- range $name, $r := .Config.rules }}
+{{- if include "policy-library.enabled" $r | eq "true" }}
+---
+apiVersion: nfd.k8s-sigs.io/v1alpha1
+kind: NodeFeatureRule
+metadata:
+  name: {{ $name }}
+  namespace: openshift-nfd
+spec:
+  rules:
+    {{- list (merge (dict "name" $name) (omit $r "enabled" "name")) | toYaml | nindent 4 }}
+{{- end }}
+{{- end }}

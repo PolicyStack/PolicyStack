@@ -1,1 +1,16 @@
+{{- /* Policy rules renders only while config.rules has an entry. Each template renders only when it
+has an object, judged from the config its converter reads: the element's merged with the template's */ -}}
+{{- $n := .Values.stack.nfd }}
+{{- $p := $n.policies.rules }}
+{{- $any := false }}
+{{- range $t, $want := dict "nfd" "true" "nfd-removed" "" }}
+{{- $tpl := index $p.templates $t }}
+{{- $cfg := mergeOverwrite (deepCopy ($n.config | default dict)) (deepCopy ($tpl.config | default dict)) }}
+{{- include "nfd.validate" $cfg }}
+{{- $has := false }}
+{{- range $cfg.rules }}{{ if eq (include "policy-library.enabled" .) $want }}{{ $has = true }}{{ end }}{{ end }}
+{{- $any = or $any $has }}
+{{- $_ := set $tpl "enabled" (and (eq (include "policy-library.enabled" $tpl) "true") $has) }}
+{{- end }}
+{{- $_ := set $p "enabled" (and (eq (include "policy-library.enabled" $p) "true") $any) }}
 {{- include "policy-library.render" . -}}

@@ -1,14 +1,16 @@
 {{- /*
 PCI devices are labelled by vendor (pci-10de.present), which the NVIDIA GPU Operator selects on.
 No operand image: the operator uses the digest in its CSV, which disconnected mirrors redirect.
+The rest of workerConfig is Red Hat's documented example, kept as shipped.
 */ -}}
+{{- include "nfd.validate" .Config }}
 apiVersion: nfd.openshift.io/v1
 kind: NodeFeatureDiscovery
 metadata:
   name: nfd-instance
   namespace: openshift-nfd
 spec:
-  enableTaints: false
+  enableTaints: {{ .Config.enableTaints }}
   instance: ''
   operand:
     imagePullPolicy: Always
@@ -55,9 +57,10 @@ spec:
             - "DMI"
         pci:
           deviceClassWhitelist:
-            - "0200"
-            - "03"
-            - "0302"
-            - "12"
+            {{- range .Config.pciDeviceClasses }}
+            - {{ . | quote }}
+            {{- end }}
           deviceLabelFields:
-            - "vendor"
+            {{- range .Config.pciLabelFields }}
+            - {{ . | quote }}
+            {{- end }}

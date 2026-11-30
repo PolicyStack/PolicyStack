@@ -1,0 +1,24 @@
+{{- /*
+NVIDIA's time-slicing procedure for OpenShift: one ConfigMap key per profile, read by the device
+plugin through devicePlugin.config.name. failRequestsGreaterThanOne is true, as NVIDIA recommends:
+a pod asking for more than one shared GPU fails rather than getting slices of the same GPU. With
+renameByDefault false the resource stays nvidia.com/gpu and nvidia.com/gpu.product gains -SHARED.
+*/ -}}
+{{- include "nvidia-gpu.validate" .Config }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: device-plugin-config
+  namespace: nvidia-gpu-operator
+data:
+  {{- range $name, $replicas := .Config.timeSlicing }}
+  {{ $name }}: |-
+    version: v1
+    sharing:
+      timeSlicing:
+        renameByDefault: false
+        failRequestsGreaterThanOne: true
+        resources:
+          - name: nvidia.com/gpu
+            replicas: {{ int $replicas }}
+  {{- end }}

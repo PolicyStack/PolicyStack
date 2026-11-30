@@ -2,6 +2,21 @@ stack:
   nfd:
     enabled: false
 
+    config:
+      # PCI device class prefixes nfd-worker labels: 0200 network, 03 display (GPUs), 12 processing accelerators. Keep 03, or 0300 and 0302, for the NVIDIA GPU Operator. sources.pci.deviceClassWhitelist
+      pciDeviceClasses:
+        - "0200"
+        - "03"
+        - "0302"
+        - "12"
+      # Fields joined into each PCI label, from class, vendor, device, subsystem_vendor and subsystem_device. For the NVIDIA GPU Operator use [vendor] or [class, vendor]: any other field changes the label name it selects nodes on. sources.pci.deviceLabelFields
+      pciLabelFields:
+        - vendor
+      # Lets rules taint nodes. false removes the taints NFD added earlier. spec.enableTaints
+      enableTaints: false
+      # NodeFeatureRule name in openshift-nfd: one rule named after it, with the rule's fields as NFD documents them (labels, labelsTemplate, annotations, taints, extendedResources, vars, varsTemplate, matchFeatures, matchAny). enabled: false deletes the rule; deleting the entry leaves it unmanaged. Taints need enableTaints
+      rules: {}
+
     default:
       remediationAction: enforce
       severity: medium
@@ -12,7 +27,7 @@ stack:
       standards:
         - NIST SP 800-53
 
-    # Parent policy grouping the NFD operator install and the NodeFeatureDiscovery instance
+    # install: the NFD operator and the NodeFeatureDiscovery instance. rules: the NodeFeatureRules. ready: the instance's status
     policies:
       install:
         description: "Install and configure the Node Feature Discovery Operator and instance"
@@ -24,6 +39,37 @@ stack:
             evaluationInterval:
               compliant: "10m"
               noncompliant: "30s"
+
+      # One NodeFeatureRule per config.rules entry. Renders only while config.rules has an entry
+      rules:
+        description: "Label, annotate and taint nodes with NodeFeatureRules"
+        dependencies:
+          - name: install
+        templates:
+          nfd:
+            description: "NodeFeatureRule per enabled config.rules entry"
+            # The NodeFeatureRule CRD only exists after the operator installs
+            waitForOperator: node-feature-discovery
+            # The element owns each rule, so a field removed from an entry is removed on the cluster
+            complianceType: mustonlyhave
+            metadataComplianceType: musthave
+            # labelsTemplate and varsTemplate are NFD Go templates, which ACM would otherwise evaluate
+            disableTemplating: true
+          nfd-removed:
+            description: "Deletes the NodeFeatureRule of each enabled: false entry"
+            waitForOperator: node-feature-discovery
+            complianceType: mustnothave
+
+      ready:
+        description: "Reports NonCompliant until the NFD worker runs on every node and nfd-master is available"
+        # A status can only be observed, so this policy never enforces
+        remediationAction: inform
+        dependencies:
+          - name: install
+        templates:
+          nfd:
+            description: "NodeFeatureDiscovery nfd-instance Available"
+            remediationAction: InformOnly
 
     # OperatorPolicy installing the NFD subscription
     operatorPolicies:

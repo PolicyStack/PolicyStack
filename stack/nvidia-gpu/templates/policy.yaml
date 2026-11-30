@@ -1,0 +1,12 @@
+{{- /* gpu-time-slicing renders only while config.timeSlicing has a profile, so a cluster without one gets no ConfigMap */ -}}
+{{- $g := .Values.stack.nvidiaGpu }}
+{{- include "nvidia-gpu.validate" $g.config }}
+{{- /* The ClusterPolicy and the ConfigMap must see the same profiles, so they are set for the element only */ -}}
+{{- range $name, $t := $g.policies.config.templates }}
+{{- range list "timeSlicing" "timeSlicingDefault" }}
+{{- if hasKey (($t | default dict).config | default dict) . }}{{ fail (printf "stack.nvidiaGpu.policies.config.templates.%s.config.%s: set it in stack.nvidiaGpu.config, which both templates read" $name .) }}{{ end }}
+{{- end }}
+{{- end }}
+{{- $t := index $g.policies.config.templates "gpu-time-slicing" }}
+{{- $_ := set $t "enabled" (and (eq (include "policy-library.enabled" $t) "true") (not (empty $g.config.timeSlicing))) }}
+{{- include "policy-library.render" . -}}

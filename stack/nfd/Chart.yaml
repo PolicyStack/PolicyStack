@@ -1,6 +1,7 @@
 apiVersion: v2
 name: nfd
 description: Node Feature Discovery Operator and instance for hardware feature labelling
+home: https://policystk.io/elements/nfd/
 type: application
 version: 0.1.0
 appVersion: "1.16.0"

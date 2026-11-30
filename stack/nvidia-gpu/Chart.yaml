@@ -1,0 +1,13 @@
+apiVersion: v2
+name: nvidia-gpu
+description: "NVIDIA GPU Operator and ClusterPolicy for GPU nodes"
+home: https://policystk.io/elements/nvidia-gpu/
+type: application
+version: 0.1.0
+annotations:
+  policystk.io/stability: preview
+dependencies:
+  - name: policy-library
+    alias: stack
+    version: "^4.0.0"
+    repository: "file://../../lib/policy-library"

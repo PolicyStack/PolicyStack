@@ -111,3 +111,18 @@ stack:
           attributes: {id: [dn], preferredUsername: [uid], name: [cn], email: [mail]}
         retired: {enabled: false}
       clusterAdmins: [alice]
+  # rules renders only with entries; one disabled entry renders nfd-removed.
+  nfd:
+    config:
+      rules:
+        gpu-nodes:
+          labels: {gpu.example.com/nvidia: "true"}
+          matchFeatures:
+            - feature: pci.device
+              matchExpressions: {vendor: {op: In, value: ["10de"]}}
+        retired: {enabled: false}
+  # time-slicing renders only with a profile.
+  nvidiaGpu:
+    config:
+      timeSlicing: {shared: 4}
+      timeSlicingDefault: shared

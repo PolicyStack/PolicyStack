@@ -1,0 +1,15 @@
+{{- /*
+Red Hat documents checking the NFD pods. The operator sets Available only when the worker DaemonSet
+is ready on every node it is scheduled to and nfd-master and nfd-gc have an available replica;
+otherwise Progressing or Degraded names the component. Available drops while nodes reboot, such as
+during a cluster upgrade, and returns once the worker is back.
+*/ -}}
+apiVersion: nfd.openshift.io/v1
+kind: NodeFeatureDiscovery
+metadata:
+  name: nfd-instance
+  namespace: openshift-nfd
+status:
+  conditions:
+    - type: Available
+      status: "True"

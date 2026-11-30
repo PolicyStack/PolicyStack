@@ -1,0 +1,12 @@
+{{- /*
+The DSCInitialization creates HardwareProfile default-profile whenever it is missing, so it is hidden
+with the annotation the dashboard reads rather than deleted. skipObject leaves it out until the
+operator has created it; musthave on the annotation alone keeps the operator's spec.
+*/ -}}
+apiVersion: infrastructure.opendatahub.io/v1
+kind: HardwareProfile
+metadata:
+  name: '{{ "{{" }} skipObject (not (lookup "infrastructure.opendatahub.io/v1" "HardwareProfile" "redhat-ods-applications" "default-profile")) {{ "}}" }}default-profile'
+  namespace: redhat-ods-applications
+  annotations:
+    opendatahub.io/disabled: {{ not .Config.defaultHardwareProfile | quote }}

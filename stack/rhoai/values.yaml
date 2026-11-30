@@ -1,0 +1,113 @@
+stack:
+  rhoai:
+    enabled: false
+
+    # Red Hat OpenShift AI 3.x with DataScienceCluster v2. Needs the cert-manager element on the same cluster (KServe and Kueue use it), and with kueue the kueue element. Set components, kueue and hardwareProfiles here, not per template
+    config:
+      # DataScienceCluster components to run: dashboard, workbenches, aipipelines, kserve, ray, trustyai, modelregistry, feastoperator, mlflowoperator or sparkoperator. Every other component renders Removed, so deleting a name removes the component. trustyai needs kserve. spec.components.<name>.managementState
+      components:
+        - dashboard
+        - workbenches
+        - aipipelines
+        - kserve
+        - ray
+      # Queue workloads with the Red Hat build of Kueue from the kueue element, which must be on the same cluster. Sets the DataScienceCluster's kueue to Unmanaged, leaving every queue to the kueue element, and the dashboard's disableKueue to false once Kueue is ready. false sets kueue to Removed and disableKueue to true
+      kueue: false
+      # Groups that administer OpenShift AI. Not empty, and never system:authenticated. Auth auth spec.adminGroups
+      adminGroups:
+        - rhods-admins
+      # Groups that may use the dashboard and create projects. Auth auth spec.allowedGroups
+      allowedGroups:
+        - system:authenticated
+      # Shows the operator's default-profile (2 CPUs, 4 GiB, no queue or node placement) in the dashboard. Set false with kueue: dashboard workloads in Kueue projects must use a profile with a localQueue. The operator recreates the profile if deleted, so false hides it. HardwareProfile default-profile annotation opendatahub.io/disabled
+      defaultHardwareProfile: true
+      # HardwareProfile name in redhat-ods-applications, as {displayName, resources, localQueue, nodeSelector, tolerations}. resources maps a resource such as cpu, memory or nvidia.com/gpu to {min, default, max}; max is optional. localQueue sends workloads to that Kueue LocalQueue (needs kueue); nodeSelector and tolerations place them directly; never both. enabled: false deletes the profile; deleting the entry leaves it unmanaged. spec.identifiers, spec.scheduling
+      hardwareProfiles: {}
+
+    default:
+      remediationAction: enforce
+      severity: medium
+      categories:
+        - CM Configuration Management
+      controls:
+        - CM-2 Baseline Configuration
+      standards:
+        - NIST SP 800-53
+
+    policies:
+      install:
+        description: "Install the Red Hat OpenShift AI Operator"
+
+      config:
+        description: "Configure DSCInitialization, Auth, the DataScienceCluster, the dashboard and hardware profiles"
+        dependencies:
+          - name: install
+          # KServe and Kueue use cert-manager certificates
+          - name: install
+            element: cert-manager
+        templates:
+          rhoai-dsci:
+            description: "DSCInitialization default-dsci with monitoring Removed"
+            # The CRDs only exist after the operator installs
+            waitForOperator: rhoai
+          rhoai-auth:
+            description: "Auth auth admin and allowed groups"
+            waitForOperator: rhoai
+            # The element owns the group lists, so a group removed from config loses access
+            complianceType: mustonlyhave
+            metadataComplianceType: musthave
+            # The operator rejects an Auth with no DSCInitialization: "unable to find DSCInitialization"
+            extraDependencies:
+              - name: rhoai-dsci
+          rhoai-dsc:
+            description: "DataScienceCluster default-dsc with every component Managed, Unmanaged or Removed"
+            waitForOperator: rhoai
+            extraDependencies:
+              - name: rhoai-dsci
+          # Renders while components has dashboard. With kueue it also waits for Policy ready of the kueue element
+          rhoai-dashboard:
+            description: "OdhDashboardConfig odh-dashboard-config disableKueue"
+            waitForOperator: rhoai
+          rhoai-default-profile:
+            description: "Shows or hides the operator's HardwareProfile default-profile"
+            waitForOperator: rhoai
+          # Renders while hardwareProfiles has an enabled entry
+          rhoai-profiles:
+            description: "HardwareProfile per enabled config.hardwareProfiles entry"
+            waitForOperator: rhoai
+            # The element owns each profile, so a field removed from config is removed on the cluster
+            complianceType: mustonlyhave
+            metadataComplianceType: musthave
+            # The DSCInitialization creates redhat-ods-applications
+            extraDependencies:
+              - name: rhoai-dsci
+          # Renders while hardwareProfiles has an enabled: false entry
+          rhoai-profiles-removed:
+            description: "Deletes the HardwareProfile of each enabled: false entry"
+            waitForOperator: rhoai
+            complianceType: mustnothave
+
+      ready:
+        description: "Reports NonCompliant until the DSCInitialization and every component are ready"
+        # A status can only be observed, so this policy never enforces
+        remediationAction: inform
+        dependencies:
+          - name: config
+        templates:
+          rhoai:
+            description: "DataScienceCluster default-dsc Ready, DSCInitialization default-dsci phase Ready"
+            remediationAction: InformOnly
+
+    operatorPolicies:
+      rhoai:
+        description: "Red Hat OpenShift AI Operator"
+        # The CSV spec.displayName of every 3.x bundle; 2.x said "Red Hat OpenShift Data Science"
+        displayName: "Red Hat OpenShift AI"
+        namespace: redhat-ods-operator
+        # No operatorGroup: the CSV supports AllNamespaces only
+        subscription:
+          # The operator's uninstall deletes the Subscription by this name
+          name: rhods-operator
+          # Every 3.x stable release, 3.5 today (OpenShift 4.19.9 to 4.22). It moves to the next stable release, such as 3.6 with DataScienceCluster v3, as soon as Red Hat publishes it: pin versions to hold a cluster. stable and fast hold only 2.x
+          channel: stable-3.x
+        versions: []

@@ -1,0 +1,19 @@
+{{- /*
+The operator creates default-dsci on install and never overwrites it, so this patches it (musthave).
+Its default turns on platform monitoring, which stops with an error until the Cluster Observability,
+OpenTelemetry and Tempo operators are installed; Red Hat documents the observability stack as
+something an administrator enables. The other fields are the operator's defaults, so a DSCI this
+template creates first matches one the operator would have created. applicationsNamespace and
+monitoring.namespace are immutable.
+*/ -}}
+apiVersion: dscinitialization.opendatahub.io/v2
+kind: DSCInitialization
+metadata:
+  name: default-dsci
+spec:
+  applicationsNamespace: redhat-ods-applications
+  monitoring:
+    managementState: Removed
+    namespace: redhat-ods-monitoring
+  trustedCABundle:
+    managementState: Managed

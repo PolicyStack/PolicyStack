@@ -1,0 +1,57 @@
+stack:
+  lws:
+    enabled: false
+
+    default:
+      remediationAction: enforce
+      severity: medium
+      categories:
+        - CM Configuration Management
+      controls:
+        - CM-2 Baseline Configuration
+      standards:
+        - NIST SP 800-53
+
+    policies:
+      install:
+        description: "Install the Leader Worker Set Operator"
+
+      config:
+        description: "Deploy the LeaderWorkerSet controller"
+        dependencies:
+          - name: install
+          # The controller's webhooks and metrics use cert-manager certificates
+          - name: install
+            element: cert-manager
+        templates:
+          lws-instance:
+            description: "LeaderWorkerSetOperator cluster"
+            # The LeaderWorkerSetOperator CRD only exists after the operator installs
+            waitForOperator: lws
+
+      ready:
+        description: "Reports NonCompliant until the LeaderWorkerSet controller is available"
+        # A status can only be observed, so this policy never enforces
+        remediationAction: inform
+        dependencies:
+          - name: config
+        templates:
+          lws:
+            description: "Deployment lws-controller-manager Available and the operator not degraded"
+            remediationAction: InformOnly
+
+    operatorPolicies:
+      lws:
+        description: "Leader Worker Set Operator"
+        # The CSV spec.displayName of 1.0.1. The 1.0.0 bundle in the OpenShift 4.21 and later catalogs says "Red Hat build of Leader Worker Set", so a versions pin must be 1.0.1 or later
+        displayName: "Leader Worker Set Operator"
+        namespace: openshift-lws-operator
+        operatorGroup:
+          # The CSV supports OwnNamespace only
+          targetNamespaces:
+            - openshift-lws-operator
+        subscription:
+          name: leader-worker-set
+          # LWS 1.0, the channel Red Hat's install procedure selects and the only one in the catalog for OpenShift 4.18 to 4.22
+          channel: stable-v1.0
+        versions: []

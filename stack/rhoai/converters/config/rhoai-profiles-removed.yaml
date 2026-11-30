@@ -1,0 +1,13 @@
+{{- /*
+Deletes the HardwareProfile of each enabled: false entry. Workloads that already use it keep running.
+*/ -}}
+{{- range $name, $p := .Config.hardwareProfiles }}
+{{- if include "policy-library.enabled" $p | ne "true" }}
+---
+apiVersion: infrastructure.opendatahub.io/v1
+kind: HardwareProfile
+metadata:
+  name: {{ $name }}
+  namespace: redhat-ods-applications
+{{- end }}
+{{- end }}

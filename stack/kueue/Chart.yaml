@@ -1,0 +1,13 @@
+apiVersion: v2
+name: kueue
+description: "Red Hat build of Kueue: quotas and queues for batch and AI workloads"
+home: https://policystk.io/elements/kueue/
+type: application
+version: 0.1.0
+annotations:
+  policystk.io/stability: preview
+dependencies:
+  - name: policy-library
+    alias: stack
+    version: "^4.0.0"
+    repository: "file://../../lib/policy-library"

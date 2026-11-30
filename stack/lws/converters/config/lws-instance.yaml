@@ -1,0 +1,13 @@
+{{- /*
+Red Hat's "Install the Leader Worker Set Operator" ends by creating the LeaderWorkerSetOperator from
+the console's default: the cluster-scoped singleton named cluster. The operator then deploys
+lws-controller-manager and the leaderworkersets.leaderworkerset.x-k8s.io CRD.
+*/ -}}
+apiVersion: operator.openshift.io/v1
+kind: LeaderWorkerSetOperator
+metadata:
+  name: cluster
+spec:
+  managementState: Managed
+  logLevel: Normal
+  operatorLogLevel: Normal

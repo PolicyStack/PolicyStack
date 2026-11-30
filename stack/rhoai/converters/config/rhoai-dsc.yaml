@@ -1,0 +1,27 @@
+{{- /*
+Red Hat's "Installing and managing Red Hat OpenShift AI components": DataScienceCluster default-dsc,
+which the operator never creates on self-managed clusters. Every v2 component is listed, so one this
+file doesn't offer can't run by accident:
+- kueue is Unmanaged with config.kueue: Managed is rejected by 3.x, and Unmanaged without
+  autoCreateQueues is Red Hat's "self-managed queues" mode, where the kueue element owns every queue.
+- trainer needs the JobSet Operator; trainingoperator and llamastackoperator are deprecated; ogx,
+  aigateway and mcplifecycleoperator need operators PolicyStack has no element for.
+musthave leaves component sub-fields to the CRD defaults (KServe Headless, NIM Managed, model
+registries in rhoai-model-registries).
+*/ -}}
+apiVersion: datasciencecluster.opendatahub.io/v2
+kind: DataScienceCluster
+metadata:
+  name: default-dsc
+spec:
+  components:
+    {{- range list "dashboard" "workbenches" "aipipelines" "kserve" "ray" "trustyai" "modelregistry" "feastoperator" "mlflowoperator" "sparkoperator" }}
+    {{ . }}:
+      managementState: {{ ternary "Managed" "Removed" (has . $.Config.components) }}
+    {{- end }}
+    kueue:
+      managementState: {{ ternary "Unmanaged" "Removed" .Config.kueue }}
+    {{- range list "trainer" "trainingoperator" "llamastackoperator" "ogx" "aigateway" "mcplifecycleoperator" }}
+    {{ . }}:
+      managementState: Removed
+    {{- end }}

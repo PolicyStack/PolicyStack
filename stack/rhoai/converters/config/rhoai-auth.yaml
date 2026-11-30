@@ -1,0 +1,14 @@
+{{- /*
+Red Hat's "Adding users to OpenShift AI user groups": the cluster-scoped Auth named auth, which
+replaced OdhDashboardConfig groupsConfig. The operator creates it with rhods-admins and
+system:authenticated and never overwrites it.
+*/ -}}
+apiVersion: services.platform.opendatahub.io/v1alpha1
+kind: Auth
+metadata:
+  name: auth
+spec:
+  adminGroups:
+    {{- toYaml .Config.adminGroups | nindent 4 }}
+  allowedGroups:
+    {{- toYaml (.Config.allowedGroups | default list) | nindent 4 }}

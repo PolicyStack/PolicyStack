@@ -1,0 +1,52 @@
+{{- /*
+One HardwareProfile per enabled config.hardwareProfiles entry, in the applications namespace where
+the dashboard lists global profiles. The annotations are the ones the operator's own default-profile
+carries: an empty feature visibility shows the profile for every workload type. cpu and memory get
+resource types CPU and Memory, anything else Accelerator. A queue profile has no node placement:
+Kueue places its workloads through the ResourceFlavor of the queue.
+*/ -}}
+{{- range $name, $p := .Config.hardwareProfiles }}
+{{- if include "policy-library.enabled" $p | eq "true" }}
+---
+apiVersion: infrastructure.opendatahub.io/v1
+kind: HardwareProfile
+metadata:
+  name: {{ $name }}
+  namespace: redhat-ods-applications
+  annotations:
+    opendatahub.io/display-name: {{ $p.displayName | default $name | quote }}
+    opendatahub.io/disabled: "false"
+    opendatahub.io/dashboard-feature-visibility: "[]"
+spec:
+  identifiers:
+    {{- range $id, $c := $p.resources }}
+    {{- $type := get (dict "cpu" "CPU" "memory" "Memory") $id | default "Accelerator" }}
+    - identifier: {{ $id }}
+      displayName: {{ ternary $id $type (eq $type "Accelerator") }}
+      resourceType: {{ $type }}
+      minCount: {{ toYaml $c.min }}
+      defaultCount: {{ toYaml $c.default }}
+      {{- if hasKey $c "max" }}
+      maxCount: {{ toYaml $c.max }}
+      {{- end }}
+    {{- end }}
+  {{- if $p.localQueue }}
+  scheduling:
+    type: Queue
+    kueue:
+      localQueueName: {{ $p.localQueue }}
+  {{- else if or $p.nodeSelector $p.tolerations }}
+  scheduling:
+    type: Node
+    node:
+      {{- with $p.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $p.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- end }}
+{{- end }}
+{{- end }}

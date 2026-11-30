@@ -1,0 +1,19 @@
+{{- /*
+OpenShift AI's "Manage ClusterQueues and LocalQueues outside the Operator", step 4. The name default
+makes it the namespace's default LocalQueue (Red Hat build of Kueue 1.1): a job created without the
+kueue.x-k8s.io/queue-name label gets queue-name default. stopPolicy is the CRD default, written so
+mustonlyhave doesn't fight it.
+*/ -}}
+{{- range $ns, $n := .Config.namespaces }}
+{{- if and (include "policy-library.enabled" $n | eq "true") ($n | default dict).clusterQueue }}
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: default
+  namespace: {{ $ns }}
+spec:
+  clusterQueue: {{ $n.clusterQueue }}
+  stopPolicy: None
+{{- end }}
+{{- end }}

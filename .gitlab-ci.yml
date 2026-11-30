@@ -15,7 +15,7 @@ workflow:
 
 default:
   # The -debian image has mise, git and curl. Bump the tag and the digest together.
-  image: ghcr.io/jdx/mise:2026.11.7-debian@sha256:0e4c7634244a6e09b99bf2b5aa2934d29837c400a6af53dd6fb3690b92b1d31f
+  image: ghcr.io/jdx/mise:2026.11.15-debian@sha256:4b05b10dd18507d895a0e8eb6db1a0bd160809dbb288b04914ce1b22dbdd40a9
   interruptible: true
   timeout: 20m
 

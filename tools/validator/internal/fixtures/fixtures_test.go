@@ -225,6 +225,7 @@ func TestLoadDir_testdata(t *testing.T) {
 		{"name-budget-30-characters-long", "", ""},
 		{"nonprod-west-1", "", ""},
 		{"prod-east-1", "", ""},
+		{"profile-platform", "", ""},
 		{"sno-edge", "acm-dc1", ""},
 		{"sno-retired", "acm-dc1", "absent"},
 		{"topo-compact", "", ""},

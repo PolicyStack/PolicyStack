@@ -6,13 +6,17 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/PolicyStack/PolicyStack/tools/validator/internal/testenv"
 )
 
 // TestEnsureDeps checks that EnsureDeps runs at most one `helm dependency update` per chart and
 // process, none for a chart without dependencies, and repeats the first error. An archive whose
 // file:// source is missing is not trusted. --skip-refresh is passed only when every dependency is
-// file://.
+// file://, and then without the user's repositories.yaml.
 func TestEnsureDeps(t *testing.T) {
+	const repos = "/home/me/.config/helm/repositories.yaml"
+	t.Setenv("HELM_REPOSITORY_CONFIG", repos)
 	const local = "dependencies:\n- name: policy-library\n  repository: file://../../lib/policy-library\n"
 	for _, tt := range []struct {
 		name      string
@@ -48,7 +52,7 @@ func TestEnsureDeps(t *testing.T) {
 				status = "1"
 			}
 			helm := filepath.Join(dir, "helm")
-			script := "#!/bin/sh\necho \"$*\" >> " + log + "\necho 'Error: no valid version' >&2\nexit " + status + "\n"
+			script := "#!/bin/sh\necho \"$HELM_REPOSITORY_CONFIG $*\" >> " + log + "\necho 'Error: no valid version' >&2\nexit " + status + "\n"
 			if err := os.WriteFile(helm, []byte(script), 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -74,12 +78,12 @@ func TestEnsureDeps(t *testing.T) {
 				t.Errorf("error %q does not carry helm's stderr", first)
 			}
 			calls, _ := os.ReadFile(log)
-			want := "dependency update --skip-refresh " + chart + "\n"
+			want := os.DevNull + " dependency update --skip-refresh " + chart + "\n"
 			switch {
 			case tt.noCall:
 				want = ""
 			case tt.refresh:
-				want = "dependency update " + chart + "\n"
+				want = repos + " dependency update " + chart + "\n"
 			}
 			if string(calls) != want {
 				t.Errorf("helm calls %q, want %q", calls, want)
@@ -146,5 +150,37 @@ func TestEnsureDepsUpToDate(t *testing.T) {
 				t.Errorf("helm dependency update ran = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestEnsureDepsStaleRepository runs helm on a chart with a file:// dependency while the user's
+// repositories.yaml lists a repository whose index was never fetched. helm dependency update
+// --skip-refresh fails on it with "open .../stale-index.yaml: no such file or directory" unless
+// EnsureDeps hides the configuration.
+func TestEnsureDepsStaleRepository(t *testing.T) {
+	helm := testenv.Helm(t)
+	dir := t.TempDir()
+	repos := filepath.Join(dir, "repositories.yaml")
+	files := map[string]string{
+		repos:                                "repositories:\n- name: stale\n  url: https://example.invalid/charts\n",
+		filepath.Join(dir, "lib/Chart.yaml"): "apiVersion: v2\nname: lib\nversion: 1.0.0\ntype: library\n",
+		filepath.Join(dir, "el/Chart.yaml"):  "apiVersion: v2\nname: el\nversion: 0.1.0\ndependencies:\n- name: lib\n  version: 1.0.0\n  repository: file://../lib\n",
+	}
+	for p, data := range files {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("HELM_REPOSITORY_CONFIG", repos)
+	t.Setenv("HELM_REPOSITORY_CACHE", filepath.Join(dir, "cache"))
+	el := filepath.Join(dir, "el")
+	if err := New(helm).EnsureDeps(t.Context(), el); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(el, "charts", "lib-1.0.0.tgz")); err != nil {
+		t.Errorf("dependency not packaged: %v", err)
 	}
 }

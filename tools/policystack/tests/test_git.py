@@ -34,6 +34,26 @@ def up(tmp_path):
 
 
 @pytest.mark.parametrize(
+    ("files", "want"),
+    [
+        ({}, False),  # release-please's version bump only
+        ({"install/operators/values.yaml": "b\n"}, False),  # .helmignore: not in the release
+        ({"install/values.yaml": "b\n"}, True),
+        ({"install/templates/a.yaml": "a\n"}, True),
+        ({"install/Chart.yaml": "name: policystack\ndescription: b\nversion: 1.1.0\n"}, True),
+    ],
+)
+def test_hub_changed(tmp_path, files, want):
+    """Only what the hub's helm release renders counts, not the version every release bumps."""
+    u = init(tmp_path / "up")
+    chart = "name: policystack\nversion: {}\n"
+    base = {"install/values.yaml": "a\n", "install/operators/values.yaml": "a\n"}
+    release(u, "v1.0.0", base | {"install/Chart.yaml": chart.format("1.0.0")})
+    release(u, "v1.1.0", {"install/Chart.yaml": chart.format("1.1.0")} | files)
+    assert repo.hub_changed(u, "v1.0.0", "v1.1.0") is want
+
+
+@pytest.mark.parametrize(
     "subject,want",
     [
         ("feat!: v2", True),

@@ -44,7 +44,33 @@ The namespace, bindings and RBAC are not excluded and are harmless if restored. 
 
 ### Uninstall
 
-Every object carries `helm.sh/resource-policy: keep`, so `helm uninstall policystack -n openshift-gitops` removes only the release record and PolicyStack keeps running. Deleting the ApplicationSets deletes every Application and every Policy they rendered, and abandons the clusters this hub built: they keep running, unmanaged ([Destroy and abandon](../concepts/lifecycle.md#destroy-and-abandon)). Neither `helm uninstall` nor a failed `helm upgrade` can delete them. Teardown is a deliberate `oc delete` ([Teardown](../start/install.md#teardown)).
+Every object, the ApplicationSets included, carries `helm.sh/resource-policy: keep`, so `helm uninstall policystack -n openshift-gitops` removes only the release record and PolicyStack keeps running. Neither `helm uninstall` nor a failed `helm upgrade` can delete the ApplicationSets. Removing PolicyStack is a deliberate `oc delete` ([Teardown](#teardown)).
+
+### Teardown
+
+To remove PolicyStack from a hub, delete the ApplicationSets first:
+
+```sh
+oc delete applicationset policystack policystack-lifecycle -n openshift-gitops
+```
+
+This deletes every Application, and each Application deletes the Policies it rendered. ACM then stops applying them, but what they created on the clusters stays, operators included ([What happens on the managed cluster](../concepts/removal.md#what-happens-on-the-managed-cluster)). Clusters this hub built keep running, unmanaged ([Abandon](../guides/lifecycle.md#abandon), [Destroy and abandon](../concepts/lifecycle.md#destroy-and-abandon)).
+
+The rest of the chart's objects stay too, because of `keep`. Once `oc get policies.policy.open-cluster-management.io -n pstack` returns nothing, remove the rest. Skip any object you created yourself and adopted with `--take-ownership`:
+
+```sh
+helm uninstall policystack -n openshift-gitops
+oc delete gitopscluster argo-acm-importer-global -n openshift-gitops  # (1)!
+oc delete placement global -n openshift-gitops
+oc delete managedclustersetbinding global -n openshift-gitops
+oc delete clusterrolebinding,clusterrole openshift-gitops-policy-admin
+oc delete namespace pstack
+```
+
+1.  ACM then removes the cluster secrets it created, unless another GitOpsCluster selects the same clusters.
+
+!!! note "`--cascade=orphan` is not a way to stop"
+    It deletes only the ApplicationSets. The Applications keep syncing from Git, so PolicyStack keeps managing every cluster. Use it to recreate the ApplicationSets without touching the Policies.
 
 ## Preview and upgrade
 

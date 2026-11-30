@@ -29,6 +29,9 @@ MARKER = "^<{7} "  # any conflict marker's first line, as a git grep -E pattern
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 FRAMEWORK_ONLY = re.compile(r"\{% if not element %\}(.*?)\{% endif %\}", re.DOTALL)
 BREAKING = re.compile(r"[\w-]+(\([^)]*\))?(!: |: breaking: )|breaking: ")
+CHART = "install/Chart.yaml"
+# release-please bumps this line in every release; it renders no object
+CHART_VERSION = re.compile(rb"^version:.*$", re.MULTILINE)
 
 
 class Refused(Exception):
@@ -142,6 +145,16 @@ def changes(mirror: Path, old: str, new: str, scope: str) -> list[list[str]]:
     rows = [line.split("\t") for line in out.splitlines()]
     shared = {FRAMEWORK_ONLY.sub("", _copier_yml(mirror, t)) for t in (old, new)}
     return rows + [["M", "copier.yml"]] if scope != "." and len(shared) > 1 else rows
+
+
+def hub_changed(gitdir: Path, old: str, new: str) -> bool:
+    """The hub's helm release renders differently at new: install/ changed beyond the Chart.yaml
+    version line and install/operators/, which .helmignore leaves out of the release."""
+    paths = ("install/", f":!{CHART}", ":!install/operators/")
+    if git("diff", "--name-only", old, new, "--", *paths, cwd=gitdir).strip():
+        return True
+    charts = (read(gitdir, rev, [CHART]).get(CHART, b"") for rev in (old, new))
+    return len({CHART_VERSION.sub(b"", c) for c in charts}) > 1
 
 
 def breaking(mirror: Path, old: str, new: str, scope: str) -> bool:

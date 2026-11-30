@@ -40,7 +40,9 @@ func New(helmBin string) *Runner {
 // EnsureDeps runs `helm dependency update` on elementDir at most once per process, and not at all
 // when upToDate. Later calls return the first call's error. --skip-refresh only when every
 // dependency is file://, which needs no repository index. A remote one, as in every revision before
-// lib/ that Render Diff renders, needs its index fetched: a fresh Helm cache has none.
+// lib/ that Render Diff renders, needs its index fetched: a fresh Helm cache has none. helm still
+// opens the cached index of every repository in the user's repositories.yaml, so one never fetched
+// would fail every chart: a local update reads no repository configuration.
 func (r *Runner) EnsureDeps(ctx context.Context, elementDir string) error {
 	v, _ := r.depOnce.LoadOrStore(elementDir, &sync.Once{})
 	once := v.(*sync.Once)
@@ -55,6 +57,9 @@ func (r *Runner) EnsureDeps(ctx context.Context, elementDir string) error {
 			args = append(args, "--skip-refresh")
 		}
 		cmd := exec.CommandContext(ctx, r.HelmBin, append(args, elementDir)...) //nolint:gosec // G204: no shell; the binary is --helm-bin
+		if local {
+			cmd.Env = append(os.Environ(), "HELM_REPOSITORY_CONFIG="+os.DevNull)
+		}
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr
 		if err := cmd.Run(); err != nil {

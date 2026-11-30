@@ -20,6 +20,18 @@
         {
           "type": "generic",
           "path": "lifecycle/Chart.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "README.md"
+        },
+        {
+          "type": "generic",
+          "path": "docs/start/install.md"
+        },
+        {
+          "type": "generic",
+          "path": "docs/guides/disconnected.md"
         }
       ]
     }

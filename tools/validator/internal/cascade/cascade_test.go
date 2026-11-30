@@ -219,6 +219,9 @@ func TestResolve_testdata(t *testing.T) {
 		"foo-topo-standard": {
 			"stack/foo/values.yaml", "values.yaml", "values/topologies/standard.yaml",
 		},
+		"foo-profile-platform": {
+			"stack/foo/values.yaml", "values.yaml", "values/profiles/platform.yaml",
+		},
 		"foo-hub-sno": {
 			"stack/foo/values.yaml", "values.yaml", "values/topologies/single-node.yaml", "values/topologies/hub.yaml",
 		},

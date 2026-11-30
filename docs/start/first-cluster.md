@@ -91,7 +91,7 @@ oc get applications.argoproj.io -n openshift-gitops | grep prod-east-1  # (1)!
 
 Each element's README lists its values key, settings and Policies: [`stack/gitops/README.md`](https://github.com/PolicyStack/PolicyStack/blob/main/stack/gitops/README.md) for `gitops` ([Reading an element's README](../concepts/elements.md#reading-an-elements-readme)). On `prod-east-1`, `gitops` installs the OpenShift GitOps operator, configures that cluster's own Argo CD instance in `openshift-gitops`, and adds a console link. That Argo CD is for the cluster's workloads; the hub's Argo CD still runs PolicyStack.
 
-The key is the element's chart name in camelCase under `stack` (`gitops` here, `userMonitoring` for `user-monitoring`), because Go templates can't read a key containing `-` with dot syntax ([Anatomy](../concepts/elements.md#anatomy)). Create the cluster file if it's missing. Its name must match the ManagedCluster exactly, or it is skipped silently:
+The key is the element's chart name in camelCase under `stack` (`gitops` here, `userMonitoring` for `user-monitoring`), because Go templates can't read a key containing `-` with dot syntax ([Anatomy](../concepts/elements.md#anatomy)). Set it in the cluster's own file, whose name must match the ManagedCluster exactly, or it is skipped silently. If the file doesn't exist yet, create it:
 
 ```yaml
 # values/clusters/prod-east-1.yaml
@@ -100,8 +100,21 @@ stack:
     enabled: true
 ```
 
+If it exists, add `gitops` under its `stack:` key rather than appending the snippet. A second top-level `stack:` is a duplicate key: Helm keeps only the last one and drops the first with everything under it, so those settings silently fall back to what the other layers set. A file that already enables `userMonitoring` becomes:
+
+```yaml
+# values/clusters/prod-east-1.yaml
+stack:
+  userMonitoring:
+    enabled: true
+  gitops:          # added under the existing stack:
+    enabled: true
+```
+
+The validator warns about a duplicate key in a values file as POLICY054 ([Validator rules](../reference/rules.md)).
+
 !!! warning "Enabling enforces at once"
-    Shipped elements default to `enforce`, so the operator installs as soon as the change syncs. To see what an element would do first, add a dry run to the same file. Every Policy for this cluster then reports only, until you remove it ([Dry run](../guides/rollout.md#dry-run)):
+    Shipped elements default to `enforce`, so the operator installs as soon as the change syncs. To see what an element would do first, add a dry run to the same file, as a second top-level key next to `stack:`. Every Policy for this cluster then reports only, until you remove it ([Dry run](../guides/rollout.md#dry-run)):
 
     ```yaml
     global:

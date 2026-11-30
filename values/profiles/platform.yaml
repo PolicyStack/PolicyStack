@@ -1,0 +1,72 @@
+# A lean working platform: six operators that any OpenShift cluster can run, connected or not,
+# with no Secret, disk, StorageClass or platform choice to make first. Listed as
+# profiles/platform.yaml in a fleet file's valueFiles, after the environment, datacenter, platform
+# and topology layers:
+#   # fleet/<cluster>.yaml
+#   revision: main
+#   valueFiles:
+#     - environments/prod.yaml
+#     - topologies/standard.yaml
+#     - profiles/platform.yaml
+#
+#   # fleet/hubs/<hubName>.yaml
+#   revision: main
+#   valueFiles:
+#     - topologies/single-node.yaml
+#     - profiles/platform.yaml
+#     - topologies/hub.yaml       # always last on a hub
+# values/clusters/<cluster>.yaml is read after all of them, so it can turn any of the six off.
+#
+# What each element does with its defaults once the next sync applies it:
+#   certManager - installs the cert-manager Operator, then a self-signed root ClusterIssuer
+#     (policystack-ca-selfsigned), a CA Certificate in namespace cert-manager (ECDSA P-384, two
+#     years) and ClusterIssuer policystack-ca signing from it. Nothing uses the CA until you point
+#     a Certificate at it: the API and Ingress certificate policies ship off.
+#   eso - installs the External Secrets Operator and ExternalSecretsConfig cluster, which deploys
+#     the controllers into namespace external-secrets. Nothing syncs until you add a SecretStore or
+#     ClusterSecretStore and ExternalSecrets for your provider.
+#   nfd - installs the Node Feature Discovery Operator and NodeFeatureDiscovery nfd-instance in
+#     openshift-nfd. Its DaemonSet labels every node with the hardware it finds
+#     (feature.node.kubernetes.io/*), which the GPU and other device operators select on.
+#   nodeMaintenance - installs the Node Maintenance Operator only. A node is cordoned and drained
+#     only when someone creates a NodeMaintenance object for it.
+#   coo - installs the Cluster Observability Operator only: no MonitoringStack or UIPlugin.
+#   logging - installs the OpenShift Logging Operator only. The forwarders policy ships off and
+#     config.forwarders is empty, so no collector runs and no log leaves the cluster.
+#
+# Every one is a preview element (policystk.io/stability: preview in its Chart.yaml): a minor
+# release may change what it renders (docs/reference/compatibility.md#element-stability). Check
+# the Render Diff on each update.
+#
+# Listing it enforces at once, on every cluster that reads it. To see what it would change first,
+# set global.remediationAction: inform in values/clusters/<cluster>.yaml, read the Policies, then
+# remove the key. On a disconnected cluster, mirror the six operators before listing it.
+#
+# Deliberately left out, and why:
+#   acm, gitops - on a hub they manage the ACM and Argo CD that deliver PolicyStack, and stay off
+#     until handover (docs/guides/operators.md#hand-the-operators-to-policystack).
+#   compliance, userMonitoring - the next step. Both claim PersistentVolumes from the default
+#     StorageClass: compliance for raw scan results, userMonitoring for Prometheus, Thanos Ruler
+#     and Alertmanager. Turn them on once the cluster has one.
+#   lvm, odf, localStorage, storageNodes - claim disks. infraNodes, workerNodes, masterNodes,
+#     partitioning, machineHealth - add machines, reboot nodes or depend on the platform. The
+#     topology and platform layers say which fit.
+#   remediations, dns - change cluster-wide settings. remediations enforces a registry allowlist,
+#     so a pull from any registry it doesn't list fails, and removes the Samples Operator. dns
+#     lets the cluster DNS pods run on tainted nodes.
+#   fileIntegrity - runs AIDE on every node and turns its findings Policy NonCompliant for any
+#     changed file, which means something only once someone reviews and acknowledges findings.
+#   pipelines - a workload choice. Its operator installs for all namespaces in openshift-operators.
+stack:
+  certManager:
+    enabled: true
+  eso:
+    enabled: true
+  nfd:
+    enabled: true
+  nodeMaintenance:
+    enabled: true
+  coo:
+    enabled: true
+  logging:
+    enabled: true

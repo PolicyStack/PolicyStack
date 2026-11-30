@@ -21,7 +21,7 @@ Each part reaches your clusters on its own path:
 |---|---|---|
 | Elements, `lifecycle/`, policy-library (`lib/`) | Argo CD, from your repository at each fleet file's `revision` | Clusters pinned to the default branch, often the hub: within minutes of the merge. Clusters pinned to a tag or SHA: when you [move the pin](#roll-it-out). |
 | Validator and CI | GitHub Actions in your repository | On the update PR itself |
-| ACM and GitOps operators | The `acm` and `gitops` elements, after [handover](../start/install.md#hand-the-operators-to-policystack) | Like any element, at the hub's `revision` ([ACM and GitOps](#acm-and-gitops)) |
+| ACM and GitOps operators | The `acm` and `gitops` elements, after [handover](operators.md#hand-the-operators-to-policystack) | Like any element, at the hub's `revision` ([ACM and GitOps](#acm-and-gitops)) |
 | Install chart (`install/`) | `helm upgrade`, run by you on each hub | When you run it, for every cluster on that hub at once ([Install chart](#install-chart)) |
 
 ## Checking for updates
@@ -94,7 +94,7 @@ PolicyStack v1.0.0 -> v1.1.0
 | `new upstream` | Elements this release adds | `mise run ps -- add <element>` after the merge, if you want one |
 | `removed upstream (yours to delete)` | Elements this release no longer ships. Yours from now on | Delete it, or keep it as yours ([Element updates](#element-updates)) |
 | `note: <element> at <tag> needs: ...` | An updated element now needs an element you don't have | Add it |
-| `hub chart changed: ...` | `install/` changed | Upgrade every hub from this branch before merging ([Install chart](#install-chart)) |
+| `hub chart changed: ...` | `install/` changed beyond the version line of `install/Chart.yaml`. Launchers up to v1.1.0 print it on every framework update | Upgrade every hub from this branch before merging ([Install chart](#install-chart)) |
 | `major release: ...` | A new major | [Majors](#majors) |
 
 **4. Proceed.** The launcher creates branch `policystack/update-v1.1.0` and commits each scope on it, upgrade steps first, then the framework, then each element:
@@ -150,7 +150,7 @@ Open the PR as in [Taking an update](#taking-an-update), then:
 1.  **Read the release notes** of every release between your `_commit` and the new tag ([releases](https://github.com/PolicyStack/PolicyStack/releases)). A note about hubs, the install chart or lifecycle applies to step 4.
 2.  **Fix what `validate` and CI report.** The new validator runs against your fleet and values. A new error, such as [POLICY035](../reference/rules.md) for a key an element dropped, is fixed in the same PR. Warnings such as POLICY039 (a deprecated key) can wait until the version they name. A conflict means you edited a framework file ([Resolving conflicts](#resolving-conflicts)).
 3.  **Read the [Render Diff](#reading-render-diff).**
-4.  **Upgrade the install chart on every hub from the PR branch** ([Install chart](#install-chart)). The plan says `hub chart changed` when this applies.
+4.  **Upgrade the install chart on every hub from the PR branch**, if the plan said `hub chart changed` ([Install chart](#install-chart)).
 5.  **Merge.**
 6.  **Move tag-pinned clusters** to a revision that has the update ([Roll it out](#roll-it-out)).
 
@@ -265,7 +265,7 @@ Every exit code: [Exit codes](../reference/launcher.md#exit-codes).
 
 ## Without the launcher
 
-copier runs from the launcher's environment ([Without the launcher](../start/install.md#without-the-launcher) defines the `copier` function). Commit each update before the next; copier refuses a path with uncommitted changes, and for the framework that path is the whole repository:
+copier runs from the launcher's environment ([Without the launcher](../reference/launcher.md#without-the-launcher) defines the `copier` function). Commit each update before the next; copier refuses a path with uncommitted changes, and for the framework that path is the whole repository:
 
 ```sh
 git switch -c update/v1.1.0
@@ -313,19 +313,27 @@ After handover, the channel is `subscription.channel` of the element's `operator
 
 `install/` holds the two ApplicationSets and their supporting objects ([Install chart](../reference/install.md)). No Argo CD Application reads it, so merging a framework update changes nothing on a hub until someone runs `helm upgrade` there. From then on, the new ApplicationSets generate the Applications of every cluster on that hub, whatever `revision` each pins. Render Diff does not render `install/`, so read its diff on the update PR.
 
-The release's chart version is the framework release it was installed from. Compare it with the framework update's PR branch, or with the default branch once the update is merged:
+A framework update needs that upgrade only when `install/` renders differently at the new release, and the plan then says so:
+
+```text
+  hub chart changed: before merging, run on every hub from this branch:
+    helm upgrade policystack ./install -n openshift-gitops --reset-then-reuse-values
+```
+
+The launcher prints it when anything under `install/` differs between your release and the target other than the `version:` line of `install/Chart.yaml`. `install/operators/` doesn't count: `install/.helmignore` leaves it out of the chart `helm upgrade` applies. Every release moves the version line, so a release that changes nothing else in `install/` prints no note and needs no upgrade.
+
+To upgrade, in the hub's kube context, from the update's PR branch before the merge, or from the default branch after:
 
 ```sh
 git fetch origin && git switch --detach origin/<branch>   # the PR branch, or main
-helm list -n openshift-gitops   # CHART: policystack-1.2.0
-grep '^version' install/Chart.yaml
-```
-
-If they differ, upgrade, in the hub's kube context:
-
-```sh
 helm upgrade policystack ./install -n openshift-gitops --reset-then-reuse-values
 ```
+
+!!! note "`helm list` shows an older chart version"
+    After an update with no `hub chart changed`, `helm list -n openshift-gitops` still shows the chart version of the last upgrade, such as `policystack-1.0.0` while `install/Chart.yaml` says `1.1.0`. That is expected as long as the hub took every earlier `hub chart changed` upgrade: the version only records which release was last applied, and the hub runs the same objects either way. If you are unsure a hub took them all, upgrade it: an upgrade with nothing to change is harmless (below).
+
+??? info "The note on every update, from launchers up to v1.1.0"
+    An update runs the launcher your repository already has, so the release you update from decides the check. Launchers up to v1.1.0 print `hub chart changed` whenever `install/` changed at all, the version line included, so on every framework update. Running the upgrade then is harmless: Helm patches an object only where it differs from the chart, so on a hub where nobody edited the chart's objects by hand it changes none of them and only records a new release revision. To see whether the update really changed the hub chart, read the update PR's diff of `install/` outside `install/operators/`: a diff of only the `version:` line of `install/Chart.yaml` needs no upgrade.
 
 `--reset-then-reuse-values` (Helm 3.14 or later) takes the new chart's defaults and keeps every value set at install or a later upgrade, normally just `hubName` and `gitRepo`.
 

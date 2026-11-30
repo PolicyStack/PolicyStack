@@ -82,7 +82,7 @@ fleet/
     For hub-a:
 
     1. Install PolicyStack on hub-a and commit `fleet/hubs/hub-a.yaml`, as for any hub. An existing PolicyStack hub has both. hub-a's PolicyStack applies step 2 and keeps rendering Day-2 for hub-a's managed clusters.
-    2. Turn off self-management in hub-a's layer. The `acm` element must be on, which means [handing the operators to PolicyStack](../start/install.md#hand-the-operators-to-policystack) first:
+    2. Turn off self-management in hub-a's layer. The `acm` element must be on, which means [handing the operators to PolicyStack](operators.md#hand-the-operators-to-policystack) first:
 
         ```yaml
         # values/acm/hub-a.yaml, listed in fleet/hubs/hub-a.yaml

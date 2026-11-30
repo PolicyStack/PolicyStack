@@ -15,7 +15,7 @@ valueFiles:              # lowest precedence first
   - platforms/aws.yaml
 ```
 
-- **Directories are conventions.** `environments/`, `datacenters/`, `platforms/`, `tenants/` and `acm/` mean nothing to the tooling. Add `values/regions/emea.yaml` and list it, and it works the same way.
+- **Directories are conventions.** `environments/`, `datacenters/`, `platforms/`, `tenants/`, `profiles/` and `acm/` mean nothing to the tooling. Add `values/regions/emea.yaml` and list it, and it works the same way.
 - **Only `values/clusters/<cluster>.yaml` is special.** `<cluster>` is the fleet file's name, which is the ManagedCluster name (a hub uses its `hubName`, see the Hub tab under [Order](#order)). The file is appended to every cluster's list automatically, always last, so it overrides every shared layer. Create it only for clusters that change something.
 - **One file configures many elements.** Each element, enabled or not, gets its own Application per cluster, named `<element>-<cluster>`. A disabled one syncs nothing. Every Application receives the full list. An element reads only its own `stack.<elementKey>` block plus the shared top-level keys, so `values/clusters/prod-east-1.yaml` turns on `infraNodes`, `machineHealth` and `userMonitoring` in one file.
 - **Elements are off until a layer turns them on.** Every element ships `enabled: false` except `upgrade`, which renders nothing until the fleet file sets `channel` or `version`, or a layer sets `stack.upgrade.config.upstream` ([OpenShift upgrades](../guides/upgrades.md)). Inside an enabled element it is the reverse: every policy, template and operator is on unless the merged values set `enabled: false` ([What renders](elements.md#what-renders)).
@@ -351,10 +351,11 @@ Upstream's [values/](https://github.com/PolicyStack/PolicyStack/tree/main/values
     | `platforms/kubevirt.yaml` | `install` only: `KubeVirt`, 2-node `workers` pool |
     | `platforms/agent.yaml` | `install` only: `Agent`, no default NodePool |
     | `tenants/payments.yaml` | GitOps operator plus a payments team Argo CD |
+    | `profiles/platform.yaml` | cert-manager, External Secrets, NFD, Node Maintenance, Cluster Observability and Logging operators, at their defaults ([Platform profile](#platform-profile)) |
     | `topologies/single-node.yaml` | ACM `availabilityConfig: Basic`; image registry on one RWO `lvms-vg1` volume, one replica, `Recreate`. Turns nothing on |
     | `topologies/compact.yaml`, `topologies/standard.yaml` | Nothing yet: the element defaults fit. The header says which elements to keep off and why |
     | `topologies/hub.yaml` | `gitops` `instance` and `link` policies off. Turns nothing on |
-    | `acm/acm-dc1.yaml` | Hub ACM and GitOps, commented out ([why](../start/install.md#hand-the-operators-to-policystack)) |
+    | `acm/acm-dc1.yaml` | Hub ACM and GitOps, commented out ([why](../guides/operators.md#hand-the-operators-to-policystack)) |
     | `clusters/acm-dc1.yaml` | Hub elements, and which are off and why (`cim` for SiteConfig clusters) |
     | `clusters/prod-east-1.yaml` | Infra nodes, machine health, user monitoring |
     | `clusters/hcp-agent.yaml` | `install`: hosted control plane service publishing. `stack`: guest MetalLB pool |
@@ -372,7 +373,7 @@ Upstream's [values/](https://github.com/PolicyStack/PolicyStack/tree/main/values
 | `single-node.yaml` | One node, control plane and worker | ACM `availabilityConfig: Basic`. The image registry on an LVM Storage volume (`lvms-vg1`, `ReadWriteOnce`) with one replica and the `Recreate` rollout, as Red Hat requires for a RWO volume |
 | `compact.yaml` | Three control-plane nodes that run workloads | Nothing yet |
 | `standard.yaml` | Three control-plane nodes and a worker pool | Nothing yet |
-| `hub.yaml` | Any ACM hub, added to its topology layer | `stack.gitops.policies.instance` and `link` off, so PolicyStack never reconciles the Argo CD instance that delivers it ([Enable the elements](../start/install.md#enable-the-elements)) |
+| `hub.yaml` | Any ACM hub, added to its topology layer | `stack.gitops.policies.instance` and `link` off, so PolicyStack never reconciles the Argo CD instance that delivers it ([Enable the elements](../guides/operators.md#enable-the-elements)) |
 
 A cluster lists one topology layer after its environment, datacenter and platform layers. A hub lists its topology layer and then `hub.yaml`, last. The two set different keys, so neither overrides the other:
 
@@ -387,6 +388,59 @@ valueFiles:
   - topologies/hub.yaml
 ```
 
-1.  Only if you wrote it ([Hand the operators to PolicyStack](../start/install.md#hand-the-operators-to-policystack)).
+1.  Only if you wrote it ([Hand the operators to PolicyStack](../guides/operators.md#hand-the-operators-to-policystack)).
 
 `single-node.yaml` configures `image-registry`. `install` copies that element with the file; without it, POLICY035 fails `stack.imageRegistry names no element` ([Example files](../start/install.md#example-files)). On a new single-node hub, also pass the file to [Install the operators](../start/install.md#install-the-operators), so the MultiClusterHub starts on `Basic`.
+
+### Platform profile
+
+`values/profiles/platform.yaml` is a starting set for a cluster that has nothing yet. It turns on six elements that need no Secret, disk, StorageClass or platform choice, and sets nothing else, so each runs at its element defaults:
+
+| Element | What it does on the cluster |
+|---|---|
+| `cert-manager` | Installs the operator, then a self-signed root and ClusterIssuer `policystack-ca` that other certificates can name. The API and Ingress certificate policies stay off |
+| `eso` | Installs External Secrets and starts its controllers. Nothing syncs until you add a SecretStore and ExternalSecrets |
+| `nfd` | Installs Node Feature Discovery and its instance, which labels every node with the hardware it finds |
+| `node-maintenance` | Installs the Node Maintenance Operator only |
+| `coo` | Installs the Cluster Observability Operator only |
+| `logging` | Installs the Logging operator only. No forwarder, so no log leaves the cluster |
+
+All six are preview elements (`policystk.io/stability: preview`), so a minor release can change what they render ([Element stability](../reference/compatibility.md#element-stability)).
+
+List it after the layers that describe the cluster. It sets only `enabled`, so its position matters only against a layer that turns one of the six off: the later file wins. On a hub, list it before `topologies/hub.yaml`:
+
+=== "Managed cluster"
+
+    ```yaml
+    # fleet/prod-east-1.yaml
+    revision: main
+    valueFiles:
+      - environments/prod.yaml
+      - platforms/aws.yaml
+      - topologies/standard.yaml
+      - profiles/platform.yaml
+    ```
+
+=== "Hub"
+
+    ```yaml
+    # fleet/hubs/acm-edge.yaml
+    revision: main
+    valueFiles:
+      - platforms/baremetal.yaml
+      - topologies/single-node.yaml
+      - profiles/platform.yaml
+      - topologies/hub.yaml
+    ```
+
+    Application `nfd-acm-edge` renders `install-nfd-acm-edge`, and so on for each element. The hub's own ACM and Argo CD stay unmanaged: `acm` and `gitops` are left out until [handover](../guides/operators.md#hand-the-operators-to-policystack).
+
+To drop one element for one cluster, set it off in that cluster's file, for example `stack.nfd.enabled: false` in `values/clusters/prod-east-1.yaml`. Argo CD removes its Policies. The operator and every object the element created stay on the cluster, unmanaged ([Removal and pruning](removal.md)). To uninstall the operator: [Stopping and uninstalling](../guides/operators.md#stopping-and-uninstalling).
+
+The file leaves out `compliance` and `user-monitoring` because both claim PersistentVolumes from the default StorageClass. They are the next step once the cluster has one. Elements that claim disks, add machines, reboot nodes or depend on the platform are out too; the topology and platform layers say which fit.
+
+!!! warning "Failure cases"
+    - It enforces on the next sync. To preview, set `global.remediationAction: inform` in the cluster file first ([Dry run](../guides/rollout.md#dry-run)). On a new cluster the six `install-<element>-<cluster>` Policies report NonCompliant, because nothing is installed yet. `ca-cert-manager-<cluster>` and `config-eso-<cluster>` depend on theirs, `ready-eso-<cluster>` depends on `config-eso-<cluster>`, and all three stay Pending.
+    - On a disconnected cluster, mirror the six operators first: add `profiles/platform.yaml` to the cluster's fleet file in your working tree, without merging, and run `imageset` ([What to mirror](../guides/disconnected.md#what-to-mirror)). Without them each `install-<element>-<cluster>` stays NonCompliant and the Policies that depend on it stay Pending.
+
+`environments/prod.yaml` also turns on `certManager` and `eso`. Listing both is harmless: two layers set the same value, and the later one wins.

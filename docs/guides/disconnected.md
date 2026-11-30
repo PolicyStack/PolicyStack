@@ -24,7 +24,57 @@ Terms used on this page:
 
 Other terms: [Glossary](../concepts/overview.md#glossary).
 
-Order of work: mirror, set up Git, write the site layer, bring up the hub, then add spokes.
+Order of work: set up your workstation, mirror, set up Git, write the site layer, bring up the hub, then add spokes.
+
+## Workstation
+
+The workstation you run the launcher and `validate` from needs what [Installation](../start/install.md) downloads: upstream's Git repository, the tools mise installs, the launcher's Python packages, and the Go modules `validate` builds the validator from. Collect them into one folder on a connected machine with the same OS and CPU architecture, because most of them are binaries. Carry it across, and every command in Installation and [Upgrading PolicyStack](upgrading.md) works unchanged.
+
+On the connected machine, after [Your workstation](../start/install.md#your-workstation) steps 1 and 2:
+
+<!-- x-release-please-start-version -->
+
+```sh
+mkdir ~/ps-offline && cd ~/ps-offline
+git clone --mirror https://github.com/PolicyStack/PolicyStack.git
+git -C PolicyStack.git archive v1.1.0 mise.toml tools/policystack tools/validator/go.mod tools/validator/go.sum \
+  | tar -x # (1)!
+cp "$(command -v mise)" .
+export MISE_DATA_DIR=$PWD/mise-data UV_CACHE_DIR=$PWD/uv-cache GOMODCACHE=$PWD/go-mod
+./mise trust mise.toml && ./mise install
+./mise x -- uv sync --project tools/policystack
+./mise x -- go -C tools/validator mod download
+rm -rf mise.toml tools # (2)!
+curl -fsSL https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/stable-4.20/openshift-client-linux.tar.gz \
+  | tar -xz oc # (3)!
+```
+
+1.  The files that name what to download, from the release you will install or a [release candidate](../reference/launcher.md#release-candidates).
+2.  The folder ends up at about 1.3 GB: the tools mise installed, about 800 MB, and the Go modules, about 300 MB.
+3.  `oc` for Linux on x86_64, for a 4.20 hub: use your hub's version, as in [Your workstation](../start/install.md#your-workstation) step 3.
+
+<!-- x-release-please-end -->
+
+Carry `~/ps-offline` to your home directory on the site machine. Install git and make there from your OS's package repositories ([Your workstation](../start/install.md#your-workstation) step 1); the folder replaces steps 2 and 3. Then:
+
+```sh
+git -C ~/ps-offline/PolicyStack.git push --mirror https://git.example.internal/mirrors/PolicyStack.git # (1)!
+git config --global url."https://git.example.internal/mirrors/PolicyStack.git".insteadOf \
+  https://github.com/PolicyStack/PolicyStack.git # (2)!
+cat >> ~/.bashrc <<'EOF'
+export PATH=~/ps-offline:$PATH MISE_DATA_DIR=~/ps-offline/mise-data MISE_OFFLINE=1 \
+  UV_CACHE_DIR=~/ps-offline/uv-cache UV_OFFLINE=1 GOMODCACHE=~/ps-offline/go-mod GOPROXY=off
+eval "$(mise activate bash)"
+EOF
+exec bash # (3)!
+oc login https://api.<hub-domain>:6443
+```
+
+1.  An empty repository on your Git server, which now holds upstream's releases. Argo CD never reads it; only the launcher does.
+2.  Sends every fetch of upstream to your mirror. It must be `--global`: the launcher and copier fetch outside your repository, where a repository's own config doesn't apply. Keep passing the GitHub URL, never the mirror, as `--src`, so your answers files record the GitHub URL.
+3.  Every new shell finds `mise` and `oc` in `~/ps-offline`, and mise, uv and Go read everything from the folder and never reach the network. The `eval` line activates mise, as [Your workstation](../start/install.md#your-workstation) step 2 does, and `exec bash` loads all of it into this shell.
+
+For each new release you take, repeat the connected steps into a fresh folder and both site steps: the mirror brings the new tags, and the folder brings any tool or package the new release pins. The rest of this page covers the site itself: operator images, catalogs, the hub.
 
 ## Before you start
 
@@ -49,7 +99,7 @@ Every fleet file needs `version` or `channel`, because the OpenShift minor tags 
 !!! note "The hub then shows an upgrade Policy"
     The `upgrade` element ships enabled, so once that file merges it enforces `channel` as the hub's ClusterVersion `spec.channel`, and starts an upgrade when `version` is newer than the running release ([Fleet file reference](../reference/fleet.md)). That Policy is expected, not drift. On a hub already on that channel and release it changes nothing.
 
-Hub fleet files always get ACM, MCE and GitOps. The bootstrap installs ACM and GitOps from the mirror before the `acm` and `gitops` elements are on ([Installation](../start/install.md#hand-the-operators-to-policystack)), so `imageset` renders each file under `fleet/hubs/` a second time with both elements on and adds their packages. Spokes are rendered once, as they are. The channels come from the hub's layers, as they will be after handover. The bootstrap reads only the element defaults and the site layer, so if a hub layer changes the `acm` or `gitops` channel, also pass the default channel as `--package`.
+Hub fleet files always get ACM, MCE and GitOps. The bootstrap installs ACM and GitOps from the mirror before the `acm` and `gitops` elements are on ([Hand the operators to PolicyStack](operators.md#hand-the-operators-to-policystack)), so `imageset` renders each file under `fleet/hubs/` a second time with both elements on and adds their packages. Spokes are rendered once, as they are. The channels come from the hub's layers, as they will be after handover. The bootstrap reads only the element defaults and the site layer, so if a hub layer changes the `acm` or `gitops` channel, also pass the default channel as `--package`.
 
 Each part of the output comes from the render:
 
@@ -128,13 +178,13 @@ mirror:
 
 ### PolicyStack releases
 
-Your repository is created and updated from upstream's Git tags, so the site needs a copy of upstream's repository, tags included. policy-library is in it (`lib/`); there is no chart repository to mirror. Your workstation also needs the tools mise installs, the launcher's Python packages and the validator's Go modules. [Installation: Disconnected](../start/install.md#disconnected) carries all of them across in one folder and points the launcher at your mirror.
+Your repository is created and updated from upstream's Git tags. policy-library is in it (`lib/`), so there is no chart repository to mirror. The workstation side, mirror included, is in [Workstation](#workstation).
 
 CI runners in your site need the same tools and Go modules: the same folder and variables on a runner of the same OS and CPU architecture, or your own Go module proxy as `GOPROXY`. The CRDs the validator checks against are committed in `tools/validator/crds/`, so it needs nothing else from the internet ([CRD schemas](../develop/validation.md#crd-schemas)).
 
 ### Git and the hub's Argo CD
 
-Argo CD on the hub reads your repository before any Policy exists, and PolicyStack never manages that Argo CD instance (the hub layer turns off the `gitops` element's `instance` policy, [Installation](../start/install.md#hand-the-operators-to-policystack)). So `trustedCA` below never reaches it. If your Git server uses a private CA, add it to Argo CD by hand, as a [repository TLS certificate](https://argo-cd.readthedocs.io/en/stable/user-guide/private-repositories/).
+Argo CD on the hub reads your repository before any Policy exists, and PolicyStack never manages that Argo CD instance (the hub layer turns off the `gitops` element's `instance` policy, [Hand the operators to PolicyStack](operators.md#hand-the-operators-to-policystack)). So `trustedCA` below never reaches it. If your Git server uses a private CA, add it to Argo CD by hand, as a [repository TLS certificate](https://argo-cd.readthedocs.io/en/stable/user-guide/private-repositories/).
 
 ## Site layer
 

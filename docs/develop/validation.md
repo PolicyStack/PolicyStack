@@ -11,6 +11,9 @@ The validator exists because most PolicyStack mistakes are silent or show up lat
 - Argo CD skips a values file that doesn't exist, so a typo in a
   [fleet file](../reference/fleet.md)'s `valueFiles` (the list of values files a cluster reads)
   silently drops that layer (POLICY050, POLICY052).
+- A key written twice in one file is not an error: Helm keeps the last one. A second `stack:` block
+  added to the end of a values layer discards everything the first one set, so the elements it
+  turned on are off (POLICY054).
 - A converter (a template file under an element's `converters/`) that reads a `config` key nobody
   set renders `null`, not an error (POLICY022).
 - The hub accepts any typo inside a Policy's `policy-templates`, such as
@@ -38,7 +41,7 @@ Every rule runs in one of three phases:
 |---|---|---|---|
 | Chart | Once per element | The element's own `Chart.yaml`, `values.yaml` and `converters/` | POLICY021, 022, 030, 031, 040, 070, 090 |
 | Cluster | Once per element and fixture | The `helm template` output for that cascade | POLICY001, 002, 032, 033, 034, 037, 041, 042, 050, 080, 081, 082, RENDER000 |
-| Repo | Once | Every element, every file under `values/`, every fleet file, `install/`, the copier answers files, the commits changed fleet files pin | POLICY003, 011, 035, 038, 039, 051, 052, 053, 060, 061, 071, 091, 092 |
+| Repo | Once | Every element, every file under `values/`, every fleet file, `install/`, the copier answers files, the commits changed fleet files pin | POLICY003, 011, 035, 038, 039, 051, 052, 053, 054, 060, 061, 071, 091, 092 |
 
 Cluster-phase rules see the whole cascade, so a values layer that turns a template on or changes its
 action is checked the same as the element's own `values.yaml`.
@@ -146,7 +149,15 @@ failure fails the target. Passes 1 and 2 render the fixtures, so they run only w
     `install/` once it has a fleet file.
 
 Upstream, a clean run prints `ok: no findings` three times (fixtures, all-on, `variants`). An
-adopter's copy prints it once, for `fleet/`.
+adopter's copy prints it once, for `fleet/`. A copy with no fleet file yet renders nothing, so
+nothing is checked, and prints this instead; it still exits 0:
+
+```text
+nothing rendered: fleet/ has no fleet file (fleet/<cluster>.yaml or fleet/hubs/<hub>.yaml), see https://policystk.io/develop/validation/#what-validate-runs
+```
+
+Write the hub's fleet file ([Add the hub's fleet file](../start/install.md#add-the-hubs-fleet-file))
+and run it again.
 
 | Target | Runs |
 | ------ | ---- |
@@ -165,7 +176,10 @@ CI runs them, and `test` fails in a copy, which lacks upstream's test data ([Ups
 
 !!! note
     Every run starts with `helm dependency update` on each chart, once per run, with
-    `--skip-refresh` when every dependency is `file://`. It packages `lib/policy-library` into the chart's `charts/`, so the render always uses the library
+    `--skip-refresh` when every dependency is `file://`. That update also ignores your Helm
+    repositories (`HELM_REPOSITORY_CONFIG=/dev/null`): helm would otherwise open the cached index of
+    every repository you added with `helm repo add`, and one never fetched would fail every
+    element. The update packages `lib/policy-library` into the chart's `charts/`, so the render always uses the library
     in your checkout, even when its version has not changed. When `lib/policy-library` does not
     satisfy the chart's `version` floor, the update fails, RENDER000 reports the element
     unrendered, and POLICY060 says what to change.
@@ -298,6 +312,7 @@ new file to both.
     | `hcp-retired`, `hive-retired`, `sno-retired` | `state: absent` |
     | `name-budget-30-characters-long` | The 30-character name every element must fit ([Naming limits](../concepts/policies.md#naming-limits)) |
     | `topo-compact`, `topo-standard` | `values/topologies/compact.yaml` and `standard.yaml` ([Topology layers](../concepts/values.md#topology-layers)) |
+    | `profile-platform` | `values/profiles/platform.yaml` ([Platform profile](../concepts/values.md#platform-profile)) |
     | `hubs/hub-sno` | A single-node hub: `topologies/single-node.yaml` then `topologies/hub.yaml` |
 
 ## ACM templates

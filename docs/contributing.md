@@ -109,7 +109,7 @@ the last release.
 
 | Tag | Counts commits that change | Version written to |
 |---|---|---|
-| `vX.Y.Z` | Anything except `.release-please/`, `docs/`, `values/`, `lib/tests/` and the validator fixtures | `CHANGELOG.md`, and the `version` lines of `install/Chart.yaml` and `lifecycle/Chart.yaml` marked `x-release-please-version` |
+| `vX.Y.Z` | Anything except `.release-please/`, `docs/`, `values/`, `lib/tests/` and the validator fixtures | `CHANGELOG.md`; the `version` lines of `install/Chart.yaml` and `lifecycle/Chart.yaml` marked `x-release-please-version`; and every release tag between `<!-- x-release-please-start-version -->` and `<!-- x-release-please-end -->` in `README.md`, `docs/start/install.md` and `docs/guides/disconnected.md`. The first `X.Y.Z` on each line in a block is rewritten, prerelease or not, so keep other versions out of blocks |
 
 The squash commit's type sets the bump: `fix` a patch, `feat` a minor, `!` a major. `docs`, `chore`,
 `ci`, `test` and `refactor` commits release nothing. The scope becomes the release-note prefix, so

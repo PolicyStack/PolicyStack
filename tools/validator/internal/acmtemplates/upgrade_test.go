@@ -167,6 +167,13 @@ func TestUpgradeReason(t *testing.T) {
 			if got := run(map[string]any{"kind": "ClusterVersion"}); got != "D" {
 				t.Errorf("message without status %q, want the default", got)
 			}
+			var b strings.Builder
+			if err := tmpl.Execute(&b, map[string]any{"DefaultMessage": "failed to resolve the template {{- fail }}\n: executing at <fail>: error calling fail: R"}); err != nil {
+				t.Fatal(err)
+			}
+			if b.String() != "R" {
+				t.Errorf("message from a failed check %q, want only its reason", b.String())
+			}
 		})
 	}
 }
@@ -270,5 +277,102 @@ func TestUpgradeSignatureDependency(t *testing.T) {
 	defaults := []string{allOn[0], filepath.Join(repoRoot, "values.yaml")}
 	if got, sig := deps(defaults); sig || !reflect.DeepEqual(got["upgrade-trigger"], []string{"upgrade-guard"}) {
 		t.Errorf("default: signature rendered %v, trigger waits for %v", sig, got["upgrade-trigger"])
+	}
+}
+
+// conditionalUpdate lists 4.19.2 only under conditionalUpdates with Recommended status and the named
+// risks, as the CVO does when a risk matches (False) or cannot be evaluated (Unknown).
+func conditionalUpdate(recommended string, risks ...string) string {
+	out := "  conditionalUpdates:\n  - release: {version: 4.19.2, image: \"quay.io/r@sha256:B\"}\n    risks:"
+	for _, r := range risks {
+		out += fmt.Sprintf("\n    - {name: %s, url: \"https://issues.redhat.com/browse/%s\", message: m, matchingRules: [{type: Always}]}", r, r)
+	}
+	return out + fmt.Sprintf("\n    conditions: [{type: Recommended, status: \"%s\", reason: r, message: m}]", recommended)
+}
+
+// TestUpgradeConditional: a conditional target holds at the guard until config.acceptRisks lists every
+// risk on it. With acceptRisks set the guard names the rest; unset, it resolves the plain existence
+// check as before. Once accepted, the trigger writes the conditionalUpdates image next to the version,
+// as oc adm upgrade --allow-not-recommended does, because the CVO resolves a version alone only from
+// availableUpdates, and clears architecture, which the API rejects next to an image.
+func TestUpgradeConditional(t *testing.T) {
+	both := clusterVersion("{}", "False", conditionalUpdate("False", "RiskA", "RiskB"))
+	multi := clusterVersion(`{version: 4.18.3, architecture: Multi}`, "False", conditionalUpdate("False", "RiskA"))
+	for _, tt := range []struct {
+		name, accept, live string
+		hold               bool     // guard resolves the plain mustnothave
+		wantErr            []string // guard reason must contain each
+		notErr             []string
+		image              string // trigger desiredUpdate.image; non-empty also clears architecture
+	}{
+		{"unset", "", both, true, nil, nil, ""},
+		{"one of two", "{RiskA}", both, false, []string{"4.19.2 is a conditional update", "RiskB (https://issues.redhat.com/browse/RiskB)"}, []string{"RiskA"}, ""},
+		{"other risk", "{RiskC}", both, false, []string{"RiskA (https://issues.redhat.com/browse/RiskA)", "RiskB ("}, nil, ""},
+		{"all accepted", "{RiskB,RiskA,RiskC}", both, false, nil, nil, "quay.io/r@sha256:B"},
+		{"unknown, accepted", "{RiskA}", clusterVersion("{}", "False", conditionalUpdate("Unknown", "RiskA")), false, nil, nil, "quay.io/r@sha256:B"},
+		{"multi-arch, accepted", "{RiskA}", multi, false, nil, nil, "quay.io/r@sha256:B"},
+		{"recommended stays version-only", "{RiskA}", clusterVersion("{}", "False", reachable+"\n"+conditionalUpdate("True", "RiskA")), false, nil, nil, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			set := []string{"version=4.19.2"}
+			if tt.accept != "" {
+				set = append(set, "stack.upgrade.config.acceptRisks="+tt.accept)
+			}
+			raws := upgradeRaw(t, set...)
+			objs, err := tryResolve(t, raws["upgrade-guard"], tt.live)
+			switch {
+			case tt.hold:
+				if err != nil || len(objs) != 1 || objs[0].ComplianceType != "mustnothave" {
+					t.Fatalf("guard resolved %+v, %v; want one mustnothave", objs, err)
+				}
+			case tt.wantErr != nil && err == nil:
+				t.Fatalf("guard resolved %+v, want an error", objs)
+			case tt.wantErr == nil && (err != nil || objs != nil):
+				t.Fatalf("guard resolved %+v, %v; want Compliant", objs, err)
+			}
+			reason := ""
+			if err != nil {
+				_, reason, _ = strings.Cut(err.Error(), "error calling fail: ")
+			}
+			for _, w := range tt.wantErr {
+				if !strings.Contains(reason, w) {
+					t.Errorf("guard reason %q lacks %q", reason, w)
+				}
+			}
+			for _, w := range tt.notErr {
+				if strings.Contains(reason, w) {
+					t.Errorf("guard reason %q names accepted %q", reason, w)
+				}
+			}
+			o := find(t, resolve(t, raws["upgrade-trigger"], tt.live), "ClusterVersion", "version")
+			want := map[string]any{"version": "4.19.2", "image": tt.image, "force": false}
+			if tt.image != "" {
+				want["architecture"] = ""
+			}
+			if got := nested(o, "spec", "desiredUpdate"); !reflect.DeepEqual(got, want) {
+				t.Errorf("desiredUpdate %v, want %v", got, want)
+			}
+		})
+	}
+	// A plain miss (neither offered nor conditional) still holds with the existence check.
+	if objs := resolve(t, upgradeRaw(t, "version=4.19.2", "stack.upgrade.config.acceptRisks={RiskA}")["upgrade-guard"],
+		clusterVersion("{}", "False", "")); len(objs) != 1 || objs[0].ComplianceType != "mustnothave" {
+		t.Errorf("guard resolved %+v on a plain miss, want one mustnothave", objs)
+	}
+}
+
+// TestUpgradeConditionalSignature: the signature check reads an accepted conditional target's image,
+// and stays quiet for one whose risks are not all accepted (the guard reports that).
+func TestUpgradeConditionalSignature(t *testing.T) {
+	live := clusterVersion("{}", "False", conditionalUpdate("False", "RiskA"))
+	accepted := upgradeRaw(t, "version=4.19.2", "stack.upgrade.config.acceptRisks={RiskA}")["upgrade-signature"]
+	if _, err := tryResolve(t, accepted, live); err == nil || !strings.Contains(err.Error(), "4.19.2 (quay.io/r@sha256:B)") {
+		t.Errorf("err %v, want one naming the conditional image", err)
+	}
+	if objs, err := tryResolve(t, accepted, live, signatures(true, "sha256-B-1")); err != nil || objs != nil {
+		t.Errorf("resolved %+v, %v with the signature present; want nothing", objs, err)
+	}
+	if objs, err := tryResolve(t, upgradeRaw(t, "version=4.19.2")["upgrade-signature"], live); err != nil || objs != nil {
+		t.Errorf("resolved %+v, %v for an unaccepted conditional target; want nothing", objs, err)
 	}
 }

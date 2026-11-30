@@ -30,6 +30,7 @@ Under `stack.upgrade.config`. Maps merge across layers; lists are replaced whole
 | Key | Description | Default |
 |---|---|---|
 | `upstream` | Update service graph URL, e.g. a local OSUS. Empty leaves the cluster's value alone | `''` |
+| `acceptRisks` | Conditional update risk names you accept, from ClusterVersion status.conditionalUpdates[].risks[].name. A version offered only as a conditional update upgrades once every risk on it is listed | `[]` |
 
 ## Policies
 

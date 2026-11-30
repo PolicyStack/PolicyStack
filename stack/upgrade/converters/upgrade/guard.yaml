@@ -2,7 +2,9 @@
 Inform-only guard: checks that the target version is reachable from the cluster's current version.
 
 Validity is computed in the template, which is reliable where ACM status matching is not. When
-invalid, a mustnothave on the ClusterVersion (an existence check) forces NonCompliant.
+invalid, a mustnothave on the ClusterVersion (an existence check) forces NonCompliant. A conditional
+update is valid once config.acceptRisks names every one of its risks. With acceptRisks set, the guard
+fails instead, naming the rest; unset, it holds like any other miss.
 */ -}}
 {{ "{{" }}- if {{ include "upgrade.standalone" . }} {{ "}}" }}
 {{ "{{" }}- $target := "{{ .Values.version }}" {{ "}}" }}
@@ -16,11 +18,15 @@ invalid, a mustnothave on the ClusterVersion (an existence check) forces NonComp
 {{ "{{" }}- range $u := (index $status "availableUpdates" | default list) {{ "}}" }}
 {{ "{{" }}-   if eq (index $u "version") $target {{ "}}" }}{{ "{{" }}- $inAvail = true {{ "}}" }}{{ "{{" }}- end {{ "}}" }}
 {{ "{{" }}- end {{ "}}" }}
+{{ include "upgrade.conditional" . }}
 {{ "{{" }}- $valid := false {{ "}}" }}
 {{ "{{" }}- if regexMatch "^[0-9]+[.][0-9]+[.][0-9]+" $target {{ "}}" }}
-{{ "{{" }}-   $valid = or $inAvail (eq $desired $target) (and (ne $current "") (semverCompare (printf ">= %s" $target) $current)) {{ "}}" }}
+{{ "{{" }}-   $valid = or $inAvail (ne $conditional "") (eq $desired $target) (and (ne $current "") (semverCompare (printf ">= %s" $target) $current)) {{ "}}" }}
 {{ "{{" }}- end {{ "}}" }}
 {{ "{{" }}- if and (ne $target "") (not $valid) {{ "}}" }}
+{{ "{{" }}-   if and $accept $unaccepted {{ "}}" }}
+{{ "{{" }}-     fail (printf "%s is a conditional update. Risks not in stack.upgrade.config.acceptRisks: %s" $target (join ", " $unaccepted)) {{ "}}" }}
+{{ "{{" }}-   end {{ "}}" }}
 - complianceType: mustnothave
   objectDefinition:
     apiVersion: config.openshift.io/v1

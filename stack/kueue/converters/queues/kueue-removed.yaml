@@ -1,0 +1,26 @@
+{{- /*
+Deletes the object of each enabled: false entry: the ResourceFlavor, the ClusterQueue, or the
+namespace's LocalQueue default. Kueue keeps a flavor or queue that admitted workloads still use until
+they finish.
+*/ -}}
+{{- range $kind, $m := dict "ResourceFlavor" .Config.resourceFlavors "ClusterQueue" .Config.clusterQueues }}
+{{- range $name, $e := $m }}
+{{- if include "policy-library.enabled" $e | ne "true" }}
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: {{ $kind }}
+metadata:
+  name: {{ $name }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $ns, $n := .Config.namespaces }}
+{{- if include "policy-library.enabled" $n | ne "true" }}
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: default
+  namespace: {{ $ns }}
+{{- end }}
+{{- end }}

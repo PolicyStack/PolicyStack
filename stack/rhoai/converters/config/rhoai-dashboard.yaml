@@ -1,0 +1,15 @@
+{{- /*
+Red Hat's "Enable Kueue in the dashboard" patches disableKueue in odh-dashboard-config; true, the
+documented default, turns it back off. The dashboard creates the object once and owns the rest of
+it, so this is musthave on one field, and skipObject leaves it out until the dashboard has created
+it. With Kueue on, the dashboard labels every new project kueue.openshift.io/managed=true and creates
+a LocalQueue in it.
+*/ -}}
+apiVersion: opendatahub.io/v1alpha
+kind: OdhDashboardConfig
+metadata:
+  name: '{{ "{{" }} skipObject (not (lookup "opendatahub.io/v1alpha" "OdhDashboardConfig" "redhat-ods-applications" "odh-dashboard-config")) {{ "}}" }}odh-dashboard-config'
+  namespace: redhat-ods-applications
+spec:
+  dashboardConfig:
+    disableKueue: {{ not .Config.kueue }}

@@ -1,0 +1,26 @@
+{{- /* Templates that render only when they have an object, and the dashboard's wait for Kueue. The
+DataScienceCluster, the dashboard and the profiles must agree, so their keys can't be set per template */ -}}
+{{- $r := .Values.stack.rhoai }}
+{{- include "rhoai.validate" $r.config }}
+{{- range $p, $pv := $r.policies }}
+{{- range $t, $tv := ($pv | default dict).templates }}
+{{- range list "components" "kueue" "hardwareProfiles" }}
+{{- if hasKey (($tv | default dict).config | default dict) . }}{{ fail (printf "stack.rhoai.policies.%s.templates.%s.config.%s: set it in stack.rhoai.config, which every template reads" $p $t .) }}{{ end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $on := dict "rhoai-dashboard" (has "dashboard" $r.config.components) "rhoai-profiles" false "rhoai-profiles-removed" false }}
+{{- range $r.config.hardwareProfiles }}
+{{- if include "policy-library.enabled" . | eq "true" }}{{ $_ := set $on "rhoai-profiles" true }}{{ else }}{{ $_ := set $on "rhoai-profiles-removed" true }}{{ end }}
+{{- end }}
+{{- $tpls := $r.policies.config.templates }}
+{{- range $t, $has := $on }}
+{{- $tpl := index $tpls $t }}
+{{- $_ := set $tpl "enabled" (and (eq (include "policy-library.enabled" $tpl) "true") $has) }}
+{{- end }}
+{{- /* Red Hat enables Kueue in the dashboard after Kueue is installed and quotas are configured */ -}}
+{{- if $r.config.kueue }}
+{{- $d := index $tpls "rhoai-dashboard" }}
+{{- $_ := set $d "extraDependencies" (append ($d.extraDependencies | default list) (dict "name" "ready" "kind" "Policy" "element" "kueue")) }}
+{{- end }}
+{{- include "policy-library.render" . -}}

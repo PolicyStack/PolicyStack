@@ -46,6 +46,7 @@ var kinds = []struct {
 	namespaced       bool
 }{
 	{"v1", "ConfigMap", "configmaps", true},
+	{"v1", "Namespace", "namespaces", false},
 	{"v1", "Node", "nodes", false},
 	{"v1", "Secret", "secrets", true},
 	{"addon.open-cluster-management.io/v1alpha1", "ManagedClusterAddOn", "managedclusteraddons", true},
@@ -70,11 +71,13 @@ var kinds = []struct {
 	{"hypershift.openshift.io/v1beta1", "HostedCluster", "hostedclusters", true},
 	{"hypershift.openshift.io/v1beta1", "NodePool", "nodepools", true},
 	{"imageregistry.operator.openshift.io/v1", "Config", "configs", false},
+	{"infrastructure.opendatahub.io/v1", "HardwareProfile", "hardwareprofiles", true},
 	{"machine.openshift.io/v1beta1", "MachineSet", "machinesets", true},
 	{"machineconfiguration.openshift.io/v1", "MachineConfig", "machineconfigs", false},
 	{"metal3.io/v1alpha1", "BareMetalHost", "baremetalhosts", true},
 	{"metal3.io/v1alpha1", "Provisioning", "provisionings", false},
 	{"observability.openshift.io/v1", "ClusterLogForwarder", "clusterlogforwarders", true},
+	{"opendatahub.io/v1alpha", "OdhDashboardConfig", "odhdashboardconfigs", true},
 	{"operator.open-cluster-management.io/v1", "MultiClusterHub", "multiclusterhubs", true},
 	{"operator.openshift.io/v1", "IngressController", "ingresscontrollers", true},
 	{"pipelines.openshift.io/v1alpha1", "GitopsService", "gitopsservices", false},

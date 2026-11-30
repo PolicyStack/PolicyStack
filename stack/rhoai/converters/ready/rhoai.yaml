@@ -1,0 +1,20 @@
+{{- /*
+Red Hat verifies the DataScienceCluster's Ready condition and the component pods. Ready requires every
+Managed component and module to be ready. The DSCInitialization's Ready condition is copied from the
+Monitoring service, so its phase is checked instead.
+*/ -}}
+apiVersion: datasciencecluster.opendatahub.io/v2
+kind: DataScienceCluster
+metadata:
+  name: default-dsc
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+---
+apiVersion: dscinitialization.opendatahub.io/v2
+kind: DSCInitialization
+metadata:
+  name: default-dsci
+status:
+  phase: Ready

@@ -1,0 +1,23 @@
+{{- /*
+Red Hat's "Labeling namespaces to allow Red Hat build of Kueue to manage jobs". An enabled entry
+creates a missing namespace. An enabled: false entry sets both labels to "false": OpenShift AI reads
+either kueue.openshift.io/managed or the legacy kueue-managed as true. skipObject leaves out a
+namespace that no longer exists, so a disabled entry never recreates it.
+*/ -}}
+{{- range $ns, $n := .Config.namespaces }}
+{{- $on := include "policy-library.enabled" $n | eq "true" }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  {{- if $on }}
+  name: {{ $ns }}
+  {{- else }}
+  name: '{{ "{{" }} skipObject (not (lookup "v1" "Namespace" "" "{{ $ns }}")) {{ "}}" }}{{ $ns }}'
+  {{- end }}
+  labels:
+    kueue.openshift.io/managed: {{ $on | quote }}
+    {{- if not $on }}
+    kueue-managed: "false"
+    {{- end }}
+{{- end }}

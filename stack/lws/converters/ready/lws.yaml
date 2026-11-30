@@ -1,0 +1,23 @@
+{{- /*
+Red Hat verifies the operand pods. Operator 1.0 sets Available on the LeaderWorkerSetOperator as soon
+as it applies the Deployment, whatever its replicas, so the Deployment's own Available is checked.
+A failed sync, such as cert-manager's Issuer kind missing, sets TargetConfigControllerDegraded.
+*/ -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lws-controller-manager
+  namespace: openshift-lws-operator
+status:
+  conditions:
+    - type: Available
+      status: "True"
+---
+apiVersion: operator.openshift.io/v1
+kind: LeaderWorkerSetOperator
+metadata:
+  name: cluster
+status:
+  conditions:
+    - type: TargetConfigControllerDegraded
+      status: "False"

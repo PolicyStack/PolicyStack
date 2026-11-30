@@ -126,3 +126,37 @@ stack:
     config:
       timeSlicing: {shared: 4}
       timeSlicingDefault: shared
+  # queues renders only with flavors, queues or namespaces; one of each is disabled for kueue-removed.
+  kueue:
+    config:
+      resourceFlavors:
+        default-flavor: {}
+        gpu-a100:
+          nodeLabels: {nvidia.com/gpu.product: NVIDIA-A100-SXM4-80GB}
+          tolerations: [{key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}]
+        retired: {enabled: false}
+      clusterQueues:
+        team-a:
+          flavors:
+            - {name: default-flavor, quota: {cpu: 32, memory: 128Gi}}
+            - {name: gpu-a100, quota: {nvidia.com/gpu: 8}}
+        old: {enabled: false}
+      namespaces:
+        team-a: {clusterQueue: team-a}
+        notebooks: {}
+        legacy: {enabled: false}
+  # kueue on needs a queue profile; one profile of each scheduling type and a disabled one.
+  rhoai:
+    config:
+      kueue: true
+      defaultHardwareProfile: false
+      hardwareProfiles:
+        default:
+          displayName: Default (queued)
+          resources: {cpu: {min: 1, default: 2, max: 8}, memory: {min: 2Gi, default: 8Gi, max: 32Gi}}
+          localQueue: default
+        gpu-direct:
+          resources: {cpu: {min: 1, default: 4}, memory: {min: 8Gi, default: 16Gi}, nvidia.com/gpu: {min: 1, default: 1, max: 4}}
+          nodeSelector: {nvidia.com/gpu.present: "true"}
+          tolerations: [{key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}]
+        retired: {enabled: false}

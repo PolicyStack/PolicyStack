@@ -42,10 +42,13 @@ nav = [
     { "External Secrets" = "elements/eso.md" },
     { "File Integrity" = "elements/file-integrity.md" },
     { "Global Hub" = "elements/global-hub.md" },
+    { "Kueue" = "elements/kueue.md" },
+    { "Leader Worker Set" = "elements/lws.md" },
     { "Logging" = "elements/logging.md" },
     { "Node Feature Discovery" = "elements/nfd.md" },
     { "NVIDIA GPU" = "elements/nvidia-gpu.md" },
     { "OAuth" = "elements/oauth.md" },
+    { "OpenShift AI" = "elements/rhoai.md" },
   ] },
   { "Develop" = [
     { "Writing an element" = "develop/elements.md" },

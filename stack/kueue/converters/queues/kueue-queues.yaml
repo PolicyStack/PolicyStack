@@ -1,0 +1,46 @@
+{{- /*
+Red Hat's "Configuring quotas" and OpenShift AI's "Manage ClusterQueues and LocalQueues outside the
+Operator", in kueue.x-k8s.io/v1beta2, the storage version since 1.3 (v1beta1 is deprecated in 1.5).
+Every ClusterQueue field the CRD defaults is written, so mustonlyhave doesn't fight them: no
+preemption (OpenShift AI workbenches can't be suspended) and BestEffortFIFO. namespaceSelector is the
+label Kueue and OpenShift AI enforce on, so unlabelled namespaces can't borrow this quota.
+*/ -}}
+{{- range $name, $f := .Config.resourceFlavors }}
+{{- if include "policy-library.enabled" $f | eq "true" }}
+{{- $spec := dict }}
+{{- with ($f | default dict).nodeLabels }}{{ $_ := set $spec "nodeLabels" . }}{{ end }}
+{{- with ($f | default dict).tolerations }}{{ $_ := set $spec "tolerations" . }}{{ end }}
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: {{ $name }}
+spec:
+  {{- toYaml $spec | nindent 2 }}
+{{- end }}
+{{- end }}
+{{- range $name, $q := .Config.clusterQueues }}
+{{- if include "policy-library.enabled" $q | eq "true" }}
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: {{ $name }}
+spec:
+  namespaceSelector:
+    matchLabels:
+      kueue.openshift.io/managed: "true"
+  queueingStrategy: BestEffortFIFO
+  stopPolicy: None
+  flavorFungibility:
+    whenCanBorrow: MayStopSearch
+    whenCanPreempt: TryNextFlavor
+  preemption:
+    borrowWithinCohort:
+      policy: Never
+    reclaimWithinCohort: Never
+    withinClusterQueue: Never
+  resourceGroups:
+    {{- include "kueue.resourceGroups" $q.flavors | nindent 4 }}
+{{- end }}
+{{- end }}

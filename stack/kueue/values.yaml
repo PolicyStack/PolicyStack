@@ -1,0 +1,109 @@
+stack:
+  kueue:
+    enabled: false
+
+    # Red Hat build of Kueue 1.5. Kueue admits a workload only from a namespace labelled kueue.openshift.io/managed=true, through a LocalQueue that points at a ClusterQueue whose quota comes from ResourceFlavors. Needs the cert-manager element on the same cluster. Set every key here, not per template
+    config:
+      # Workload kinds Kueue manages: BatchJob, RayJob, RayCluster, RayService, JobSet, MPIJob, PaddleJob, PyTorchJob, TFJob, TrainJob, XGBoostJob, JaxJob, AppWrapper, Pod, Deployment, StatefulSet, LeaderWorkerSet or SparkApplication. The default is OpenShift AI's list plus BatchJob. LeaderWorkerSet needs the lws element, and JobSet the JobSet Operator: without it Kueue reports Degraded, reason MissingDependencies. spec.config.integrations.frameworks
+      frameworks:
+        - BatchJob
+        - Pod
+        - Deployment
+        - StatefulSet
+        - RayJob
+        - RayCluster
+        - PyTorchJob
+        - TrainJob
+        - SparkApplication
+      # ResourceFlavor name: the nodes a quota lands on, as {nodeLabels, tolerations}. nodeLabels selects the nodes; tolerations are added to admitted pods so they schedule onto tainted nodes. {} is any node. enabled: false deletes the flavor; deleting the entry leaves it unmanaged. ResourceFlavor spec.nodeLabels, spec.tolerations
+      resourceFlavors: {}
+      # ClusterQueue name: flavors is the ordered list of {name, quota} Kueue tries, quota a map of resource to amount, such as {name: gpu-a100, quota: {cpu: 64, memory: 512Gi, nvidia.com/gpu: 8}}. Each name is a resourceFlavors key. The queue serves every labelled namespace, never preempts and is BestEffortFIFO, as OpenShift AI workbenches need. enabled: false deletes the queue; deleting the entry leaves it unmanaged. ClusterQueue spec.resourceGroups
+      clusterQueues: {}
+      # Namespace name: labels it kueue.openshift.io/managed=true, creating it if missing. clusterQueue, a clusterQueues key, adds LocalQueue default pointing at it, which jobs without a queue-name label also use. enabled: false labels an existing namespace false and deletes its LocalQueue default, never the namespace
+      namespaces: {}
+
+    default:
+      remediationAction: enforce
+      severity: medium
+      categories:
+        - CM Configuration Management
+      controls:
+        - CM-2 Baseline Configuration
+      standards:
+        - NIST SP 800-53
+
+    policies:
+      install:
+        description: "Install the Red Hat build of Kueue"
+
+      config:
+        description: "Deploy the Kueue instance"
+        dependencies:
+          - name: install
+          # Kueue's webhooks and metrics use cert-manager certificates
+          - name: install
+            element: cert-manager
+        templates:
+          kueue-instance:
+            description: "Kueue cluster"
+            # The Kueue CRD only exists after the operator installs
+            waitForOperator: kueue
+            # The element owns the instance, so a framework removed from config is removed on the cluster. The operator writes only status; OpenShift AI creates the instance only when it is missing
+            complianceType: mustonlyhave
+            metadataComplianceType: musthave
+
+      ready:
+        description: "Reports NonCompliant until Kueue is available, not degraded, and cert-manager is found"
+        # A status can only be observed, so this policy never enforces
+        remediationAction: inform
+        dependencies:
+          - name: config
+        templates:
+          kueue:
+            description: "Kueue cluster Available, not Degraded, CertManagerAvailable"
+            remediationAction: InformOnly
+
+      # Renders only while resourceFlavors, clusterQueues or namespaces has an entry
+      queues:
+        description: "Kueue flavors, cluster queues, namespace labels and default local queues"
+        # The kueue.x-k8s.io webhooks run in the Kueue instance
+        dependencies:
+          - name: ready
+        templates:
+          # Renders while resourceFlavors or clusterQueues has an enabled entry
+          kueue-queues:
+            description: "ResourceFlavor and ClusterQueue per enabled entry"
+            # The element owns each object, so a field removed from config is removed on the cluster
+            complianceType: mustonlyhave
+            metadataComplianceType: musthave
+          # Renders while namespaces has an entry
+          kueue-namespaces:
+            description: "Kueue label on each config.namespaces entry"
+          # Renders while namespaces has an enabled entry with clusterQueue
+          kueue-local-queues:
+            description: "LocalQueue default in each namespace entry with a clusterQueue"
+            complianceType: mustonlyhave
+            metadataComplianceType: musthave
+            # A LocalQueue needs its namespace
+            extraDependencies:
+              - name: kueue-namespaces
+          # Renders while any of the three maps has an enabled: false entry
+          kueue-removed:
+            description: "Deletes the ResourceFlavor, ClusterQueue or LocalQueue default of each enabled: false entry"
+            complianceType: mustnothave
+
+    operatorPolicies:
+      kueue:
+        description: "Red Hat build of Kueue"
+        # The CSV spec.displayName of every bundle from 1.2 to 1.5
+        displayName: "Red Hat build of Kueue"
+        namespace: openshift-kueue-operator
+        # Red Hat's install procedure labels the namespace for cluster monitoring
+        clusterMonitoring: true
+        # No operatorGroup: the CSV supports AllNamespaces only
+        subscription:
+          # OpenShift AI's upgrade gate looks for a Subscription with this name
+          name: kueue-operator
+          # Kueue 1.5 (upstream 0.19), OpenShift 4.18 and later. Each minor has its own channel and Red Hat upgrades a minor by uninstalling and reinstalling the operator
+          channel: stable-v1.5
+        versions: []

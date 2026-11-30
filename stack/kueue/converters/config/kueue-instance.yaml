@@ -1,0 +1,18 @@
+{{- /*
+Red Hat's "Creating a Kueue custom resource": the cluster-scoped singleton named cluster. logLevel and
+operatorLogLevel are the CRD defaults, written so mustonlyhave doesn't fight them. Fields left out
+keep the operator's defaults: gang scheduling ByWorkloadDefaults, labelPolicy QueueName, preemption
+Classical.
+*/ -}}
+apiVersion: kueue.openshift.io/v1
+kind: Kueue
+metadata:
+  name: cluster
+spec:
+  managementState: Managed
+  logLevel: Normal
+  operatorLogLevel: Normal
+  config:
+    integrations:
+      frameworks:
+        {{- toYaml .Config.frameworks | nindent 8 }}

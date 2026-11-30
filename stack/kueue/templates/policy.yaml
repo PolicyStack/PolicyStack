@@ -1,0 +1,29 @@
+{{- /* Policy queues renders only while a config map has an entry, and each of its templates only when
+it has an object. Every template reads the element's config, so the maps can't be set per template */ -}}
+{{- $k := .Values.stack.kueue }}
+{{- include "kueue.validate" $k.config }}
+{{- range $p, $pv := $k.policies }}
+{{- range $t, $tv := ($pv | default dict).templates }}
+{{- range list "frameworks" "resourceFlavors" "clusterQueues" "namespaces" }}
+{{- if hasKey (($tv | default dict).config | default dict) . }}{{ fail (printf "stack.kueue.policies.%s.templates.%s.config.%s: set it in stack.kueue.config, which every template reads" $p $t .) }}{{ end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $on := dict "kueue-queues" false "kueue-namespaces" false "kueue-local-queues" false "kueue-removed" false }}
+{{- range $name, $e := (dict "f" $k.config.resourceFlavors "q" $k.config.clusterQueues) }}
+{{- range $e }}{{ if include "policy-library.enabled" . | eq "true" }}{{ $_ := set $on "kueue-queues" true }}{{ else }}{{ $_ := set $on "kueue-removed" true }}{{ end }}{{ end }}
+{{- end }}
+{{- range $k.config.namespaces }}
+{{- $_ := set $on "kueue-namespaces" true }}
+{{- if include "policy-library.enabled" . | ne "true" }}{{ $_ := set $on "kueue-removed" true }}
+{{- else if .clusterQueue }}{{ $_ := set $on "kueue-local-queues" true }}{{ end }}
+{{- end }}
+{{- $p := $k.policies.queues }}
+{{- $any := false }}
+{{- range $t, $has := $on }}
+{{- $tpl := index $p.templates $t }}
+{{- $_ := set $tpl "enabled" (and (eq (include "policy-library.enabled" $tpl) "true") $has) }}
+{{- $any = or $any $has }}
+{{- end }}
+{{- $_ := set $p "enabled" (and (eq (include "policy-library.enabled" $p) "true") $any) }}
+{{- include "policy-library.render" . -}}

@@ -704,6 +704,10 @@ func buildRegistry(opts Options, runner *render.Runner, crds checks.CRDs) []chec
 			v.Root, v.Branch, v.DefaultBranch, v.Fleet = opts.RepoRoot, opts.BaseBranch, opts.DefaultBranch, opts.FixturesDir
 			v.Validate = validateTree(opts)
 			out = append(out, v)
+		case *checks.LifecycleChangeCheck:
+			v.Root, v.Branch, v.DefaultBranch, v.Fleet = opts.RepoRoot, opts.BaseBranch, opts.DefaultBranch, opts.FixturesDir
+			v.Lifecycle, v.Values = opts.LifecycleDir, opts.ValuesDir
+			out = append(out, v)
 		case *checks.CRDSchemaCheck:
 			v.CRDs = crds
 			out = append(out, v)
@@ -716,7 +720,7 @@ func buildRegistry(opts Options, runner *render.Runner, crds checks.CRDs) []chec
 
 // treeSkip are the rules the run on the working tree covers for a promoted commit: the fleet files
 // and install/ are read from that tree, whatever the pin.
-var treeSkip = []string{"POLICY050", "POLICY051", "POLICY052", "POLICY053", "POLICY071"}
+var treeSkip = []string{"POLICY050", "POLICY051", "POLICY052", "POLICY053", "POLICY055", "POLICY071"}
 
 // validateTree returns checks.PromotionCheck's Validate: a run over another tree and fleet
 // directory, with this binary's rules and schemas.

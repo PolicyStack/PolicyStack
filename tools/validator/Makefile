@@ -78,18 +78,19 @@ crds:
 # 2. --all-on turns every element and policy on, tools/sample-element too, under INPUTS; then each
 #    testdata/profiles file alone (docs/develop/validation.md#profiles). In CI, sort -u drops the
 #    annotations two runs both report.
-# 3. A copy's real fleet, when it has one. Upstream ships none. POLICY052 (fleet pins) and
-#    POLICY053 (promoted commits) run here only: the fixtures' revisions are not real pins. A copy
+# 3. A copy's real fleet, when it has one. Upstream ships none. POLICY052 (fleet pins), POLICY053
+#    (promoted commits) and POLICY055 (lifecycle changes) run here only: the fixtures' revisions are
+#    not real pins. A copy
 #    with neither renders nothing, which it says, so a silent run is not read as a pass.
 validate: build
 	@cd $(ROOT) && failed=0; skip=; \
 	if [ -d $(FIXTURES) ]; then \
 	  skip="--skip POLICY071"; \
-	  $(VALIDATOR) --extra-values $(BASELINE) --include-sample-element --skip POLICY052,POLICY053,POLICY081 || failed=1; \
+	  $(VALIDATOR) --extra-values $(BASELINE) --include-sample-element --skip POLICY052,POLICY053,POLICY055,POLICY081 || failed=1; \
 	  acm=$$(mktemp); \
-	  $(VALIDATOR) --all-on --extra-values $(BASELINE),$(INPUTS) --include-sample-element --skip POLICY052,POLICY053,POLICY071 >> "$$acm" || failed=1; \
+	  $(VALIDATOR) --all-on --extra-values $(BASELINE),$(INPUTS) --include-sample-element --skip POLICY052,POLICY053,POLICY055,POLICY071 >> "$$acm" || failed=1; \
 	  for p in tools/validator/testdata/profiles/*.yaml; do \
-	    $(VALIDATOR) --extra-values "$(BASELINE),$$p" --include-sample-element --skip POLICY052,POLICY053,POLICY071 >> "$$acm" || failed=1; \
+	    $(VALIDATOR) --extra-values "$(BASELINE),$$p" --include-sample-element --skip POLICY052,POLICY053,POLICY055,POLICY071 >> "$$acm" || failed=1; \
 	  done; \
 	  $(if $(CI),sort -u,cat) "$$acm"; rm -f "$$acm"; \
 	fi; \

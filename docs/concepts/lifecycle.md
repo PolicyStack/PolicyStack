@@ -26,7 +26,7 @@ The fleet file name is the cluster name: a DNS label of at most 30 characters, s
 
 ## Pick an engine
 
-`install.engine` picks which ACM component builds the cluster. Never change it on an existing cluster: destroy first, otherwise the hub can build a second cluster with the same name ([Changing `engine`](#ownership)).
+`install.engine` picks which ACM component builds the cluster. Never change it on an existing cluster: destroy first, otherwise the hub can build a second cluster with the same name ([Changing `engine`](#ownership)). CI warns on a PR that changes it (POLICY055).
 
 | You want | `install.engine` | `install.platform` | Upgraded by |
 |---|---|---|---|
@@ -182,7 +182,7 @@ Only the key counts; the value records the hub that last wrote it. A root object
     Namespace `<cluster>` and the `hypershift` Secrets carry no marker. A same-named Namespace or Secret created after a destroy, with no root object left, is deleted by a still-present `absent` Policy, so delete the fleet file once a destroy finishes. Only `install.namespace` is checked for a HostedCluster: a same-named HostedCluster in another namespace is not seen, and lifecycle builds a second one whose ManagedCluster name collides. Keep HostedCluster names unique on the hub.
 
 !!! warning "Changing `engine`"
-    The lookup starts at the new engine's root object, so it can miss an engine switch. Switching from `hive` to `hypershift` or `siteconfig`, or from `siteconfig` to `hypershift`, finds the old engine's marked ManagedCluster, so the guard passes and the hub builds a second cluster under the same name while the first keeps running. Other switches are refused, because the new root object or the ManagedCluster exists without the marker. Destroy before changing `engine`.
+    The lookup starts at the new engine's root object, so it can miss an engine switch. Switching from `hive` to `hypershift` or `siteconfig`, or from `siteconfig` to `hypershift`, finds the old engine's marked ManagedCluster, so the guard passes and the hub builds a second cluster under the same name while the first keeps running. Other switches are refused, because the new root object or the ManagedCluster exists without the marker. Destroy before changing `engine`. POLICY055 warns on a PR that changes the engine, in the fleet file or a layer, or anything else that renames the root object: `install.namespace` on `hypershift`, or a `metadata.name` or `metadata.namespace` under `install.hostedCluster` or `install.hive.clusterDeployment`.
 
 ## Immutable fields
 
@@ -190,7 +190,7 @@ Most `install` keys are fixed at create, because the engine's API rejects change
 
 To recover, revert the value, or destroy and build again. Which fields are fixed per object: [Immutable fields](../reference/lifecycle.md#immutable-fields).
 
-What does apply after create: `version` and `channel` on `hypershift`, NodePool `replicas` and new pools, `siteconfig` worker add and remove, `manifests`, and the credential's contents. Everything else: check the [table](../reference/lifecycle.md#immutable-fields).
+What does apply after create: `version` and `channel` on `hypershift`, NodePool `replicas`, new pools and `remove: true`, `siteconfig` worker add and remove, `manifests`, and the credential's contents. Everything else: check the [table](../reference/lifecycle.md#immutable-fields).
 
 `siteconfig` is the strictest. Its ClusterInstance is [`mustonlyhave`](acm.md#configurationpolicy), so the whole rendered spec must match, and SiteConfig refuses almost every change after install. A shared layer change or a new `revision` whose `lifecycle/` renders the ClusterInstance differently is denied on every evaluation. Before moving a `siteconfig` cluster to a new `revision`, render both and compare the ClusterInstance.
 
@@ -208,7 +208,7 @@ The cluster is gone when `absent-lifecycle-<cluster>` is Compliant. Then delete 
 
 **Abandon** stops lifecycle without touching the cluster. Delete the fleet file, or remove `hub`, `state` and `install` together. Application `lifecycle-<cluster>` and its Policy are deleted, and since no lifecycle template prunes, the cluster keeps running and stays an ACM ManagedCluster.
 
-- Removing only `hub` while the fleet file still sets `state` or `install` fails CI (POLICY050). If `install` comes only from layers, CI passes and the cluster is abandoned.
+- Removing only `hub` while the fleet file still sets `state` or `install` fails CI (POLICY050). If `install` comes only from layers, CI passes and the cluster is abandoned. Either way CI warns that the PR abandons it (POLICY055), as it does for a deleted fleet file.
 - Removing the keys keeps the cluster's Day-2 Applications. Deleting the whole fleet file deletes them too ([Removal and pruning](removal.md)).
 - Deleting the fleet file while `absent-lifecycle-<cluster>` is not yet Compliant abandons the cluster halfway through destroy.
 

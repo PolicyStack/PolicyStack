@@ -540,7 +540,7 @@ func TestParse(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := parse([]byte(tt.in))
+			c := Parse([]byte(tt.in))
 			if c.Revision != tt.revision {
 				t.Errorf("Revision = %q, want %q", c.Revision, tt.revision)
 			}

@@ -728,20 +728,29 @@ Workers change after create through `install.nodePools` (`hypershift`: add a key
 
 ### Removing a NodePool
 
-Lifecycle creates NodePools with `musthave`, the ACM compliance type that makes sure an object exists and never deletes it ([ACM policies in brief](../concepts/acm.md)). Removing a `nodePools` entry only stops managing the pool; its nodes keep running. Remove the entry, then delete the pool:
-
-```sh
-oc delete nodepool <cluster>-<pool> -n clusters
-```
-
-A pool from a shared layer, like `workers` in `platforms/kubevirt.yaml`, cannot be removed from a higher layer (the schema rejects `null`). Scale it down:
+Set `remove: true` on the pool. It works from any layer, so a pool a shared layer adds, like `workers` in `platforms/kubevirt.yaml`, can be removed from the fleet file:
 
 ```yaml
 install:
   nodePools:
     workers:
-      replicas: 0
+      remove: true
 ```
+
+`present-cluster-<cluster>` deletes NodePool `<cluster>-<pool>`, as `oc delete nodepool` would. On `KubeVirt` and `Agent`, HyperShift drains each node, deletes its machine (the VM or the Agent binding), then the NodePool. `present-ready-<cluster>` stays NonCompliant until the NodePool is gone. Then delete the entry, unless a layer sets the pool: deleting it there brings the layer's pool back. The cluster's `revision` must be a release that has `remove`; an older `lifecycle/` keeps the pool, and CI warns (POLICY055).
+
+| You do | Result |
+|---|---|
+| Delete the entry, or rename the pool | The NodePool is no longer managed and its nodes keep running. CI warns (POLICY055). Restore the entry with `remove: true` |
+| Delete the `remove: true` entry of a pool a layer sets | The hub creates the pool again from the layer. CI warns (POLICY055) |
+| Clear `remove` while the pool drains | Too late to cancel: the NodePool is already being deleted. Once it is gone, the next evaluation creates a new one |
+
+!!! warning "A drain can block forever"
+    `nodeDrainTimeout` and `nodeVolumeDetachTimeout` default to 0, which waits without limit, for example on a PodDisruptionBudget no other node can satisfy. Red Hat recommends setting both above 0 before you scale down ([Hosted control planes](https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html-single/hosted_control_planes/index#scale-down-data-plane_hcp-machine-config)). HyperShift applies them to the existing machines without replacing nodes ([HyperShift API](https://hypershift-docs.netlify.app/reference/api/#hypershift.openshift.io/v1beta1.NodePoolSpec)), so set them under the pool first, then `remove: true` once they show on the NodePool.
+
+On `Agent`, the Agents return to the InfraEnv unbound. Boot them from the discovery image again before another cluster can use them.
+
+On `None`, HyperShift manages no machines: deleting the NodePool leaves your workers running and joined. Drain and delete their Nodes on the cluster (`oc adm drain <node> --ignore-daemonsets --delete-emptydir-data`, then `oc delete node <node>`), power them off, then set `remove: true`.
 
 ### Scaling SiteConfig workers
 
@@ -810,7 +819,7 @@ The hub detaches the cluster from ACM, deletes it through its engine, then clean
     ```
 
     !!! danger "Keep `install` and its layers"
-        The absent Policy finds the cluster's objects through `install.engine`. Stripped of `install` and the `valueFiles` that set it, the engine falls back to `hypershift`: on a `hive` cluster the Policy detaches the ManagedCluster, "deletes" a HostedCluster that never existed and goes Compliant, while the ClusterDeployment and its cloud resources keep running. Deleting the fleet file after that orphans them.
+        The absent Policy finds the cluster's objects through `install.engine`. Stripped of `install` and the `valueFiles` that set it, the engine falls back to `hypershift`: on a `hive` cluster the Policy detaches the ManagedCluster, "deletes" a HostedCluster that never existed and goes Compliant, while the ClusterDeployment and its cloud resources keep running. Deleting the fleet file after that orphans them. CI warns when the PR's engine is not the one the cluster was built with (POLICY055).
 
 2. Wait for `absent-lifecycle-<cluster>` to be Compliant. Deleting the fleet file earlier abandons the cluster mid-destroy.
 
@@ -845,12 +854,12 @@ Abandoning stops lifecycle from managing a cluster without destroying it ([Destr
 | Remove `hub`, `state` and `install` together from the fleet file | Abandoned | Keeps its Applications and Policies |
 | Delete the fleet file | Abandoned | Its Applications and Policies are deleted too ([Removal and pruning](../concepts/removal.md)) |
 
-Remove all three keys: the validator rejects `state` or `install` without `hub` (POLICY050). Layers in `valueFiles` that set `install` can stay; nothing reads them without `hub`.
+CI warns on both (POLICY055), so a reviewer sees that the merge abandons the cluster. Remove all three keys: the validator rejects `state` or `install` without `hub` (POLICY050). Layers in `valueFiles` that set `install` can stay; nothing reads them without `hub`.
 
 `helm uninstall policystack` leaves the ApplicationSets in place (`helm.sh/resource-policy: keep`, [Install chart](../reference/install.md)), so it abandons nothing. Deleting the ApplicationSets with `oc delete` abandons every cluster the hub built. To re-adopt, restore the keys or file with the same `install`: the root object still carries the [ownership marker](../concepts/lifecycle.md#ownership), so the guard accepts it.
 
 !!! warning "Changing `hub`"
-    Moving a cluster between hubs is not supported. Changing `hub` abandons the cluster on the old hub, which keeps running it. The new hub's lifecycle ApplicationSet now matches the file and runs the present Policy there; its guard finds no root object, so it builds a second, same-named cluster. It only takes over a root object that was restored or migrated onto it with the marker. Destroy the cluster on the old hub first. ACS: run steps 2-3 of [Re-register a cluster](../elements/acs.md#re-register-a-cluster) after the move.
+    Moving a cluster between hubs is not supported. Changing `hub` abandons the cluster on the old hub, which keeps running it. The new hub's lifecycle ApplicationSet now matches the file and runs the present Policy there; its guard finds no root object, so it builds a second, same-named cluster. It only takes over a root object that was restored or migrated onto it with the marker. Destroy the cluster on the old hub first. CI warns on a PR that changes `hub` (POLICY055). ACS: run steps 2-3 of [Re-register a cluster](../elements/acs.md#re-register-a-cluster) after the move.
 
 ## Hub disaster recovery
 

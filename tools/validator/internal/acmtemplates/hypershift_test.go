@@ -2,6 +2,8 @@ package acmtemplates
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -131,6 +133,42 @@ func TestHostedClusterReady(t *testing.T) {
 			}
 			if !tt.ready && find(t, objs, "HostedCluster", "hcp-agent").ComplianceType != "mustnothave" {
 				t.Errorf("not ready must force NonCompliant with mustnothave on the HostedCluster")
+			}
+		})
+	}
+}
+
+// TestNodePoolRemove: remove: true replaces a pool's musthave with a mustnothave on NodePool
+// <cluster>-<pool>, and present-ready waits for it to be gone. Other pools are unchanged.
+func TestNodePoolRemove(t *testing.T) {
+	release, files := lifecycleFiles(t, "hcp-agent")
+	remove := filepath.Join(t.TempDir(), "remove.yaml")
+	if err := os.WriteFile(remove, []byte("install:\n  nodePools:\n    gpu:\n      remove: true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	raws := renderRaw(t, filepath.Join(repoRoot, "lifecycle"), release, append(files, remove), "version=4.20.8")
+
+	done := hostedCluster("hcp-agent", "4.20.8", `[{version: 4.20.8, state: Completed}]`, "[]")
+	compute := nodePool("hcp-agent-compute", "4.20.8")
+	objs := resolve(t, raws["present-cluster-hcp-agent"], done, compute, nodePool("hcp-agent-gpu", "4.20.8"))
+	if gpu := find(t, objs, "NodePool", "hcp-agent-gpu"); gpu.ComplianceType != "mustnothave" || nested(gpu, "spec") != nil {
+		t.Errorf("gpu: %s %v, want a bare mustnothave", gpu.ComplianceType, nested(gpu, "spec"))
+	}
+	if c := find(t, objs, "NodePool", "hcp-agent-compute"); c.ComplianceType != "musthave" || nested(c, "spec", "remove") != nil || field(c, "spec", "clusterName") != "hcp-agent" {
+		t.Errorf("compute: %s %v, want the generated musthave", c.ComplianceType, nested(c, "spec"))
+	}
+
+	for _, tt := range []struct {
+		name  string
+		live  []string
+		ready bool
+	}{
+		{"pool still there", []string{done, compute, nodePool("hcp-agent-gpu", "4.20.8")}, false},
+		{"pool gone", []string{done, compute}, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if objs := resolve(t, raws["present-ready-hcp-agent"], tt.live...); tt.ready != (len(objs) == 0) {
+				t.Errorf("ready = %v, got %+v", tt.ready, objs)
 			}
 		})
 	}

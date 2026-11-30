@@ -63,6 +63,17 @@ target image. HostedCluster and NodePool release are always managed here.
       release:
         image: '{{ "{{" }} if $move {{ "}}" }}{{ $image }}{{ "{{" }} else {{ "}}" }}{{ "{{" }} dig "spec" "release" "image" {{ $image | quote }} $hc {{ "}}" }}{{ "{{" }} end {{ "}}" }}'
 {{- range $pool, $override := $i.nodePools }}
+{{- if $override.remove }}
+{{- /* Deleting a NodePool drains and deletes its nodes; HyperShift then deletes their machines */}}
+- complianceType: mustnothave
+  objectDefinition:
+    apiVersion: hypershift.openshift.io/v1beta1
+    kind: NodePool
+    metadata:
+      name: {{ $c }}-{{ $pool }}
+      namespace: {{ $i.namespace }}
+{{- continue }}
+{{- end }}
 {{- $np := dict "clusterName" $c "platform" (dict "type" $p) "management" (dict "upgradeType" (ternary "Replace" "InPlace" (eq $p "KubeVirt"))) }}
 {{- if eq $p "KubeVirt" }}
 {{- $_ := set $np.platform "kubevirt" dict }}
@@ -74,7 +85,7 @@ target image. HostedCluster and NodePool release are always managed here.
     metadata:
       name: {{ $c }}-{{ $pool }}
       namespace: {{ $i.namespace }}
-    spec: {{- mergeOverwrite $np (omit (deepCopy $override) "release") | toYaml | nindent 6 }}
+    spec: {{- mergeOverwrite $np (omit (deepCopy $override) "release" "remove") | toYaml | nindent 6 }}
 {{ "{{-" }} $np := lookup "hypershift.openshift.io/v1beta1" "NodePool" {{ $i.namespace | quote }} "{{ $c }}-{{ $pool }}" {{ "}}" }}
       release:
         image: '{{ "{{" }} if or (not $np) $upgraded {{ "}}" }}{{ $image }}{{ "{{" }} else {{ "}}" }}{{ "{{" }} dig "spec" "release" "image" {{ $image | quote }} $np {{ "}}" }}{{ "{{" }} end {{ "}}" }}'

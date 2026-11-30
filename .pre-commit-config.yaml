@@ -65,7 +65,7 @@ repos:
         name: element READMEs
         entry: python tools/doc-generator.py
         language: python
-        additional_dependencies: [PyYAML==6.0.3] # keep equal to tools/requirements.txt
+        additional_dependencies: [PyYAML==6.0.4] # keep equal to tools/requirements.txt
         files: ^(stack/[^/]+/(Chart\.yaml|values\.yaml|README\.md|converters/.*)|tools/doc-generator\.py)$
         pass_filenames: false
 

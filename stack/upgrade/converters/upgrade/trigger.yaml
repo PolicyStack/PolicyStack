@@ -5,8 +5,12 @@ ACM templating.
 
 The CVO follows desiredUpdate.image whenever it is set and never reads version, and oc and the
 console leave the running image there. musthave keeps unlisted keys, so image and force are cleared
-or the new version is silently ignored and a leftover force skips signature checks. architecture is
-left alone; it is valid next to an empty image.
+or the new version is silently ignored and a leftover force skips signature checks. A conditional
+update with every risk in config.acceptRisks is the exception: the CVO resolves a version only from
+availableUpdates, so image is its conditionalUpdates release image, as oc adm upgrade
+--allow-not-recommended writes it. architecture is
+left alone; it is valid next to an empty image. Next to a conditional image it is cleared, as oc does,
+because the API rejects both together; the conditionalUpdates image is already the cluster's payload.
 
 Only scalar spec fields are asserted. Completion is reported by the progress template because
 ACM does not match status lists reliably.
@@ -18,6 +22,7 @@ ACM does not match status lists reliably.
 {{ "{{" }}- range $h := (index $status "history" | default list) {{ "}}" }}
 {{ "{{" }}-   if and (eq $current "") (eq (index $h "state") "Completed") {{ "}}" }}{{ "{{" }}- $current = (index $h "version") {{ "}}" }}{{ "{{" }}- end {{ "}}" }}
 {{ "{{" }}- end {{ "}}" }}
+{{ include "upgrade.conditional" . }}
 {{ "{{" }}- $progressing := false {{ "}}" }}
 {{ "{{" }}- range $c := (index $status "conditions" | default list) {{ "}}" }}
 {{ "{{" }}-   if and (eq (index $c "type") "Progressing") (eq (index $c "status") "True") {{ "}}" }}{{ "{{" }}- $progressing = true {{ "}}" }}{{ "{{" }}- end {{ "}}" }}
@@ -32,7 +37,10 @@ ACM does not match status lists reliably.
     spec:
       desiredUpdate:
         version: '{{ "{{" }} $target {{ "}}" }}'
-        image: ''
+        image: '{{ "{{" }} $conditional {{ "}}" }}'
         force: false
+{{ "{{" }}- if $conditional {{ "}}" }}
+        architecture: ''
+{{ "{{" }}- end {{ "}}" }}
 {{ "{{" }}- end {{ "}}" }}
 {{ "{{" }}- end {{ "}}" }}

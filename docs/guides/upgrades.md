@@ -21,7 +21,7 @@ You set the OpenShift version each cluster should run in its fleet file. PolicyS
 
 ### The cluster must offer the target
 
-On a standalone cluster `version` must be a direct update from the running version, listed under *Recommended updates* by `oc adm upgrade` on the cluster (ClusterVersion `status.availableUpdates`). That list comes from the update graph for the cluster's channel, served by Red Hat (`api.openshift.com`) or by your own OpenShift Update Service ([Update service](#update-service)). That is why a minor bump changes `channel` too.
+On a standalone cluster `version` must be a direct update from the running version, listed under *Recommended updates* by `oc adm upgrade` on the cluster (ClusterVersion `status.availableUpdates`), or a conditional update whose risks you accepted ([Conditional updates](#conditional-updates)). That list comes from the update graph for the cluster's channel, served by Red Hat (`api.openshift.com`) or by your own OpenShift Update Service ([Update service](#update-service)). That is why a minor bump changes `channel` too.
 
 ### Who upgrades what
 
@@ -59,9 +59,9 @@ The element is on by default for every cluster. It renders nothing, not even a P
 | Policy | Renders when | Template (ConfigurationPolicy) | Action | Does |
 |---|---|---|---|---|
 | `channel-upgrade-prod-east-1` | `channel` or `stack.upgrade.config.upstream` set | `channel-pin` | enforce | Sets ClusterVersion `spec.channel` and `spec.upstream`, each only when set. Not held by the guard, so a disconnected cluster reaches its update service before the guard needs it. |
-| `upgrade-upgrade-prod-east-1` | `version` set | `upgrade-guard` | InformOnly | NonCompliant unless `version` is in `availableUpdates`, is already the desired version, or is at or below the running version. |
+| `upgrade-upgrade-prod-east-1` | `version` set | `upgrade-guard` | InformOnly | NonCompliant unless `version` is in `availableUpdates`, is a conditional update with every risk accepted, is already the desired version, or is at or below the running version. |
 | | | `upgrade-signature` | InformOnly | Off by default ([Release signature check](#release-signature-check)). NonCompliant while no signature for the target release is on the cluster. |
-| | | `upgrade-trigger` | enforce | Waits for the guard, and for `upgrade-signature` when it is on. Sets `desiredUpdate.version` only while `version` is newer than the running version and no update is progressing. Clears `image` and `force` ([Brownfield clusters](#brownfield-clusters)). |
+| | | `upgrade-trigger` | enforce | Waits for the guard, and for `upgrade-signature` when it is on. Sets `desiredUpdate.version` only while `version` is newer than the running version and no update is progressing. Clears `image` and `force` ([Brownfield clusters](#brownfield-clusters)), except that an accepted conditional update gets its release image. |
 | | | `upgrade-progress` | InformOnly | Waits for the trigger. NonCompliant until the cluster has completed `version`. |
 
 - In the Policy names, `<cluster>` is the ManagedCluster name, or `hubName` on a hub.
@@ -93,7 +93,9 @@ For a hub, the namespace is `local-cluster` and the name uses `hubName`: `-n loc
 | You see | Cause | Fix |
 |---|---|---|
 | Guard NonCompliant, minor bump | `channel` still names the old minor (or is unset), whose graph has no edge to `version` | Set `channel` to the new minor. |
-| Guard NonCompliant, version is in the channel | `version` needs an intermediate hop, is only a conditional update (known risks, listed by `oc adm upgrade --include-not-recommended`), or `availableUpdates` is empty | Pick a version `oc adm upgrade` recommends; hop in several bumps. Conditional updates are not supported: keep `version` at the running version, run `oc adm upgrade --allow-not-recommended --to <version>` by hand, and set `version` to it once the update completes. Empty list: check the channel and the update service ([Update service](#update-service)). |
+| Guard NonCompliant, version is in the channel | `version` needs an intermediate hop, or `availableUpdates` is empty | Pick a version `oc adm upgrade` recommends; hop in several bumps. Empty list: check the channel and the update service ([Update service](#update-service)). |
+| Guard NonCompliant, `oc adm upgrade --include-not-recommended` lists `version` as not recommended | A known risk on this update matches the cluster, or the cluster can't evaluate it | Read each risk's link, then accept the risks or pick another version ([Conditional updates](#conditional-updates)). |
+| Guard NonCompliant, `<version> is a conditional update. Risks not in stack.upgrade.config.acceptRisks: ...` | `acceptRisks` is set but misses a risk on this update | List the named risks once you've read them ([Conditional updates](#conditional-updates)). |
 | Progress NonCompliant on a disconnected cluster, the `ReleaseAccepted` message says the update cannot be verified | No signature for the target release on the cluster, so the CVO refuses it | Add the release's signature ([Release signatures](disconnected.md#release-signatures)). Turn on the [signature check](#release-signature-check) to catch this before the trigger. |
 | Signature NonCompliant, `no release signature for <version> (<image>)` | The signature check is on and no ConfigMap in `openshift-config-managed` holds a signature for that digest | Add it ([Release signatures](disconnected.md#release-signatures)). The trigger waits until it reaches the cluster. |
 | Progress NonCompliant, the `ReleaseAccepted` message names a failed precondition | `Upgradeable=False` blocks a minor upgrade, often an admin-ack | Fix the cause on the cluster, such as setting the acknowledgement in ConfigMap `admin-acks` in `openshift-config` as the message says. There is no force for standalone clusters. |
@@ -122,9 +124,42 @@ stack:
 !!! note
     Leave it off on connected clusters. Their only labelled ConfigMap is the CVO's own `signatures-managed`, which holds signatures it has already verified, never the next target's, so the check would hold every upgrade.
 
+### Conditional updates
+
+Red Hat publishes some update paths with known risks. Each risk has a name, a link to the bug and a rule the CVO evaluates on the cluster, such as a PromQL query. When a risk matches, or the CVO can't evaluate it, the version is left out of `availableUpdates` and listed in `status.conditionalUpdates` with `Recommended=False` (or `Unknown`). The guard holds such a version like any other it can't reach. `oc adm upgrade --include-not-recommended` shows why; the risk names are in the ClusterVersion:
+
+```sh
+oc get clusterversion version \
+  -o jsonpath='{range .status.conditionalUpdates[?(@.release.version=="4.20.12")].risks[*]}{.name}{"\t"}{.url}{"\n"}{end}'
+```
+
+To take the update, read each link and test the same update on a canary, then list the risk names in a values layer the cluster reads:
+
+```yaml
+# values/clusters/prod-east-1.yaml
+stack:
+  upgrade:
+    config:
+      acceptRisks:
+        - AROBrokenDNSMasq
+```
+
+- The guard passes only when every risk on the target version is listed, including risks that don't match this cluster. Until then it names the ones missing: `4.20.12 is a conditional update. Risks not in stack.upgrade.config.acceptRisks: <name> (<url>)`. A risk Red Hat adds after your review holds the upgrade again until you list it too.
+- The trigger writes `desiredUpdate.version` plus the release image from `conditionalUpdates`, which is what `oc adm upgrade --allow-not-recommended --to <version>` does ([Updating along a conditional update path](https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/updating_clusters/)). A version without an image works only for versions in `availableUpdates`: for any other version the CVO sets `Invalid=True`. `force` stays `false`, so signature verification and blocking preconditions such as admin-acks still apply.
+- The CVO lets the update through with a warning, which it records in the new history entry: `oc get clusterversion version -o jsonpath='{.status.history[0].acceptedRisks}'`.
+- With the [signature check](#release-signature-check) on, it checks the conditional release image.
+- A listed name changes nothing while no target carries that risk. It also accepts the same risk on any later version, so remove it once the upgrade is done.
+- A shared layer accepts the risk for every cluster that reads it, unless a later layer sets its own `acceptRisks`: lists replace whole, they don't add up ([Merge rules](../concepts/values.md#merge-rules)). Accept it in `values/clusters/<cluster>.yaml` for a canary first.
+
+!!! warning "Read at the cluster's revision"
+    `acceptRisks` is a values key, so a tag-pinned cluster sees it only once its `revision` includes the commit. `version` is read at the default branch. See [Pause before you bump](#holding-and-pausing).
+
+??? question "Why not ClusterVersion `spec.desiredUpdate.acceptRisks`?"
+    OpenShift 4.22 adds that field, as a list of `{name: <risk>}`, only under the `TechPreviewNoUpgrade` feature set, which can't be turned off and blocks minor updates. Every other cluster's ClusterVersion schema has no such field, so the element doesn't write it. It takes the same risk names.
+
 ### Brownfield clusters
 
-A brownfield cluster is one upgraded by hand before PolicyStack. The Cluster Version Operator (CVO) ignores `desiredUpdate.version` while `desiredUpdate.image` is set, and `oc adm upgrade` and the console leave the running image there. The trigger therefore writes `image: ''` and `force: false` next to the version, leaving `desiredUpdate.architecture` (set when a cluster moved to the multi-arch payload) as it is. While the fleet `version` is newer than the running one, a pending `oc` or console request that has not started is replaced, and a hand-set `force` (or `--to-image`) does not survive.
+A brownfield cluster is one upgraded by hand before PolicyStack. The Cluster Version Operator (CVO) ignores `desiredUpdate.version` while `desiredUpdate.image` is set, and `oc adm upgrade` and the console leave the running image there. The trigger therefore writes `image: ''` (the release image for an accepted [conditional update](#conditional-updates)) and `force: false` next to the version, leaving `desiredUpdate.architecture` (set when a cluster moved to the multi-arch payload) as it is. While the fleet `version` is newer than the running one, a pending `oc` or console request that has not started is replaced, and a hand-set `force` (or `--to-image`) does not survive.
 
 ## Update service
 
@@ -173,6 +208,7 @@ A hosted control plane's ClusterVersion is owned by HyperShift, so the `upgrade`
 - With `channel` set it waits until `version` is in the HostedCluster's `status.version.availableUpdates`. Without `channel` it moves at once, with no availability check.
 - It never applies a `version` below the control plane's desired version.
 - There is no pause switch: leave `version` where it is.
+- `stack.upgrade.config.acceptRisks` does not apply. With `channel` set, a conditional update is never in `availableUpdates`, so it holds.
 
 Watching, held downgrades and forcing a blocked minor upgrade are in [Building clusters](lifecycle.md#upgrades).
 

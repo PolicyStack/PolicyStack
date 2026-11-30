@@ -469,8 +469,8 @@ with framework updates ([Upgrading PolicyStack](../guides/upgrading.md)).
 | --------- | ---- |
 | `mise.toml` | Every CLI tool, Go and Python |
 | `tools/validator/go.mod` | Go libraries and `govulncheck` (`go tool`) |
-| `tools/requirements*.txt` | PyYAML, Zensical |
-| `tools/policystack/uv.lock` | copier, questionary, ruamel.yaml and their dependencies, for the launcher |
+| `tools/requirements*.txt` | PyYAML, Zensical. Zensical pins its theme, zensical-ui, so the theme is not listed. The mike fork is bumped by hand |
+| `tools/policystack/uv.lock` | copier, questionary, ruamel.yaml and their dependencies, for the launcher. `requires-python` in `pyproject.toml` is bumped by hand, within the Pythons copier supports |
 | `.github/workflows/` | Actions, by commit SHA |
 | `.gitlab-ci.yml` | The mise image, by tag and digest. The yq version in `render-diff` is bumped by hand |
 | `tools/validator/Makefile` | The CRD source SHAs. A bump needs `make crds` and the refetched `tools/validator/crds/` committed on the PR ([CRD schemas](../develop/validation.md#crd-schemas)) |

@@ -3,6 +3,8 @@
 
 Node Feature Discovery Operator and instance for hardware feature labelling
 
+Guide: https://policystk.io/elements/nfd/
+
 Stability: preview ([Compatibility](https://policystk.io/reference/compatibility/#element-stability))
 
 ```yaml
@@ -10,6 +12,17 @@ stack:
   nfd:
     enabled: true
 ```
+
+## Settings
+
+Under `stack.nfd.config`. Maps merge across layers; lists are replaced whole.
+
+| Key | Description | Default |
+|---|---|---|
+| `pciDeviceClasses` | PCI device class prefixes nfd-worker labels: 0200 network, 03 display (GPUs), 12 processing accelerators. Keep 03, or 0300 and 0302, for the NVIDIA GPU Operator. sources.pci.deviceClassWhitelist | `['0200', '03', '0302', '12']` |
+| `pciLabelFields` | Fields joined into each PCI label, from class, vendor, device, subsystem_vendor and subsystem_device. For the NVIDIA GPU Operator use [vendor] or [class, vendor]: any other field changes the label name it selects nodes on. sources.pci.deviceLabelFields | `[vendor]` |
+| `enableTaints` | Lets rules taint nodes. false removes the taints NFD added earlier. spec.enableTaints | `false` |
+| `rules` | NodeFeatureRule name in openshift-nfd: one rule named after it, with the rule's fields as NFD documents them (labels, labelsTemplate, annotations, taints, extendedResources, vars, varsTemplate, matchFeatures, matchAny). enabled: false deletes the rule; deleting the entry leaves it unmanaged. Taints need enableTaints | `{}` |
 
 ## Operators
 
@@ -33,3 +46,20 @@ Standards: NIST SP 800-53. Controls: CM-2 Baseline Configuration. Categories: CM
 |---|---|---|---|---|---|
 | `install-nfd-instance` | enforce | medium | `install-node-feature-discovery-status`<br>compliant while pending | [nfd-instance](converters/install/nfd-instance.yaml) | Deploy the NodeFeatureDiscovery custom resource |
 | `install-node-feature-discovery` | enforce | medium |  | [operator](#operators) `nfd` | Node Feature Discovery Operator |
+
+### Policy `ready`
+
+`ready-nfd-<cluster>`: Reports NonCompliant until the NFD worker runs on every node and nfd-master is available. Depends on `install-nfd-<cluster>`.
+
+| Template | Action | Severity | Renders | Description |
+|---|---|---|---|---|
+| `ready-nfd` | inform (always) | medium | [nfd](converters/ready/nfd.yaml) | NodeFeatureDiscovery nfd-instance Available |
+
+### Policy `rules`
+
+`rules-nfd-<cluster>`: Label, annotate and taint nodes with NodeFeatureRules. Depends on `install-nfd-<cluster>`.
+
+| Template | Action | Severity | Waits for | Renders | Description |
+|---|---|---|---|---|---|
+| `rules-nfd` | enforce | medium | `install-node-feature-discovery-status`<br>compliant while pending | [nfd](converters/rules/nfd.yaml) (mustonlyhave) | NodeFeatureRule per enabled config.rules entry |
+| `rules-nfd-removed` | enforce | medium | `install-node-feature-discovery-status`<br>compliant while pending | [nfd-removed](converters/rules/nfd-removed.yaml) (mustnothave) | Deletes the NodeFeatureRule of each enabled: false entry |

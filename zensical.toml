@@ -43,6 +43,8 @@ nav = [
     { "File Integrity" = "elements/file-integrity.md" },
     { "Global Hub" = "elements/global-hub.md" },
     { "Logging" = "elements/logging.md" },
+    { "Node Feature Discovery" = "elements/nfd.md" },
+    { "NVIDIA GPU" = "elements/nvidia-gpu.md" },
     { "OAuth" = "elements/oauth.md" },
   ] },
   { "Develop" = [

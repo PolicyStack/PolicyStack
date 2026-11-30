@@ -1,0 +1,106 @@
+{{- /*
+The CSV's alm-example for GPU Operator 26.7, as the console pre-fills it in NVIDIA's OpenShift
+install. NVIDIA then sets driver.repository, image and version to a tag; this sets them only with
+driverVersion, so by default the operator uses the driver image digest from its CSV, which oc-mirror
+copies. musthave can't remove them again: the CRD rejects an empty image. The driver is built
+with the Driver Toolkit of the running RHCOS, so it follows cluster upgrades. Every field exists in
+the v26.3 and v26.7 CRDs. musthave leaves fields this file doesn't set to the operator and the CRD.
+*/ -}}
+{{- include "nvidia-gpu.validate" .Config }}
+apiVersion: nvidia.com/v1
+kind: ClusterPolicy
+metadata:
+  name: gpu-cluster-policy
+spec:
+  operator:
+    use_ocp_driver_toolkit: true
+  cdi:
+    enabled: true
+    nriPluginEnabled: false
+  sandboxWorkloads:
+    enabled: false
+    defaultWorkload: container
+    mode: kubevirt
+  driver:
+    enabled: true
+    useNvidiaDriverCRD: false
+    kernelModuleType: auto
+    {{- with .Config.driverVersion }}
+    repository: nvcr.io/nvidia
+    image: driver
+    version: {{ . | toString | quote }}
+    {{- end }}
+    upgradePolicy:
+      autoUpgrade: true
+      drain:
+        deleteEmptyDir: false
+        enable: false
+        force: false
+        timeoutSeconds: 300
+      maxParallelUpgrades: 1
+      maxUnavailable: 25%
+      podDeletion:
+        deleteEmptyDir: false
+        force: false
+        timeoutSeconds: 300
+      waitForCompletion:
+        timeoutSeconds: 0
+    repoConfig:
+      configMapName: ""
+    certConfig:
+      name: ""
+    licensingConfig:
+      nlsEnabled: true
+      secretName: ""
+    virtualTopology:
+      config: ""
+    kernelModuleConfig:
+      name: ""
+  dcgmExporter:
+    enabled: true
+    config:
+      name: ""
+    serviceMonitor:
+      enabled: true
+  dcgm:
+    enabled: true
+  daemonsets:
+    updateStrategy: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: "1"
+  devicePlugin:
+    enabled: true
+    config:
+      name: {{ ternary "device-plugin-config" "" (not (empty .Config.timeSlicing)) | quote }}
+      default: {{ .Config.timeSlicingDefault | quote }}
+    mps:
+      root: /run/nvidia/mps
+  gfd:
+    enabled: true
+  migManager:
+    enabled: true
+  nodeStatusExporter:
+    enabled: true
+  mig:
+    strategy: {{ .Config.migStrategy }}
+  toolkit:
+    enabled: true
+  validator:
+    plugin:
+      env: []
+  vgpuManager:
+    enabled: false
+  vgpuDeviceManager:
+    enabled: true
+  sandboxDevicePlugin:
+    enabled: true
+  kataSandboxDevicePlugin:
+    enabled: true
+  vfioManager:
+    enabled: true
+  ccManager:
+    enabled: true
+  gds:
+    enabled: false
+  gdrcopy:
+    enabled: false

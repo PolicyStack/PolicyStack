@@ -12,17 +12,28 @@
 #     apply only after a later scan sees their dependency pass. The schedule is daily; rescan to
 #     go faster (docs/elements/compliance.md#timing).
 #   - KubeletConfig remediations, such as the eviction thresholds, are not undone by apply: false.
-#   - Rules that are set at install (FIPS, separate partitions) can't be fixed on a running
-#     cluster. They stay findings until you waive them with the reason you reviewed.
+#   - FIPS is set at install and can't be fixed on a running cluster. It stays a finding until you
+#     waive it with the reason you reviewed. Separate partitions are MANUAL checks
+#     (docs/elements/compliance.md#manual-checks).
 #
-# Excluded from applyAll, in both benchmarks, so they stay findings until you decide:
-#   - project-config-and-template-network-policy, -resource-quota: rewrite the default project
-#     template so every new project gets a deny-by-default NetworkPolicy and a ResourceQuota. The
-#     first blocks the kube-apiserver from reaching admission webhooks in those projects, the second
-#     rejects every pod that sets no resource limits.
-#   - service-sshd-disabled: disables sshd on every node. Red Hat's STIG notes warn against
+# Excluded from applyAll, so they stay findings until you decide (fix by hand, or waive):
+#   STIG
+#   - project-config-and-template-network-policy, -resource-quota: both set one default project
+#     template, giving every new project a ResourceQuota (2 CPU, 5Gi memory, 40 pods), a LimitRange
+#     with CPU defaults only, and NetworkPolicies allowing only same-namespace and ingress traffic.
+#     The quota rejects every pod in those projects that sets no memory request.
+#   - service-sshd-disabled: masks sshd on every node, so no SSH. Red Hat's STIG notes warn against
 #     applying it.
-#   - reject-unsigned-images-by-default: stops the nodes pulling any unsigned image.
+#   STIG and NIST moderate
+#   - chronyd-or-ntpd-specify-remote-server and, in moderate only, chronyd-client-only,
+#     chronyd-no-chronyc-network, chronyd-or-ntpd-set-maxpoll and
+#     chronyd-or-ntpd-specify-multiple-servers: each replaces /etc/chrony.conf, dropping the NTP
+#     servers DHCP provides, and points chrony at 0-3.pool.ntp.org. A cluster that can't reach those
+#     loses its time source.
+#   NIST moderate
+#   - configure-crypto-policy: sets the system-wide crypto policy on every node at each boot, which
+#     can reject SSH keys and TLS peers the cluster uses today.
+#   - coreos-nousb-kernel-argument: the nousb kernel argument disables USB, including keyboards.
 stack:
   compliance:
     enabled: true
@@ -34,15 +45,22 @@ stack:
         # config.binding, which scans config.profiles: ocp4-stig, ocp4-stig-node, rhcos4-stig
         stig:
           applyAll: true
-          exclude: &exclude
+          exclude:
             - project-config-and-template-network-policy
             - project-config-and-template-resource-quota
             - service-sshd-disabled
-            - reject-unsigned-images-by-default
+            - chronyd-or-ntpd-specify-remote-server
         nist-moderate:
           profiles:
             - ocp4-moderate
             - ocp4-moderate-node
             - rhcos4-moderate
           applyAll: true
-          exclude: *exclude
+          exclude:
+            - chronyd-client-only
+            - chronyd-no-chronyc-network
+            - chronyd-or-ntpd-set-maxpoll
+            - chronyd-or-ntpd-specify-multiple-servers
+            - chronyd-or-ntpd-specify-remote-server
+            - configure-crypto-policy
+            - coreos-nousb-kernel-argument

@@ -241,6 +241,87 @@ func TestComplianceFindings(t *testing.T) {
 	}
 }
 
+func TestComplianceManual(t *testing.T) {
+	day := func(d int) string { return time.Now().UTC().AddDate(0, 0, d).Format("2006-01-02") }
+	review := func(rule string, d int) string {
+		return fmt.Sprintf("        %s: {by: \"J. Doe, ISSO\", expires: %s, reason: \"Reviewed. SEC-1 \\\"q\\\" #x\"}\n", rule, day(d))
+	}
+	values := `stack:
+  compliance:
+    config:
+      waivers:
+        rule-waived: "Accepted. SEC-2"
+      bindings:
+        moderate:
+          profiles: [ocp4-moderate]
+      reviews:
+` + review("rule-current", 30) + review("rule-expired", -1) + review("rule-today", 0) + review("rule-tomorrow", 1) + review("rule-now-fails", 30) + review("rule-node", 30) + `        rule-nulled: null
+`
+	raw := renderRaw(t, complianceDir, "compliance", complianceFiles(t, values))
+	node := func(name, rule, source, common string) string {
+		return result(name, rule, "INCONSISTENT", "low", fmt.Sprintf(", compliance.openshift.io/inconsistent-source: %q, compliance.openshift.io/most-common-status: %s", source, common))
+	}
+	live := []string{
+		result("current", "rule-current", "MANUAL", "medium", ""),
+		result("expired", "rule-expired", "MANUAL", "medium", ""),
+		result("today", "rule-today", "MANUAL", "medium", ""),
+		result("tomorrow", "rule-tomorrow", "MANUAL", "high", ""),
+		result("unreviewed", "rule-unreviewed", "MANUAL", "high", ""),
+		result("nulled", "rule-nulled", "MANUAL", "medium", ""),
+		result("waived", "rule-waived", "MANUAL", "medium", ""),
+		result("now-fails", "rule-now-fails", "FAIL", "medium", ""),
+		result("pass", "rule-pass", "PASS", "medium", ""),
+		node("node-manual", "rule-node-manual", "node-1:NOT-APPLICABLE", "MANUAL"),
+		node("node-reviewed", "rule-node", "node-1:MANUAL", "PASS"),
+		node("node-fail", "rule-node-fail", "node-1:FAIL", "PASS"),
+		suiteResult("moderate", "rule-current", "MANUAL", "medium", "moderate", ""),
+		suiteResult("moderate-unreviewed", "rule-unreviewed", "MANUAL", "medium", "moderate", ""),
+		suiteResult("other-suite", "rule-unreviewed", "MANUAL", "medium", "other", ""),
+		foreign(result("other-namespace", "rule-unreviewed", "MANUAL", "medium", "")),
+	}
+	want := []string{
+		"musthave ComplianceCheckResult/current",
+		"musthave ComplianceCheckResult/moderate",
+		"musthave ComplianceCheckResult/node-reviewed",
+		"musthave ComplianceCheckResult/tomorrow",
+		"mustnothave ComplianceCheckResult/expired",
+		"mustnothave ComplianceCheckResult/moderate-unreviewed",
+		"mustnothave ComplianceCheckResult/node-manual",
+		"mustnothave ComplianceCheckResult/nulled",
+		"mustnothave ComplianceCheckResult/today", // expires at 00:00 UTC that day
+		"mustnothave ComplianceCheckResult/unreviewed",
+		"mustnothave ComplianceCheckResult/waived", // a waiver has no owner or expiry
+	}
+	if got := summary(t, resolve(t, raw["findings-manual"], live...)); !slices.Equal(got, want) {
+		t.Errorf("findings-manual: got %v, want %v", got, want)
+	}
+	if got := resolve(t, raw["findings-manual"]); len(got) != 0 {
+		t.Errorf("findings-manual with no results: %v", got)
+	}
+
+	// A review never hides a FAIL, and a waived MANUAL result is still listed as waived.
+	if got := summary(t, resolve(t, raw["findings-medium"], live...)); !slices.Equal(got, []string{"mustnothave ComplianceCheckResult/now-fails"}) {
+		t.Errorf("findings-medium: %v", got)
+	}
+	if got := summary(t, resolve(t, raw["findings-waived"], live...)); !slices.Equal(got, []string{"musthave ComplianceCheckResult/waived"}) {
+		t.Errorf("findings-waived: %v", got)
+	}
+
+	// Who reviewed and why stays readable in the Policy.
+	if line := `# review rule-current: by J. Doe, ISSO, until ` + day(30) + `: Reviewed. SEC-1 "q" #x`; !strings.Contains(raw["findings-manual"], line) {
+		t.Errorf("findings-manual lacks %q:\n%s", line, raw["findings-manual"])
+	}
+	if strings.Contains(raw["findings-manual"], "rule-nulled") {
+		t.Error("a null review must not render")
+	}
+
+	// Only stack.compliance.config.reviews is validated, so a template's own config can't add one.
+	scoped := renderRaw(t, complianceDir, "compliance", complianceFiles(t, "stack:\n  compliance:\n    policies:\n      findings:\n        templates:\n          manual:\n            config:\n              reviews: {rule-x: {by: a, expires: 2099-1-1, reason: x}}\n"))
+	if strings.Contains(scoped["findings-manual"], "rule-x") {
+		t.Errorf("a template-level review rendered:\n%s", scoped["findings-manual"])
+	}
+}
+
 func TestComplianceDrift(t *testing.T) {
 	raw := complianceRaw(t)["findings-drift"]
 	objs := resolve(t, raw,
@@ -471,6 +552,29 @@ func TestComplianceValuesRejected(t *testing.T) {
 		{"extra binding", `bindings: {extra: {profiles: [ocp4-moderate], applyAll: false}}`, ""},
 		{"null binding", `bindings: {extra: null}`, ""},
 		{"duplicate within one binding", `profiles: [ocp4-stig, ocp4-stig]`, ""},
+		{"review", `reviews: {rbac-least-privilege: {by: "J. Doe", expires: 2027-06-01, reason: "x"}}`, ""},
+		{"quoted expiry", `reviews: {rule: {by: a, expires: "2027-06-01", reason: x}}`, ""},
+		{"expired review renders", `reviews: {rule: {by: a, expires: 2020-01-01, reason: x}}`, ""},
+		{"null review", `reviews: {rule: null}`, ""},
+		{"result name as review", `reviews: {ocp4-stig-rule: {by: a, expires: 2027-06-01, reason: x}}`, "is a result name"},
+		{"not a rule name", `reviews: {"Rule_1": {by: a, expires: 2027-06-01, reason: x}}`, "is not a rule name"},
+		{"template in rule name", `reviews: {"a}}b": {by: a, expires: 2027-06-01, reason: x}}`, "is not a rule name"},
+		{"review not a map", `reviews: {rule: "x"}`, "must be a map of by, expires and reason"},
+		{"unknown review key", `reviews: {rule: {by: a, expires: 2027-06-01, reason: x, ticket: y}}`, "reviews.rule.ticket is unknown"},
+		{"missing by", `reviews: {rule: {expires: 2027-06-01, reason: x}}`, "reviews.rule.by is required"},
+		{"blank review reason", `reviews: {rule: {by: a, expires: 2027-06-01, reason: " "}}`, "reviews.rule.reason is required"},
+		{"non-string by", `reviews: {rule: {by: 1, expires: 2027-06-01, reason: x}}`, "reviews.rule.by is required"},
+		{"template in reason", `reviews: {rule: {by: a, expires: 2027-06-01, reason: "{{ x }}"}}`, "can't hold {{, }} or a line break"},
+		{"closing delimiter in by", `reviews: {rule: {by: "a}}", expires: 2027-06-01, reason: x}}`, "can't hold"},
+		{"line break in reason", `reviews: {rule: {by: a, expires: 2027-06-01, reason: "a\nb"}}`, "can't hold"},
+		{"carriage return in reason", `reviews: {rule: {by: a, expires: 2027-06-01, reason: "a\rb"}}`, "can't hold"},
+		{"line separator in by", `reviews: {rule: {by: "a\u2028b", expires: 2027-06-01, reason: x}}`, "can't hold"},
+		{"next line in reason", `reviews: {rule: {by: a, expires: 2027-06-01, reason: "a\u0085b"}}`, "can't hold"},
+		{"tab in reason", `reviews: {rule: {by: a, expires: 2027-06-01, reason: "a\tb"}}`, ""},
+		{"missing expiry", `reviews: {rule: {by: a, reason: x}}`, "reviews.rule.expires must be a date"},
+		{"impossible date", `reviews: {rule: {by: a, expires: 2027-02-30, reason: x}}`, "must be a date"},
+		{"short year", `reviews: {rule: {by: a, expires: 27-01-01, reason: x}}`, "must be a date"},
+		{"timestamp", `reviews: {rule: {by: a, expires: "2027-01-01T00:00:00Z", reason: x}}`, "must be a date"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			files := complianceFiles(t, "stack:\n  compliance:\n    config:\n      "+tt.config+"\n")
@@ -493,7 +597,7 @@ func TestComplianceStructure(t *testing.T) {
 	policies, tmpls := complianceRender(t, allOn)
 
 	// Under enforce a named mustnothave would delete results, and with them their remediations.
-	for _, name := range []string{"findings-scan-state", "findings-high", "findings-medium", "findings-low", "findings-waived", "findings-drift", "remediate-remediation-state"} {
+	for _, name := range []string{"findings-scan-state", "findings-high", "findings-medium", "findings-low", "findings-waived", "findings-drift", "findings-manual", "remediate-remediation-state"} {
 		def, ok := tmpls[name]
 		if !ok {
 			t.Fatalf("no template %s", name)
@@ -509,9 +613,17 @@ func TestComplianceStructure(t *testing.T) {
 			t.Errorf("scan-state %s interval %q, want %q", state, got, want)
 		}
 	}
+	// A review expiring fires no event either.
+	for _, state := range []string{"compliant", "noncompliant"} {
+		if got := nestedString(tmpls["findings-manual"], "spec", "evaluationInterval", state); got != "1h" {
+			t.Errorf("manual %s interval %q, want 1h", state, got)
+		}
+	}
 	// Those evaluations have no full objects, so a customMessage reading them would break.
-	if _, ok, _ := unstructured.NestedMap(tmpls["findings-scan-state"], "spec", "customMessage"); ok {
-		t.Error("scan-state must not set a customMessage")
+	for _, name := range []string{"findings-scan-state", "findings-manual"} {
+		if _, ok, _ := unstructured.NestedMap(tmpls[name], "spec", "customMessage"); ok {
+			t.Errorf("%s must not set a customMessage", name)
+		}
 	}
 
 	// musthave would merge lists and keep a removed profile bound. The template renders either field.
@@ -560,6 +672,10 @@ func TestComplianceStructure(t *testing.T) {
 	names := strings.Join(slices.Sorted(maps.Keys(defaults)), " ")
 	if !strings.Contains(names, "findings-compliance") || strings.Contains(names, "remediate-compliance") {
 		t.Errorf("default Policies: %s", names)
+	}
+	// MANUAL results are reported only when asked for.
+	if strings.Contains(string(helmTemplate(t, complianceDir, "compliance", []string{allOn[0], complianceFiles(t, "stack:\n  compliance:\n    enabled: true\n")[len(allOn)]})), "findings-manual") {
+		t.Error("findings-manual must be off by default")
 	}
 }
 
@@ -733,8 +849,9 @@ func TestComplianceHardened(t *testing.T) {
 		t.Errorf("bindings: got %v, want %v", got, want)
 	}
 	live := []string{suiteScan("ocp4-stig", "stig", "DONE"), suiteScan("ocp4-moderate", "nist-moderate", "DONE")}
-	for _, b := range []struct{ suite, scan string }{{"stig", "rhcos4-stig-worker"}, {"nist-moderate", "rhcos4-moderate-worker"}} {
-		for _, rule := range []string{"service-sshd-disabled", "sysctl-kernel-dmesg-restrict"} {
+	// Each binding keeps its own excludes; the chrony rule is in both.
+	for _, b := range []struct{ suite, scan, excluded string }{{"stig", "rhcos4-stig-worker", "service-sshd-disabled"}, {"nist-moderate", "rhcos4-moderate-worker", "coreos-nousb-kernel-argument"}} {
+		for _, rule := range []string{b.excluded, "chronyd-or-ntpd-specify-remote-server", "sysctl-kernel-dmesg-restrict"} {
 			name := b.scan + "-" + rule
 			live = append(live, suiteResult(name, rule, "FAIL", "medium", b.suite, ""), suiteRemediation(name, b.suite, false, "NotApplied"))
 		}

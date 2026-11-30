@@ -7,6 +7,23 @@
 {{- if regexMatch "^(ocp4|rhcos4)-" $rule }}{{ fail (printf "stack.compliance.config.waivers.%s is a result name: use its compliance.openshift.io/rule annotation" $rule) }}{{ end -}}
 {{- end -}}
 {{- end -}}
+{{- /* Every reviews field is printed into the findings-manual template, so it can't hold template delimiters. */ -}}
+{{- range $rule, $r := $cfg.reviews -}}
+{{- if not (kindIs "invalid" $r) -}}
+{{- $path := printf "stack.compliance.config.reviews.%s" $rule -}}
+{{- if regexMatch "^(ocp4|rhcos4)-" $rule }}{{ fail (printf "%s is a result name: use its compliance.openshift.io/rule annotation" $path) }}{{ end -}}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$" $rule) }}{{ fail (printf "%s is not a rule name" $path) }}{{ end -}}
+{{- if not (kindIs "map" $r) }}{{ fail (printf "%s must be a map of by, expires and reason" $path) }}{{ end -}}
+{{- range $key, $_ := $r }}{{ if not (has $key (list "by" "expires" "reason")) }}{{ fail (printf "%s.%s is unknown: use by, expires and reason" $path $key) }}{{ end }}{{ end -}}
+{{- range $key := list "by" "reason" -}}
+{{- $v := get $r $key -}}
+{{- if not (and (kindIs "string" $v) (trim $v)) }}{{ fail (printf "%s.%s is required" $path $key) }}{{ end -}}
+{{- if or (contains "{{" $v) (contains "}}" $v) (regexMatch "[\\r\\n\\x{85}\\x{2028}\\x{2029}]" $v) }}{{ fail (printf "%s.%s can't hold {{, }} or a line break" $path $key) }}{{ end -}}
+{{- end -}}
+{{- $e := $r.expires -}}
+{{- if not (and (kindIs "string" $e) (regexMatch "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" $e) (eq (toDate "2006-01-02" $e | date "2006-01-02") $e)) }}{{ fail (printf "%s.expires must be a date, YYYY-MM-DD" $path) }}{{ end -}}
+{{- end -}}
+{{- end -}}
 {{- $seen := dict -}}
 {{- range $name, $apply := $cfg.remediations -}}
 {{- if not (kindIs "invalid" $apply) -}}

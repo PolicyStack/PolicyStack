@@ -1,0 +1,27 @@
+{{- /*
+One inform violation per MANUAL result whose rule has no current review. INCONSISTENT counts when a
+node reported MANUAL. A reviewed result is asserted musthave, so it stays listed. A review is valid
+until 00:00 UTC on its expires date; the date passing fires no event, so the template polls. A FAIL
+never reaches this template, so a review cannot hide one. The comments carry who reviewed each rule
+and why, for readers of the Policy.
+*/ -}}
+{{- $reviews := dict }}
+{{- range $rule, $r := .Values.stack.compliance.config.reviews }}{{ if $r }}{{ $_ := set $reviews $rule $r }}{{ end }}{{ end }}
+{{- range $rule, $r := $reviews }}
+# review {{ $rule }}: by {{ $r.by }}, until {{ $r.expires }}: {{ $r.reason }}
+{{- end }}
+{{ "{{" }}- $until := dict{{ range $rule, $r := $reviews }} {{ $rule | quote }} {{ $r.expires | quote }}{{ end }} {{ "}}" }}
+{{ "{{" }}- $today := (now).UTC.Format "2006-01-02" {{ "}}" }}
+{{ "{{" }}- range (lookup "compliance.openshift.io/v1alpha1" "ComplianceCheckResult" "{{ .Config.namespace }}" "" "{{ include "compliance.suites" . }},compliance.openshift.io/check-status in (MANUAL,INCONSISTENT)").items {{ "}}" }}
+{{ "{{" }}- $nodes := cat (dig "metadata" "annotations" "compliance.openshift.io/inconsistent-source" "" .) (dig "metadata" "annotations" "compliance.openshift.io/most-common-status" "" .) {{ "}}" }}
+{{ "{{" }}- if or (eq .status "MANUAL") (regexMatch "MANUAL" $nodes) {{ "}}" }}
+{{ "{{" }}- $expires := get $until (dig "metadata" "annotations" "compliance.openshift.io/rule" "" .) {{ "}}" }}
+- complianceType: {{ "{{" }} if and $expires (lt $today $expires) {{ "}}" }}musthave{{ "{{" }} else {{ "}}" }}mustnothave{{ "{{" }} end {{ "}}" }}
+  objectDefinition:
+    apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceCheckResult
+    metadata:
+      name: {{ "{{" }} .metadata.name {{ "}}" }}
+      namespace: {{ .Config.namespace }}
+{{ "{{" }}- end {{ "}}" }}
+{{ "{{" }}- end {{ "}}" }}

@@ -21,7 +21,7 @@ Defaults ([README](https://github.com/PolicyStack/PolicyStack/blob/main/stack/co
 | `profiles` | `[ocp4-stig, ocp4-stig-node, rhcos4-stig]` |
 | `binding` | `stig`, the ScanSettingBinding's name, whatever the profiles |
 | `rawResultStorage` | On, default StorageClass |
-| `bindings`, `waivers`, `remediations` | Empty |
+| `bindings`, `waivers`, `reviews`, `remediations` | Empty |
 
 Without a default StorageClass, set `rawResultStorage.storageClass` or `rawResultStorage.enabled: false`. Otherwise the raw-results PVC stays Pending and scans never finish.
 
@@ -65,7 +65,7 @@ Each rule has three names:
 |---|---|---|
 | `install-compliance-<cluster>` | `install-compliance-ns`, `install-compliance` (OperatorPolicy, package `compliance-operator`, channel `stable`), `install-compliance-status` ([The install Policy](../concepts/elements.md#the-install-policy)) | |
 | `scan-compliance-<cluster>` | `scan-setting`: ScanSetting, the RBAC the operator's remediation aggregator needs, and the ScanSettingBinding | `install-compliance-<cluster>` Compliant |
-| `findings-compliance-<cluster>` | `findings-scan-state`, `-high`, `-medium`, `-low`, `-waived`, `-drift` | `scan-compliance-<cluster>` Compliant |
+| `findings-compliance-<cluster>` | `findings-scan-state`, `-high`, `-medium`, `-low`, `-waived`, `-drift`, and `-manual` when [turned on](#manual-checks) | `scan-compliance-<cluster>` Compliant |
 | `remediate-compliance-<cluster>` | `remediate-remediations`, `remediate-remediation-state`. Only with `policies.remediate.enabled: true` | `scan-compliance-<cluster>` Compliant |
 
 So `findings` shows Pending right after you enable the element, until the operator is installed and the binding is written. Then `findings-scan-state` is NonCompliant, because no results exist yet, until the first scan finishes.
@@ -80,6 +80,7 @@ In the console: **Governance > Policies > `findings-compliance-<cluster>`**, the
 | `findings-high`, `-medium`, `-low` | `findings-compliance-<cluster>` | Results with that severity that failed and aren't waived. `-low` takes every severity other than high and medium, unset included. See below for `ERROR` and `INCONSISTENT` |
 | `findings-drift` | `findings-compliance-<cluster>` | A ComplianceRemediation is applied (`spec.apply: true`) but neither declared `true` in `config.remediations` nor set by [`applyAll`](#apply-all) |
 | `findings-waived` | `findings-compliance-<cluster>` | Never. Lists each result of a waived rule with its current status |
+| `findings-manual` | `findings-compliance-<cluster>` | Off by default. A `MANUAL` result whose rule has no current review in `config.reviews` ([Manual checks](#manual-checks)) |
 | `remediate-remediation-state` | `remediate-compliance-<cluster>` | A declared remediation hasn't reached its state, or one `applyAll` sets isn't `Applied`. The message lists each as `<name>=<applicationState>`, `missing` when it doesn't exist ([states](#apply-all)) |
 
 `findings-scan-state` has no custom message, so it shows ACM's own. `compliancescans [<scan>] found but not as specified` is a bad scan; its diff shows `phase: Healthy`, a phase no scan reaches, asserted only to flag it. `compliancecheckresults not found` means no results yet.
@@ -89,7 +90,7 @@ What counts as a finding:
 - `FAIL`, unless the rule is waived.
 - `ERROR`, even when waived: the check didn't run, so there is nothing to waive.
 - `INCONSISTENT`, which means the nodes of one role disagreed. It counts only when a node failed (unless waived) or errored, because most are `NOT-APPLICABLE` on some nodes.
-- Never `MANUAL`: the operator can't check it. Review those yourself: `oc get ccr -n openshift-compliance -l compliance.openshift.io/check-status=MANUAL`.
+- Never `MANUAL`: the operator can't check it. `findings-manual` reports those once you turn it on ([Manual checks](#manual-checks)).
 
 A findings message is the count, then the result names: `2 findings: ocp4-stig-api-server-audit-log-maxsize, rhcos4-stig-worker-sysctl-kernel-dmesg-restrict`. With none, `No findings`.
 
@@ -106,7 +107,7 @@ oc get ccr -n openshift-compliance -l 'compliance.openshift.io/check-status in (
 
 A rescan keeps the last results, so findings stay visible while it runs. After a failed scan they are stale until a good one.
 
-The findings templates re-evaluate as soon as results change. `findings-scan-state` can't, because a scan getting old fires no event: it polls hourly while Compliant and every 10 minutes while not, so a failed or stale scan takes up to an hour to show.
+The findings templates re-evaluate as soon as results change. `findings-scan-state` can't, because a scan getting old fires no event: it polls hourly while Compliant and every 10 minutes while not, so a failed or stale scan takes up to an hour to show. `findings-manual` polls hourly in both states, so a new `MANUAL` result or an expired review takes up to an hour to show. A change to `config.reviews` shows at once, since it changes the Policy.
 
 To scan now instead of waiting for the schedule, use Red Hat's rescan annotation:
 
@@ -228,9 +229,70 @@ To waive on some clusters only, put the waiver in their layer. To lift an enviro
 !!! note "Limits"
     - The reason stays in Git. Governance doesn't show it.
     - `oc get compliancesuite -n openshift-compliance` still says `NON-COMPLIANT`, since the operator doesn't know about waivers.
-    - Waivers don't expire. A waived rule that passed and fails again raises nothing; its entry in the `findings-waived` message just changes, e.g. `ocp4-stig-api-server-audit-log-maxsize=FAIL`.
+    - Waivers don't expire; [reviews](#manual-checks) do. A waived rule that passed and fails again raises nothing; its entry in the `findings-waived` message just changes, e.g. `ocp4-stig-api-server-audit-log-maxsize=FAIL`.
 
 To stop scanning a rule, Red Hat documents [TailoredProfile](https://docs.redhat.com/en/documentation/openshift_container_platform/latest/html/security_and_compliance/compliance-operator#compliance-tailored-profiles_compliance-tailor) `disableRules`. It removes the evidence, and it isn't part of this element.
+
+## Manual checks
+
+Some rules have no automated check. The operator reports them as `MANUAL` (Red Hat: the rule "does not have a way to automatically assess the success or failure and must be checked manually"), with the steps in the result's `instructions` field. A STIG scan has about 14: 12 in `ocp4-stig` (RBAC, SCC and alerting rules) and `partition-for-var-log-audit` for each node role in `rhcos4-stig`. They aren't findings, so by default nothing tracks whether anyone did them.
+
+Turn on `findings-manual` to report each one until someone records a review:
+
+```yaml
+stack:
+  compliance:
+    policies:
+      findings:
+        templates:
+          manual:
+            enabled: true
+    config:
+      reviews:
+        rbac-least-privilege: # (1)!
+          by: "J. Doe, ISSO" # (2)!
+          expires: 2027-06-01 # (3)!
+          reason: "Quarterly RBAC export reviewed, no excess cluster-admin. SEC-1234"
+```
+
+1.  The rule name, as for [waivers](#waivers).
+2.  Who is accountable for the review. The commit author is whoever typed it, so name the person who signed off.
+3.  The review counts until 00:00 UTC on this date. Then the rule is reported again until someone reviews it again and moves the date. There is no maximum; one year is a common limit.
+
+Work through it:
+
+1.  `findings-manual` lists the result names to review. Read each one's steps: `oc get ccr -n openshift-compliance <result> -o jsonpath='{.instructions}'`.
+2.  Do the check, then add the rule to `config.reviews` in the layer for the clusters it covers.
+3.  Once merged, the result shows in the template as compliant (`found as specified`), so the list still holds every `MANUAL` result, reviewed or not.
+
+What the template does with each result:
+
+| Result | `findings-manual` |
+|---|---|
+| `MANUAL`, no review, a waiver only, or `expires` today or earlier | NonCompliant: `compliancecheckresults [<names>] found` |
+| `MANUAL`, `expires` later than today | Compliant row |
+| `INCONSISTENT` where a node reported `MANUAL` | As `MANUAL` |
+| `FAIL`, or `INCONSISTENT` with only failing nodes | Not here. It is a finding in `-high`, `-medium` or `-low`, and a review doesn't clear it. A waiver does |
+| `PASS` or `NOT-APPLICABLE` | Not here. A review of it does nothing; drop the entry |
+
+The template has no custom message: ACM's default names the results, and a custom one can't read them while the template polls. Who reviewed each rule, until when and why are printed as comments at the top of the template, so a reader with only ACM access sees them in the Policy's YAML.
+
+| You set | Result |
+|---|---|
+| A result name (starts `ocp4-` or `rhcos4-`) | Render fails: `stack.compliance.config.reviews.<name> is a result name: use its compliance.openshift.io/rule annotation` |
+| A missing or blank `by` or `reason` | Render fails: `... reviews.<rule>.by is required` |
+| `expires` missing, or not a real `YYYY-MM-DD` date | Render fails: `... reviews.<rule>.expires must be a date, YYYY-MM-DD` |
+| A key other than `by`, `expires` and `reason` | Render fails: `... reviews.<rule>.<key> is unknown` |
+| `{{`, `}}` or a line break in `by` or `reason` | Render fails. They are printed into an ACM template |
+| `expires` in the past | Renders, and the rule shows NonCompliant. A date passing never breaks a render |
+| A misspelt rule name | The real rule stays NonCompliant |
+| `null` in a later layer | Removes the review for the clusters reading that layer |
+| `reviews` with the template off | Still checked at render. Nothing reads it |
+
+!!! note "Reviews and waivers"
+    A waiver accepts a `FAIL` and has no owner or expiry. A review records that a person did a check the operator can't, and it expires. A rule can be `MANUAL` in one scan and `FAIL` in another, for example after a content update adds a check, so each only clears its own status.
+
+A `FAIL` with no automated fix also needs a person, but it is already a finding. To list those: `oc get ccr -n openshift-compliance -l 'compliance.openshift.io/check-status=FAIL,!compliance.openshift.io/automated-remediation'`.
 
 ## Remediations
 

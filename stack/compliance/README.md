@@ -19,6 +19,7 @@ Shipped with `enabled: false`. Turn one on in a values layer.
 
 | Entry | Description | Turn on with |
 |---|---|---|
+| template `findings-manual` | MANUAL results without a current review | `policies.findings.templates.manual.enabled: true` |
 | Policy [`remediate`](#policy-remediate) | Apply the configured compliance remediations | `policies.remediate.enabled: true` |
 
 ## Settings
@@ -36,6 +37,7 @@ Under `stack.compliance.config`. Maps merge across layers; lists are replaced wh
 | `rawResultStorage.storageClass` | StorageClass for raw results. Omit to use the cluster default. | `''` |
 | `remediations` | ComplianceRemediation name: true to apply, false to revert (not every type reverts; see the guide). Removing an entry leaves it applied and reports it as drift. List only the base name of a -1, -2 family. | `{}` |
 | `waivers` | Accepted findings. Rule name (the compliance.openshift.io/rule annotation): reason. | `{}` |
+| `reviews` | Manual checks a person did, read by template findings-manual only. Rule name (the compliance.openshift.io/rule annotation): {by, expires, reason}, all required. by is who is accountable, expires a YYYY-MM-DD date from which, at 00:00 UTC, the rule is reported again, reason what was checked (evidence or ticket). Clears MANUAL results only; a FAIL needs a waiver. | `{}` |
 
 ## Operators
 
@@ -60,6 +62,7 @@ Standards: NIST SP 800-53, DISA STIG. Controls: CA-2 Control Assessments, CA-7 C
 | `findings-drift` | inform (always) | high | [drift](converters/findings/drift.yaml) | Applied remediations not declared in git |
 | `findings-high` | inform (always) | high | [_findings](converters/findings/_findings.yaml) (mustnothave) | Findings, high severity |
 | `findings-low` | inform (always) | low | [_findings](converters/findings/_findings.yaml) (mustnothave) | Findings, low severity |
+| `findings-manual` (off) | inform (always) | medium | [manual](converters/findings/manual.yaml) | MANUAL results without a current review |
 | `findings-medium` | inform (always) | medium | [_findings](converters/findings/_findings.yaml) (mustnothave) | Findings, medium severity |
 | `findings-scan-state` | inform (always) | high | [scan-state](converters/findings/scan-state.yaml) | Scan results exist, are current, and the last scan did not fail |
 | `findings-waived` | inform (always) | low | [waived](converters/findings/waived.yaml) | Results of waived rules, with their current status |

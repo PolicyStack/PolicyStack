@@ -33,19 +33,16 @@ func release(commit string) (*semver.Version, bool) {
 	return v, err == nil
 }
 
-// frameworkMajor returns the major of the framework release an answers file records.
-func frameworkMajor(data []byte) (string, uint64, bool) {
+// frameworkRelease returns the framework release an answers file records, its tag and version.
+func frameworkRelease(data []byte) (string, *semver.Version, bool) {
 	var a struct {
 		Commit string `yaml:"_commit"`
 	}
 	if yaml.Unmarshal(data, &a) != nil {
-		return "", 0, false
+		return "", nil, false
 	}
 	v, ok := release(a.Commit)
-	if !ok {
-		return a.Commit, 0, false
-	}
-	return a.Commit, v.Major(), true
+	return a.Commit, v, ok
 }
 
 // AnswersCheck (POLICY061) checks the copier answers files: the root one must record a release

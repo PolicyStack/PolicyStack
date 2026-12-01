@@ -388,6 +388,7 @@ that needs the change raises its `^4.N.0` floor.
 | 4.1.0 | Fails the render when `policystack.libraryMajors`, which PolicyStack's install chart injects, is set and lacks the library's major |
 | 4.1.1 | Public API wording matches PolicyStack's compatibility rules. No output change |
 | 4.1.2 | Fails the render when `disableTemplating` is set on a raw list, which ACM would never evaluate |
+| 4.1.3 | The `libraryMajors` failure message points at `installRevision` instead of `helm upgrade`. No output change |
 
 ## Upgrading from 3.x
 

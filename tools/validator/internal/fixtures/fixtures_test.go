@@ -83,6 +83,7 @@ func TestLoadDir_hub(t *testing.T) {
 		files  map[string]string
 		hubs   map[string]string  // relative SourceFile -> Hub; unlisted files want ""
 		issues map[string][]Issue // relative SourceFile -> issues; unlisted files want none
+		pins   map[string]string  // relative SourceFile -> InstallRevision; unlisted files want ""
 	}{
 		{
 			name:  "hub names a hub file",
@@ -166,6 +167,16 @@ func TestLoadDir_hub(t *testing.T) {
 			},
 		},
 		{
+			name:  "hub file sets installRevision",
+			files: map[string]string{"hubs/acm-dc1.yaml": "revision: main\ninstallRevision: v2.0.0\n"},
+			pins:  map[string]string{"hubs/acm-dc1.yaml": "v2.0.0"},
+		},
+		{
+			name:   "spoke sets installRevision",
+			files:  map[string]string{"c1.yaml": "revision: main\ninstallRevision: v2.0.0\n"},
+			issues: map[string][]Issue{"c1.yaml": {{Line: 2, Message: "installRevision is allowed only in a hub file"}}},
+		},
+		{
 			// Import-only clusters keep whatever name ACM accepts.
 			name:  "import-only cluster name not checked",
 			files: map[string]string{"Prod_East.yaml": "revision: main\n"},
@@ -185,6 +196,12 @@ func TestLoadDir_hub(t *testing.T) {
 				}
 				if c.Hub != tt.hubs[rel] {
 					t.Errorf("%s: Hub = %q, want %q", rel, c.Hub, tt.hubs[rel])
+				}
+				if c.InstallRevision != tt.pins[rel] {
+					t.Errorf("%s: InstallRevision = %q, want %q", rel, c.InstallRevision, tt.pins[rel])
+				}
+				if isHub := strings.HasPrefix(rel, "hubs/"); c.IsHub != isHub {
+					t.Errorf("%s: IsHub = %t, want %t", rel, c.IsHub, isHub)
 				}
 				want := tt.issues[rel]
 				if len(c.Issues) != len(want) {
@@ -214,31 +231,34 @@ func TestLoadDir_testdata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []struct{ name, hub, state string }{
-		{"bm-ha", "acm-dc1", ""},
-		{"hcp-agent", "acm-dc1", ""},
-		{"hcp-kubevirt", "acm-dc1", ""},
-		{"hcp-retired", "acm-dc1", "absent"},
-		{"hive-aws", "acm-dc1", ""},
-		{"hive-retired", "acm-dc1", "absent"},
-		{"hive-vsphere", "acm-dc1", ""},
-		{"name-budget-30-characters-long", "", ""},
-		{"nonprod-west-1", "", ""},
-		{"prod-east-1", "", ""},
-		{"profile-platform", "", ""},
-		{"sno-edge", "acm-dc1", ""},
-		{"sno-retired", "acm-dc1", "absent"},
-		{"topo-compact", "", ""},
-		{"topo-standard", "", ""},
-		{"acm-dc1", "", ""},
-		{"hub-sno", "", ""},
+	want := []struct {
+		name, hub, state, install string
+		isHub                     bool
+	}{
+		{name: "bm-ha", hub: "acm-dc1"},
+		{name: "hcp-agent", hub: "acm-dc1"},
+		{name: "hcp-kubevirt", hub: "acm-dc1"},
+		{name: "hcp-retired", hub: "acm-dc1", state: "absent"},
+		{name: "hive-aws", hub: "acm-dc1"},
+		{name: "hive-retired", hub: "acm-dc1", state: "absent"},
+		{name: "hive-vsphere", hub: "acm-dc1"},
+		{name: "name-budget-30-characters-long"},
+		{name: "nonprod-west-1"},
+		{name: "prod-east-1"},
+		{name: "profile-platform"},
+		{name: "sno-edge", hub: "acm-dc1"},
+		{name: "sno-retired", hub: "acm-dc1", state: "absent"},
+		{name: "topo-compact"},
+		{name: "topo-standard"},
+		{name: "acm-dc1", isHub: true},
+		{name: "hub-sno", install: "main", isHub: true},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %d clusters, want %d", len(got), len(want))
 	}
 	for i, c := range got {
 		w := want[i]
-		if c.Name != w.name || c.Hub != w.hub || c.State != w.state ||
+		if c.Name != w.name || c.Hub != w.hub || c.State != w.state || c.InstallRevision != w.install || c.IsHub != w.isHub ||
 			len(c.Issues) != 0 || c.Revision != "main" || len(c.ValueFiles) == 0 {
 			t.Errorf("unexpected fixture %+v", c)
 		}
@@ -254,6 +274,7 @@ func TestParse(t *testing.T) {
 		hub, state string
 		version    string
 		channel    string
+		install    string  // installRevision
 		issues     []Issue // Message is a substring of the actual message
 	}{
 		{
@@ -308,13 +329,13 @@ func TestParse(t *testing.T) {
 			name:     "unknown key",
 			in:       "revision: main\nlabels:\n  a: b\n",
 			revision: "main",
-			issues:   []Issue{{Line: 2, Message: "unknown key labels: only revision, valueFiles, hub, state, version, channel and install are allowed"}},
+			issues:   []Issue{{Line: 2, Message: "unknown key labels: only revision, valueFiles, hub, state, version, channel, install and installRevision are allowed"}},
 		},
 		{
 			name:     "old config key",
 			in:       "revision: main\nconfig:\n  environment.10: prod\n",
 			revision: "main",
-			issues:   []Issue{{Line: 2, Message: "unknown key config: only revision, valueFiles, hub, state, version, channel and install are allowed"}},
+			issues:   []Issue{{Line: 2, Message: "unknown key config: only revision, valueFiles, hub, state, version, channel, install and installRevision are allowed"}},
 		},
 		{
 			name: "misspelt revision",
@@ -422,6 +443,15 @@ func TestParse(t *testing.T) {
 			revision: "main",
 			issues:   []Issue{{Line: 2, Message: "channel is read by Argo CD as 4.2 (float64)"}},
 		},
+		{name: "installRevision", in: "revision: main\ninstallRevision: v2.0.0\n", revision: "main", install: "v2.0.0"},
+		{
+			name:     "numeric installRevision",
+			in:       "revision: main\ninstallRevision: 2.0\n",
+			revision: "main",
+			issues:   []Issue{{Line: 2, Message: "installRevision is read by Argo CD as 2 (float64), not a string"}},
+		},
+		{name: "empty installRevision", in: "revision: main\ninstallRevision: \"\"\n", revision: "main", issues: []Issue{{Line: 2, Message: "installRevision is empty"}}},
+		{name: "null installRevision", in: "revision: main\ninstallRevision:\n", revision: "main", issues: []Issue{{Line: 2, Message: "installRevision has no value"}}},
 		{
 			name:     "install.version",
 			in:       "revision: main\nhub: acm-dc1\ninstall:\n  version: 4.20.8\n",
@@ -552,6 +582,9 @@ func TestParse(t *testing.T) {
 			}
 			if c.Version != tt.version || c.Channel != tt.channel {
 				t.Errorf("Version, Channel = %q, %q, want %q, %q", c.Version, c.Channel, tt.version, tt.channel)
+			}
+			if c.InstallRevision != tt.install {
+				t.Errorf("InstallRevision = %q, want %q", c.InstallRevision, tt.install)
 			}
 			if len(c.Issues) != len(tt.issues) {
 				t.Fatalf("got %d issues, want %d: %+v", len(c.Issues), len(tt.issues), c.Issues)

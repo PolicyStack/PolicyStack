@@ -32,7 +32,7 @@ Upstream ships no live fleet files; your repository adds them. Working examples 
       - platforms/kubevirt.yaml # (3)!
     ```
 
-    1.  Names the hub that builds this cluster by its `hubName`, the name the hub got at install (`helm install ... --set hubName=acm-dc1`) ([Cluster lifecycle](../concepts/lifecycle.md)). CI requires `fleet/hubs/acm-dc1.yaml` to exist, so a typo here can't leave the cluster with no hub to build or destroy it.
+    1.  Names the hub that builds this cluster by its `hubName`, the name the hub got at install (`--set-string hubName=acm-dc1` on the bootstrap command) ([Cluster lifecycle](../concepts/lifecycle.md)). CI requires `fleet/hubs/acm-dc1.yaml` to exist, so a typo here can't leave the cluster with no hub to build or destroy it.
     2.  Required with `hub`: it is the release the hub installs.
     3.  Sets `install` (platform KubeVirt, two workers) for every cluster that lists it. A fleet file's own `install` is merged over it ([Install keys](lifecycle.md#install-keys)).
 
@@ -40,16 +40,18 @@ Upstream ships no live fleet files; your repository adds them. Working examples 
 
     ```yaml
     # fleet/hubs/acm-dc1.yaml
-    revision: main
-    valueFiles: # (1)!
+    revision: hubs-2026-12
+    installRevision: hubs-2026-12 # (1)!
+    valueFiles: # (2)!
       - environments/prod.yaml
       - datacenters/dc1.yaml
       - platforms/baremetal.yaml
-      - acm/acm-dc1.yaml # (2)!
+      - acm/acm-dc1.yaml # (3)!
     ```
 
-    1.  The hub is a cluster like any other: every element these layers enable, at the action they set, runs on the hub too.
-    2.  Settings for the hub's own `acm` and `gitops` elements ([Hand the operators to PolicyStack](../guides/operators.md#hand-the-operators-to-policystack)). Listed last, so only `values/clusters/acm-dc1.yaml` overrides it. Hubs in one datacenter, such as an active hub and its DR hub, can list the same file.
+    1.  Optional. Pins the `install/` this hub runs to a tag or SHA of your repository; leave it out to follow the default branch. A hub that pins it pins its own `revision` too ([Hub file](#hub-file)).
+    2.  The hub is a cluster like any other: every element these layers enable, at the action they set, runs on the hub too.
+    3.  Settings for the hub's own `acm` and `gitops` elements ([Hand the operators to PolicyStack](../guides/operators.md#hand-the-operators-to-policystack)). Listed last, so only `values/clusters/acm-dc1.yaml` overrides it. Hubs in one datacenter, such as an active hub and its DR hub, can list the same file.
 
 ## File name
 
@@ -57,7 +59,7 @@ Upstream ships no live fleet files; your repository adds them. Working examples 
 
 ## Keys
 
-Two ApplicationSets on the hub read fleet files ([ApplicationSets](../concepts/architecture.md)). `policystack` creates the element Applications that configure a running cluster and reads `revision`, `valueFiles`, `version` and `channel`. `policystack-lifecycle` builds and destroys clusters and reads every key, but only in files that set `hub`.
+Two ApplicationSets on the hub read fleet files ([ApplicationSets](../concepts/architecture.md)). `policystack` creates the element Applications that configure a running cluster and reads `revision`, `valueFiles`, `version` and `channel`. `policystack-lifecycle` builds and destroys clusters and reads every key, but only in files that set `hub`. The pointer, `policystack-install`, reads only `installRevision`, and only in the hub's own file ([Install chart](install.md)).
 
 | Key | Required | Effect |
 |---|---|---|
@@ -68,6 +70,7 @@ Two ApplicationSets on the hub read fleet files ([ApplicationSets](../concepts/a
 | `install` | No | What to build: engine, platform, nodes ([Install keys](lifecycle.md#install-keys)). Values layers can set `install` too, for keys shared by many clusters; the fleet file's `install` is applied above all of them. Elements ignore it. Requires `hub`. |
 | `version` | With `hub` | OpenShift release, `x.y.z`. With `hub` it picks the release the hub installs; leaving it out fails the `lifecycle-<cluster>` render with `version is required`. After install, and on every imported cluster or hub, a release newer than the running one starts an upgrade: the hub upgrades HyperShift-built clusters, the `upgrade` element every other cluster, including those built by `hive` or `siteconfig` ([OpenShift upgrades](../guides/upgrades.md)). |
 | `channel` | No | Update channel. On HyperShift-built clusters the hub sets HostedCluster `spec.channel`; everywhere else the `upgrade` element enforces ClusterVersion `spec.channel`. Unset, the cluster's channel is left alone. |
+| `installRevision` | No, hub files only | Tag, SHA or protected branch of your repository at which Application `policystack` syncs `install/` on this hub. Absent: HEAD of the default branch ([Hub file](#hub-file)). |
 
 `version` and `channel` are accepted only in fleet files; POLICY034 rejects them in a values layer. That way the clusters a merge upgrades are exactly the fleet files it changes, each one listed in the PR's [Render Diff](ci.md#render-diff).
 
@@ -81,14 +84,14 @@ POLICY050 checks every fleet file before merge, in your repository's CI and in `
 - an unquoted value Argo CD would read as a number or boolean ([Quote numbers and booleans](#quote-numbers-and-booleans));
 - a `valueFiles` entry that is null, listed twice, or not a file under `values/`;
 - a `version` that is not `x.y.z`, or `install.version` (use the top-level `version`);
-- an empty `hub`, `version` or `channel`;
+- an empty `hub`, `version`, `channel` or `installRevision`;
 - a `hub` with no `fleet/hubs/<hub>.yaml`, or a `hub` that names the cluster itself;
 - `state` other than `present` or `absent`, or an `install` that is not a map;
 - `state` or `install` without `hub`;
-- `hub`, `state` or `install` in a hub file;
+- `hub`, `state` or `install` in a hub file, or `installRevision` in any other fleet file;
 - a cluster with `hub` whose name is not a DNS label, since the hub names the HostedCluster after it.
 
-POLICY052 then checks the `revision` itself ([Revision](#revision)).
+POLICY052 then checks the `revision` itself ([Revision](#revision)), and each hub file's `installRevision`: it fails one that doesn't resolve, or whose commit has no `install/templates/install.yaml`, the pointer that reads it.
 
 ### Quote numbers and booleans
 
@@ -111,6 +114,8 @@ version: 4.20.8   # (3)!
 2.  The commit must contain `lifecycle/`, the chart that builds clusters. CI checks for `lifecycle/converters/_hypershift/`, present in every revision that can build clusters, whatever the engine.
 3.  The commit must contain the `upgrade` element (`stack/upgrade`). It ships enabled. If a layer sets `stack.upgrade.enabled: false`, `version` and `channel` do nothing on any cluster except HyperShift-built ones, whose upgrades the hub runs.
 
+POLICY052 also fails a `revision` on a newer framework release than the `install/` of the hub that renders it, read from `.copier-answers.yml` at each commit ([Hub and revision skew](compatibility.md#hub-and-revision-skew)). A hub file renders on its own hub, a file with `hub` on that hub, and an imported cluster's file on any hub whose `install/` can render it, because CI can't tell which hub imports it.
+
 Two rules read oddly at first:
 
 - **A pin to the PR's base branch is checked against the merge commit.** In a PR to `main`, `revision: main` resolves to what `main` will be after the merge. A PR that adds both a fleet file and the values it lists therefore passes.
@@ -128,7 +133,11 @@ oc get applicationset policystack policystack-lifecycle -n openshift-gitops \
 
 ## Hub file
 
-A hub reads `fleet/hubs/<hubName>.yaml`, never `fleet/<cluster>.yaml`. It may not set `hub`, `state` or `install`: a hub cannot build itself, and `policystack-lifecycle` never reads `fleet/hubs/`.
+A hub reads `fleet/hubs/<hubName>.yaml`, never `fleet/<cluster>.yaml`. It may not set `hub`, `state` or `install`: a hub cannot build itself, and `policystack-lifecycle` never reads `fleet/hubs/`. Only a hub file may set `installRevision`.
+
+`installRevision` pins this hub's `install/`, the ApplicationSets and their objects, apart from `revision`, which pins what the hub's own elements render. Use a tag or SHA of your repository, or a protected branch; the pointer reads it at HEAD, so the change reaches the hub within minutes of the merge. Without it, the hub runs `install/` from the default branch and takes every `install/` change at the merge.
+
+For a canary, pin some hubs and move the pin by PR, one hub at a time ([Install chart](../guides/upgrading.md#install-chart)). A hub that pins `installRevision` must pin the clusters it renders to tags or SHAs too, its own `revision` included: POLICY052 fails a pin newer than the hub's `installRevision`, so a cluster on the default branch would fail every framework update PR.
 
 A managed hub imported into a Global Hub in default mode has no `local-cluster` of its own. The global hub's `policystack` ApplicationSet reads `fleet/hubs/<cluster>.yaml` for it, where `<cluster>` is the managed hub's ManagedCluster name on the global hub ([Global Hub](../guides/global-hub.md#layout)).
 

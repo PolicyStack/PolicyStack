@@ -127,11 +127,32 @@ A release commit carries only its `vX.Y.Z` tag. copier records whatever `git des
 names, so the launcher refuses a release whose commit has a second tag. One release-please package
 keeps it that way.
 
-A release that renames or moves a values key can ship an upgrade step, and a release found broken
-after it shipped is listed in `upgrades/blocked.yaml` on `main`, so the next release blocks it
-([Upgrade steps](reference/launcher.md#upgrade-steps), [Blocked releases](reference/launcher.md#blocked-releases)).
-Changes to the launcher itself go in `tools/policystack` with its tests; `uv lock` after changing
-`pyproject.toml`.
+A release found broken after it shipped is listed in `upgrades/blocked.yaml` on `main`, so the
+next release blocks it ([Blocked releases](reference/launcher.md#blocked-releases)). Changes to the
+launcher itself go in `tools/policystack` with its tests; `uv lock` after changing `pyproject.toml`.
+
+### Upgrade steps
+
+An upgrade step is a file in `upgrades/` that the launcher shows, and may apply, when an adopter
+updates past the release that first ships it ([Upgrade steps](reference/launcher.md#upgrade-steps)).
+It stays upstream: copier never copies `upgrades/`, and the launcher reads it from the release tags.
+Add one in the same PR as the change that needs it:
+
+| The change | The step |
+|---|---|
+| Renames or moves a values or fleet key | `ops` that rewrite it, plus `manual` for files the launcher can't rewrite |
+| Needs something done by hand that Git can't do, such as a command on each hub | No `ops`, only `manual` with the exact commands |
+| The next release only works once that is done | Add `stop: true`, so updates must land on this release first ([Required stops](reference/launcher.md#required-stops)) |
+
+A change adopters don't act on, such as a new optional key or a fix, needs no step.
+
+- **Name** it `YYYY-MM-DD-<topic>.yaml`, dated the day the PR merges. Steps run in file-name order.
+- **Never rename or delete a shipped step.** The launcher matches steps by file name across
+  releases: a renamed step counts as new, so it runs again and, with `stop: true`, makes a second
+  release a stop. A deleted one is skipped by anyone who updates past it.
+- **Keep `summary` to one line.** `test_shipped_steps` in `tools/policystack/tests/test_steps.py`
+  checks every file in `upgrades/` for known keys, a one-line summary, and `manual` on a step
+  without `ops`.
 
 A new element needs no release setup. `tools/create-element.sh` adds copier's answers template, and
 the element ships in the next release.
@@ -188,9 +209,10 @@ A library change is one PR:
 A major moves every floor to `^5.0.0` in that same PR, with the element and values changes it needs,
 and is a breaking change (`!`). It also adds `5` to the list in `install/templates/_helpers.tpl`,
 keeping `4`. Both ApplicationSets pass that list to every Application as `policystack.libraryMajors`,
-and policy-library fails the render of a revision whose library major the hub's install chart doesn't
-list. A cluster pinned to a 4.x revision keeps rendering on a hub upgraded to the new install chart,
-and a cluster moved to 5.x fails, naming the fix, on a hub that hasn't been upgraded.
+and policy-library fails the render of a revision whose library major the `install/` at the hub's
+`installRevision` doesn't list. A cluster pinned to a 4.x revision keeps rendering on a hub whose
+`installRevision` has the new list, and a cluster moved to 5.x fails, naming the fix, on a hub whose
+`installRevision` doesn't.
 `TestTemplatePatch` fails when the list lacks the major in `lib/policy-library/Chart.yaml`.
 To roll back, revert the PR; fleet revisions from before it keep
 rendering the library they had.

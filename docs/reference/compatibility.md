@@ -13,7 +13,7 @@ number it carries and what upstream promises about it.
 
 | Tier | Paths | Version | Promise |
 |---|---|---|---|
-| Framework | `install/`, `lifecycle/`, `lib/`, `tools/`, `upgrades/`, the copied workflows and hooks, the root `values.yaml`, plus the surfaces in [Public API](#public-api) | `vX.Y.Z`, recorded in `/.copier-answers.yml` | A breaking change is a framework major, except where [Maturity](#maturity) lets a preview lifecycle engine change in a minor. You MUST NOT modify these paths: every framework update has to merge your edits, and a modified framework is not supported. |
+| Framework | `install/`, `lifecycle/`, `lib/`, `tools/`, the copied workflows and hooks, the root `values.yaml`, plus the surfaces in [Public API](#public-api) | `vX.Y.Z`, recorded in `/.copier-answers.yml` | A breaking change is a framework major, except where [Maturity](#maturity) lets a preview lifecycle engine change in a minor. You MUST NOT modify these paths: every framework update has to merge your edits, and a modified framework is not supported. |
 | Stable element | Each `stack/<element>` whose `Chart.yaml` sets `policystk.io/stability: stable` (`acm`, `gitops`, `upgrade`), unmodified | `vX.Y.Z`, the release it was copied from, recorded in `stack/<element>/.copier-answers.yml` | A breaking change is a framework major ([Element stability](#element-stability)). |
 | Preview element | Every other upstream element, `policystk.io/stability: preview` | Same | A framework minor MAY change values keys, Policy names or output, except the Policy names in [Public API](#public-api) item 10. The release notes say how. |
 | Yours | `fleet/`, `values/`, `.github/CODEOWNERS`, `README.md`, `.gitleaksignore`, and every element you modified, ejected or wrote | Yours | None. Upstream never writes these after the first copy, with one exception: `mise run update` applies upstream's [upgrade steps](launcher.md#upgrade-steps) to `values/` and `fleet/`, as a separate commit on the update branch that you review before merging. |
@@ -40,17 +40,22 @@ Within a framework major these change only by addition, except where an item say
 key, value, name or behaviour listed here is never removed, renamed or given a new meaning before
 the next major.
 
-1.  **Install chart.** The values `gitRepo`, `hubName` and `policyNamespace`, the release name
-    `policystack` in `openshift-gitops`, and the names of the objects it creates
-    ([Install chart](install.md)).
+1.  **Install chart.** The values `gitRepo`, `hubName` and `policyNamespace`; the bootstrap
+    command, `helm template policystack ./install --show-only templates/install.yaml
+    --set-string hubName=<hub> --set-string gitRepo=<url> | oc apply -f -`, preceded by the
+    foreground delete of `policystack-install`; ApplicationSet `policystack-install` and
+    Application `policystack` in `openshift-gitops`; and the names of the objects they create
+    ([Install chart](install.md)). There is no Helm release. `gitRepo` and `hubName` are fixed at
+    bootstrap and change only by rerunning it.
 2.  **Values the ApplicationSets inject.** `version`, `channel`, `selector` and
     `policystack.libraryMajors` into every Application; `hub`, `state` and `install` into
     lifecycle Applications ([Order](../concepts/values.md#order)).
 3.  **Values cascade.** The element's `values.yaml`, the root `values.yaml`, each `valueFiles`
     entry, then `values/clusters/<cluster>.yaml`, in that order. A missing file is skipped.
 4.  **Fleet files.** `fleet/<cluster>.yaml` and `fleet/hubs/<hubName>.yaml`, with the keys
-    `revision`, `valueFiles`, `hub`, `state`, `install`, `version` and `channel`
-    ([Fleet files](fleet.md)). The top-level key `apiVersion` is reserved; a file without it is v1.
+    `revision`, `valueFiles`, `hub`, `state`, `install`, `version` and `channel`, and
+    `installRevision` in hub files only ([Fleet files](fleet.md)). The top-level key `apiVersion`
+    is reserved; a file without it is v1.
 5.  **Values schema.** The top-level keys `stack`, `global`, `placement`, `install` and
     `policyNamespace`, and every key policy-library's schema accepts under `stack.<element>`
     ([policy-library reference](https://github.com/PolicyStack/PolicyStack/blob/main/lib/policy-library/README.md#reference)).
@@ -184,14 +189,17 @@ to a new library major when you take the framework major that ships it.
 
 ## Hub and revision skew
 
-A hub runs one install chart, upgraded by hand, and renders every cluster at the revision its
-fleet file pins. Those revisions can be on older framework releases than the hub.
+A hub runs `install/` at its hub file's `installRevision` (HEAD of the default branch without
+one), synced by Application `policystack`, and renders every cluster at the revision its fleet
+file pins. Those revisions can be on older framework releases than the hub.
 
-- **Same major:** a hub on `X.Y` renders every revision from `X.0` to `X.Y`. Upgrade the hub before
-  moving any pin to a newer release: an element from that release may read a value only the newer
-  install chart injects.
+- **Same major:** a hub whose `installRevision` is on `X.Y` renders every revision from `X.0` to
+  `X.Y`. Move a hub's `installRevision` before moving any pin it renders to a newer release: an
+  element from that release may read a value only the newer install chart injects. POLICY052 fails
+  the PR otherwise.
 - **Across majors:** a hub on `N` renders revisions on `N` and on the latest `N-1` release. Move every
-  pin to the latest `N-1` release, upgrade the hubs to `N`, then move pins to `N`.
+  pin to the latest `N-1` release, move the hubs to `N` (at the merge for hubs without
+  `installRevision`, by moving it for the rest), then move pins to `N`.
 
 The order and commands: [Framework updates](../guides/upgrading.md#framework-updates).
 
@@ -304,7 +312,9 @@ a minor once its build, upgrade, scale and destroy paths have been checked on li
 |---|---|
 | An element gets the library it needs | Helm's `^4.N.0` constraint on the `file://` dependency. Helm's error is generic (`can't get a valid version for 1 subchart(s)`); POLICY060 names the fix |
 | The library version moves with every library change | `ct lint --check-version-increment` in upstream CI. It checks that `version` rose, not by how much: the `lib/tests` snapshot diff and review decide patch, minor or major |
-| Fleet pins stay inside the skew window | POLICY052 reads `/.copier-answers.yml` at each `revision`: newer than the branch's major, or more than one major older, fails. Yours to check: that an N-1 pin is the latest N-1 release, and that hubs are upgraded before pins move |
+| Fleet pins stay inside the skew window | POLICY052 reads `/.copier-answers.yml` at each `revision` and at each hub's `installRevision` (HEAD without one): a pin newer than the install of a hub that renders it, or more than one major older, fails. Yours to check: that an N-1 pin is the latest N-1 release |
+| A hub's install revision is usable | POLICY050: `installRevision` only in hub files, as a non-empty string. POLICY052: it resolves, and its commit has `install/templates/install.yaml` |
+| The pointer can't delete or skip PolicyStack | POLICY071: the pointer keeps `preserveResourcesOnDeletion` and a generator on `fleet/hubs/<hubName>.yaml` at HEAD of `gitRepo`; its Application, evaluated for each hub file, is `policystack` with path `install`, `targetRevision` the `installRevision` or HEAD, repoURL `gitRepo`, release `policystack`, self-heal on, prune off, no finalizer, no server-side apply, a positive `retry.limit` and `valuesObject` of `gitRepo` and `hubName` only; ApplicationSets `policystack` and `policystack-lifecycle` exist and generate the Application names and injected values the validator renders; every `install/` object has `Prune=false,Delete=false`; the backup label |
 | A hub never renders a library major it wasn't built for | The install chart injects `policystack.libraryMajors`; policy-library fails the render when its own major isn't listed |
 | Answers files say what was copied | POLICY061: every `_commit` is a `vX.Y.Z` tag, each element's names its own directory, and no element's is newer than the root's or on another major |
 | Stability is `stable` or `preview` | `tools/doc-generator.py`, run by the `element-readmes` hook, fails on any other value. It skips elements with a `.copier-answers.yml`, so in your repository it checks only elements you wrote or ejected |
@@ -324,7 +334,7 @@ PolicyStack.
 
 | PolicyStack | OpenShift | ACM | OpenShift GitOps | Helm |
 |---|---|---|---|---|
-| 1.x | 4.20 or later | 2.16 or later | 1.18 or later (Argo CD 3.1) | 3.18.4, as bundled in GitOps 1.18. Helm 4 is tested, advisory |
+| 2.x | 4.20 or later | 2.16 or later | 1.18 or later (Argo CD 3.1) | 3.18.4, as bundled in GitOps 1.18, which also renders `install/` on the hub. Helm 4 is tested, advisory |
 
 On the workstation that runs the [launcher](launcher.md#requirements): git 2.43 or later, make, and
 mise, which installs the Python (3.14) and uv that `mise.toml` pins.

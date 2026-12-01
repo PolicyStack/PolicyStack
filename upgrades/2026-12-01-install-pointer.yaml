@@ -1,0 +1,12 @@
+summary: hubs replace the Helm release policystack with the install pointer, ApplicationSet policystack-install
+stop: true
+manual: |
+  Ignore any "hub chart changed" helm upgrade note. After merging this update, on every hub:
+    helm get values policystack -n openshift-gitops       # note hubName and gitRepo
+    oc get applications.argoproj.io policystack -n openshift-gitops   # must not exist
+    oc delete applicationset policystack-install -n openshift-gitops --cascade=foreground --ignore-not-found
+    helm template policystack ./install --show-only templates/install.yaml \
+      --set-string hubName=<hub> --set-string gitRepo=<url> | oc apply -f -
+    oc get applications.argoproj.io policystack -n openshift-gitops   # wait for Synced
+    helm uninstall policystack -n openshift-gitops
+  helm.sh/resource-policy: keep means helm uninstall deletes only the release record.

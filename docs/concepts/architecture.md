@@ -19,10 +19,11 @@ PolicyStack uses four generator types:
 
 A `selector` on a generator drops parameter sets that do not match, like a label selector on the parameters.
 
-`helm install` of the [install chart](../reference/install.md) creates two ApplicationSets in `openshift-gitops`:
+The bootstrap command applies one ApplicationSet, the pointer `policystack-install`. It reads the hub's own fleet file and generates Application `policystack`, which syncs the [install chart](../reference/install.md) and creates two more ApplicationSets in `openshift-gitops`:
 
 | ApplicationSet | Creates | Who needs it |
 |---|---|---|
+| `policystack-install` | Application `policystack`, which syncs `install/` at the hub file's `installRevision`, the default branch without one. | Everyone. Applied once per hub by the bootstrap command ([Install PolicyStack](../start/install.md#install-policystack)). |
 | `policystack` | One Application per element per cluster: Day-2 configuration of clusters that already run. | Everyone |
 | `policystack-lifecycle` | One Application per cluster this hub builds, from fleet files with `hub: <hubName>` ([Cluster lifecycle](lifecycle.md)). | Only hubs that build clusters. Fleet files without `hub` never match it. |
 
@@ -291,6 +292,8 @@ Your repository's CI renders every element for every fleet file and checks every
 
 Both ApplicationSets set `preserveResourcesOnDeletion: false`, so each Application gets Argo CD's resources finalizer and deleting it deletes its Policies, Placement and PlacementBinding from `pstack`. Applications are deleted when their generator stops producing them, for example when a fleet file is deleted ([What deletes an Application](removal.md#what-deletes-an-application)). ACM then removes the policies from the cluster; what they created stays unless a template prunes ([What happens on the managed cluster](removal.md#what-happens-on-the-managed-cluster)). No lifecycle template prunes, so deleting `lifecycle-<cluster>` leaves the cluster running, unmanaged ([Abandon](../guides/lifecycle.md#abandon)).
 
+The pointer is the opposite: `policystack-install` sets `preserveResourcesOnDeletion: true` and its Application `policystack` has no finalizer, so deleting either deletes nothing else ([Teardown](../reference/install.md#teardown)).
+
 Every Policy sets `copyPolicyMetadata: false`, so Argo CD never treats ACM's replicated copies as its own and never prunes them ([Removal and pruning](removal.md)).
 
 ## Render cache
@@ -303,7 +306,7 @@ A commit to `values/clusters/prod-east-1.yaml` therefore re-renders only prod-ea
 
 ## The hub
 
-ACM manages the hub as a ManagedCluster too, named `local-cluster` by default and labelled `local-cluster`. PolicyStack configures it like any cluster, with one difference: it is known by `hubName`, the name you give it at `helm install` ([Install chart](../reference/install.md)). The secret with the `local-cluster` label switches the generator to the hub's names:
+ACM manages the hub as a ManagedCluster too, named `local-cluster` by default and labelled `local-cluster`. PolicyStack configures it like any cluster, with one difference: it is known by `hubName`, the name you give it in the bootstrap command ([Install chart](../reference/install.md)). The secret with the `local-cluster` label switches the generator to the hub's names:
 
 | | Managed cluster | Hub |
 |---|---|---|
@@ -324,7 +327,7 @@ For the hub's compliance, run `oc get policies.policy.open-cluster-management.io
 
 Each hub only sees cluster secrets for the ManagedClusters it imports. `fleet/prod-east-1.yaml` therefore renders only on the hub that manages prod-east-1, and a lifecycle fleet file only on the hub its `hub` names. Every active hub needs its own `hubName`, because they all share the name `local-cluster`. Two active hubs with the same `hubName` both read `fleet/hubs/<hubName>.yaml` and both try to build every cluster whose fleet file names that hub.
 
-A DR hub is the exception: it does not run PolicyStack while passive, and at takeover it is installed with the `hubName` of the hub it replaces, so it reads the same hub file and adopts the restored clusters ([Hub disaster recovery](../guides/lifecycle.md#hub-disaster-recovery)).
+A DR hub is the exception: it does not run PolicyStack while passive, and at takeover the bootstrap command runs there with the `hubName` of the hub it replaces, so it reads the same hub file and adopts the restored clusters ([Hub disaster recovery](../guides/lifecycle.md#hub-disaster-recovery)).
 
 A managed hub imported into a Global Hub in `default` mode has no `local-cluster`. The Global Hub reads `fleet/hubs/<cluster>.yaml` for it and names its Applications `<element>-<cluster>`. Name its ManagedCluster after its `hubName` so both modes read the same file ([Global Hub](../guides/global-hub.md#import-modes)).
 
@@ -333,8 +336,8 @@ A managed hub imported into a Global Hub in `default` mode has no `local-cluster
 !!! warning
     The hub's Applications are renamed, so they and their Policies are deleted and recreated under the new name. Fleet files with `hub: <old>` stop matching; their `lifecycle-<cluster>` Applications are deleted and those clusters keep running, unmanaged, until the fleet files name the new hub.
 
-Check the current value with `helm get values policystack -n openshift-gitops`. To change it:
+Check the current value with `oc get applications.argoproj.io policystack -n openshift-gitops -o jsonpath='{.spec.source.helm.valuesObject.hubName}'`. To change it:
 
 1. Merge copies of `fleet/hubs/<old>.yaml` and `values/clusters/<old>.yaml` under the new name, and change `hub: <old>` to the new name in lifecycle fleet files.
-2. `helm upgrade policystack ./install -n openshift-gitops --reset-then-reuse-values --set hubName=<new>`.
-3. Delete the old files.
+2. Rerun the bootstrap command with `--set-string hubName=<new>` and the same `gitRepo` ([Install PolicyStack](../start/install.md#install-policystack)).
+3. Delete the old files. Deleting `fleet/hubs/<old>.yaml` before step 2 leaves the old pointer with no file, so it deletes Application `policystack` and nothing syncs `install/` until you rerun the bootstrap.

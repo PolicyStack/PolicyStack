@@ -1,8 +1,9 @@
 name: Render Diff
 
-# Comments a table of what each real cluster's rendered Policies gain, lose or change with this PR,
-# with a collapsed diff per cluster. Clusters come from fleet/ only; without fleet files, or when no
-# cluster's render changes, there is no comment. Not a gate. See docs/reference/ci.md#render-diff.
+# Comments a table of what each real cluster's rendered Policies, and each hub's install/ at its
+# installRevision, gain, lose or change with this PR, with a collapsed diff per cluster. Clusters
+# come from fleet/ only; without fleet files, or when no cluster's render changes, there is no
+# comment. Not a gate. See docs/reference/ci.md#render-diff.
 # The render job runs PR code with a read-only token. The comment job runs none and is skipped for
 # fork PRs, whose token is read-only; they get the render job's summary.
 on:
@@ -11,6 +12,7 @@ on:
       - 'stack/**'
       - 'lifecycle/**'
       - 'lib/**'
+      - 'install/**'
       - 'values/**'
       - 'values.yaml'
       - 'fleet/**'

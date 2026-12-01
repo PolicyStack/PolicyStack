@@ -69,7 +69,7 @@ gets a `note:` line in the summary:
 
 | Note | When |
 |---|---|
-| `note: the hub applies values/clusters/<name>.yaml at helm install, no PR` | `<name>` is the `--hub` name |
+| `note: the hub applies values/clusters/<name>.yaml at bootstrap, no PR` | `<name>` is the `--hub` name |
 | `note: values/clusters/<name>.yaml applies to <name> once fleet/<name>.yaml exists` | Any other `<name>`. With `--hub`, it adds `; POLICY052 warns until then`: `validate` runs once `fleet/` has a file |
 
 A failure or Ctrl-C before the commit removes `DIR`. After the commit it prints
@@ -79,13 +79,23 @@ A failure or Ctrl-C before the commit removes `DIR`. After the commit it prints
 | Step | Text |
 |---|---|
 | 1 | `cd DIR && mise trust && mise install` |
-| 2 | `git remote add origin <your repository URL> && git push -u origin main` |
-| 3 | `protect the repository:` and its URL |
-| 4 | `unless the hub already runs ACM, install the operators:` and its URL |
-| 5 | `private repository only, give Argo CD its secret:` and the URL of [Install PolicyStack](../start/install.md#install-policystack) |
-| 6 | `helm install policystack ./install -n openshift-gitops --set hubName=<hub> --set gitRepo=<your repository URL>`, with `<hub>` the `--hub` name if one was given |
-| 7 | Without a hub name only: `write fleet/hubs/<hub>.yaml:` and the URL of [Add the hub's fleet file](../start/install.md#add-the-hubs-fleet-file) |
+| 2 | Without a hub name only: `write fleet/hubs/<hub>.yaml and commit it:` and the URL of [Add the hub's fleet file](../start/install.md#add-the-hubs-fleet-file) |
+| 3 | `git remote add origin <your repository URL> && git push -u origin main` |
+| 4 | `protect the repository:` and its URL |
+| 5 | `unless the hub already runs ACM, install the operators:` and its URL |
+| 6 | `private repository only, give Argo CD its secret:` and the URL of [Install PolicyStack](../start/install.md#install-policystack) |
+| 7 | The two lines of the [bootstrap command](../start/install.md#install-policystack) joined into one with `&&`, as shown below |
 | Last | `enroll a cluster:` and the URL of [First cluster](../start/first-cluster.md) |
+
+The bootstrap step, with `<hub>` the `--hub` name if one was given:
+
+```text
+oc delete applicationset policystack-install -n openshift-gitops --cascade=foreground --ignore-not-found && helm template policystack ./install --show-only templates/install.yaml --set-string hubName=<hub> --set-string gitRepo=<your repository URL> | oc apply -f -
+```
+
+With a hub name, the hub's file is already in the first commit: step 2 is left out and the steps
+after it move up by one. The file comes before the push because the bootstrap reads it from the
+default branch and creates nothing until it is there.
 
 Each URL opens that section in the docs of the installed release,
 `https://policystk.io/<X.Y>/start/...`, with `<X.Y>` the release's major and minor; a prerelease
@@ -93,11 +103,11 @@ links `dev`.
 
 `--hub` is checked first, before anything is fetched or written. It must be a lowercase DNS label
 of at most 30 characters, the [naming budget](../concepts/policies.md#naming-limits), and not
-`null`, which `helm install --set hubName=null` reads as no value:
+`null`, which a fleet file reads as no value (`hubName: null`):
 
 ```text
 policystack: hub 'Hub-East': hubName is a lowercase DNS label of at most 30 characters (a-z, 0-9 and '-', starting and ending with a letter or digit)
-policystack: hub null: helm --set hubName=null reads as no value; pick another name
+policystack: hub null: `hubName: null` in a fleet file reads as no value; pick another name
 ```
 
 The prompt applies the same check as you type and strips spaces around the answer. `--hub` is
@@ -149,12 +159,11 @@ upgrade step rewrites its keys. Naming a subset that leaves one out is refused.
 
 The plan also lists pending [upgrade steps](#upgrade-steps) and the files they rewrite, unchanged
 elements, elements removed or added upstream, elements you wrote, missing hard dependencies, and
-these notes:
+this note:
 
 | Note | When |
 |---|---|
-| `hub chart changed: before merging, run on every hub from this branch: helm upgrade ...` | `install/` differs between your release and the target other than in the `version:` line of `install/Chart.yaml`, not counting `install/operators/`, which `install/.helmignore` leaves out of the chart `helm upgrade` applies. A release that changes only the version needs no `helm upgrade`. Launchers up to v1.1.0 print the note on every framework update ([Install chart](../guides/upgrading.md#install-chart)) |
-| `major release: follow docs/guides/upgrading.md#majors ...` | The target is a new major ([Majors](../guides/upgrading.md#majors)) |
+| `major release: follow docs/guides/upgrading.md#majors` | The target is a new major ([Majors](../guides/upgrading.md#majors)) |
 
 Refuses, before any change:
 
@@ -221,10 +230,12 @@ deletes the new one.
 ## Upgrade steps
 
 A release that renames or moves a values key can ship a step that rewrites your `values/` and
-`fleet/` on the update branch, as its own commit for you to review. Steps are framework files,
-`upgrades/<name>.yaml`, read at the target release. A step is pending when the target has it and
-your current release doesn't. Pending steps run in file-name order, all in memory, before anything
-is written. A release without `upgrades/` has no steps.
+`fleet/` on the update branch, as its own commit for you to review. A release that needs something
+done by hand, such as a command on each hub, ships a step with only `manual`, which the plan prints.
+Steps are upstream files, `upgrades/<name>.yaml`, read from the release tags; copier doesn't copy
+them into your repository. A step is pending when the target has it and your current release
+doesn't. Pending steps run in file-name order, all in memory, before anything is written. A release
+without `upgrades/` has no steps. When to write one: [Contributing](../contributing.md#upgrade-steps).
 
 ```yaml title="upgrades/2026-11-10-user-monitoring-retention.yaml"
 summary: user-monitoring config.prometheus.retention becomes config.prometheus.retentionTime
@@ -234,6 +245,17 @@ ops:
     to: retentionTime
 manual: |
   Rename stack.userMonitoring.config.prometheus.retention to retentionTime in the files listed.
+```
+
+A step with only `manual` changes no file. With `stop: true` the plan prints it as
+`before the next release:`, and the release that first ships it becomes a required stop:
+
+```yaml title="upgrades/2026-12-01-install-pointer.yaml"
+summary: hubs replace the Helm release policystack with the install pointer, ApplicationSet policystack-install
+stop: true
+manual: |
+  Ignore any "hub chart changed" helm upgrade note. After merging this update, on every hub:
+  ...
 ```
 
 | Key | Meaning |

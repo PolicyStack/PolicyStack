@@ -23,13 +23,7 @@ from .repo import ANSWERS, Refused, git
 URL = "https://github.com/PolicyStack/PolicyStack.git"
 DOCS = "https://policystk.io"
 CLUSTER_FILE = re.compile(r"values/clusters/([^/]+)\.yaml")
-HUB = (
-    "hub chart changed: before merging, run on every hub from this branch:\n"
-    "  helm upgrade policystack ./install -n openshift-gitops --reset-then-reuse-values"
-)
-MAJOR = (
-    "major release: follow docs/guides/upgrading.md#majors (every hub from this branch, then merge)"
-)
+MAJOR = "major release: follow docs/guides/upgrading.md#majors"
 OPTIONAL = "named only by policies that ship disabled; POLICY011 fails once a cluster enables one"
 # hubName: a lowercase DNS label within the naming budget (docs/concepts/policies.md#naming-limits)
 HUB_NAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?")
@@ -94,7 +88,7 @@ def _element_rows(elements: dict[str, cat.Element], names) -> list:
 def _bad_hub(name: str) -> str:
     """Why name can't be hubName, or "" if it can or is empty (no hub fleet file)."""
     if name == "null":
-        return "hub null: helm --set hubName=null reads as no value; pick another name"
+        return "hub null: `hubName: null` in a fleet file reads as no value; pick another name"
     if name and not HUB_NAME.fullmatch(name):
         return (
             f"hub {name!r}: hubName is a lowercase DNS label of at most 30 characters "
@@ -168,17 +162,20 @@ def _docs(tag: str) -> str:
 def _next(tag: str, dst: Path, hub: str) -> str:
     """The rest of docs/start/install.md, in its order."""
     page, url = _docs(tag), "<your repository URL>"
+    fleet = f"write fleet/hubs/<hub>.yaml and commit it: {page}install/#add-the-hubs-fleet-file"
     steps = [
         f"cd {dst} && mise trust && mise install",
+        *([] if hub else [fleet]),
         f"git remote add origin {url} && git push -u origin main",
         f"protect the repository: {page}install/#protect-the-repository",
         f"unless the hub already runs ACM, install the operators: {page}install/#install-the-operators",
         f"private repository only, give Argo CD its secret: {page}install/#install-policystack",
         (
-            f"helm install policystack ./install -n openshift-gitops "
-            f"--set hubName={hub or '<hub>'} --set gitRepo={url}"
+            "oc delete applicationset policystack-install -n openshift-gitops "
+            "--cascade=foreground --ignore-not-found && "
+            "helm template policystack ./install --show-only templates/install.yaml "
+            f"--set-string hubName={hub or '<hub>'} --set-string gitRepo={url} | oc apply -f -"
         ),
-        *([] if hub else [f"write fleet/hubs/<hub>.yaml: {page}install/#add-the-hubs-fleet-file"]),
         f"enroll a cluster: {page}first-cluster/",
     ]
     return "Next:\n" + "\n".join(f"  {i}. {step}" for i, step in enumerate(steps, 1))
@@ -241,7 +238,7 @@ def install(a) -> None:
         if not (m := CLUSTER_FILE.fullmatch(f)):
             continue
         if m[1] == a.hub:
-            print(f"  note: the hub applies {f} at helm install, no PR")
+            print(f"  note: the hub applies {f} at bootstrap, no PR")
         else:
             warns = "; POLICY052 warns until then" * bool(fleet)  # validate needs a fleet file
             print(f"  note: {f} applies to {m[1]} once fleet/{m[1]}.yaml exists{warns}")
@@ -408,12 +405,6 @@ def update(a) -> int:
         print("up to date: nothing changed upstream for the installed elements")
         return 0
     framework = repo.changes(mirror, current, tag, ".") if current != tag else []
-    hub = current != tag and repo.hub_changed(mirror, current, tag)
-    if resume and not hub:  # the framework commit this branch may already have
-        done = f"--grep=chore(policystack): update framework to {tag}"
-        log = ("log", "-1", "--format=%H", "-F", done, "--", "install/")
-        if c := git(*log, cwd=root).strip():
-            hub = repo.hub_changed(root, f"{c}^", c)
     if current == tag:
         print(f"PolicyStack {tag}: elements behind it")
     else:
@@ -445,8 +436,6 @@ def update(a) -> int:
             print(f"  note: {el} at {tag} needs: mise run ps -- add {' '.join(missing)}")
         if off := sorted(set(elements[el].optional) - present):
             print(f"  note: {el} at {tag}: {', '.join(off)} {OPTIONAL}")
-    if hub:
-        print(f"  {HUB}")
     _confirm()
     start = git("rev-parse", "HEAD", cwd=root).strip()
     if not resume:
@@ -473,7 +462,7 @@ def update(a) -> int:
                 )
                 _paused(name, stuck, spec, message, f"--to {tag} {' '.join(rest)}".rstrip())
                 return 1
-        print(f"done on branch {branch}, nothing pushed" + (f"\n{HUB}" if hub else ""))
+        print(f"done on branch {branch}, nothing pushed")
         return 0
     except BaseException:  # refused or interrupted: drop a branch that never got a commit
         unchanged = git("rev-parse", "HEAD", cwd=root).strip() == start

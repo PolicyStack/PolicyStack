@@ -18,7 +18,7 @@ Rollout follows from two facts ([Fleet files](../concepts/overview.md#fleet-file
 A common setup: nonprod pins `main`, prod pins tags, and a fleet PR promotes prod one cluster or one wave at a time ([Promote a ring in one PR](fleet-recipes.md#promote-a-ring-in-one-pr)).
 
 !!! note "What a pin does not freeze"
-    Operators left on `versions: []` upgrade whenever their channel ships a new CSV ([Operator versions](operators.md)). The fleet keys `version` and `channel` apply when the fleet file merges, whatever the pin ([OpenShift upgrades](upgrades.md)).
+    Operators left on `versions: []` upgrade whenever their channel ships a new CSV ([Operator versions](operators.md)). The fleet keys `version` and `channel` apply when the fleet file merges, whatever the pin ([OpenShift upgrades](upgrades.md)). `revision` doesn't pin `install/`: the hub file's `installRevision` does ([Install chart](upgrading.md#install-chart)).
 
 !!! warning "A branch pin bypasses `fleet/` review"
     Protecting `fleet/` ([Protect the repository](../start/install.md#protect-the-repository)) only gates pin moves. A cluster with `revision: main` takes every merge to `stack/`, `values/` and `values.yaml` without a `fleet/` reviewer. That includes `install` keys that resize hub-built clusters, or that the engine refuses, which then blocks that cluster's later changes ([Immutable fields](../concepts/lifecycle.md#immutable-fields)). Pin production to tags, or also require review on `values/` and `stack/`.
@@ -41,7 +41,7 @@ It shows only clusters whose rendered output changes. A change to `stack/` or `v
 No comment means no fleet cluster changes, but only if the **Render diff** check ran and passed. It is also absent when:
 
 - the render job failed: the comment job depends on it, so check the run;
-- the PR touches none of `stack/`, `lifecycle/`, `values/`, `values.yaml`, `fleet/` (`install/` is never rendered, see [Upgrading PolicyStack](upgrading.md#install-chart));
+- the PR touches none of `stack/`, `lifecycle/`, `values/`, `values.yaml`, `fleet/`, `install/`;
 - the PR targets a branch other than the default branch;
 - your repository has no fleet files yet;
 - the PR comes from another repository, such as a personal fork of your repository: its result goes to the run's job summary instead.
@@ -197,4 +197,4 @@ done
 ```
 
 !!! note
-    `helm upgrade` of the install chart does not remove the patch; resume by hand. The field has no effect if the Argo CD ApplicationSet controller runs with an explicit `--policy`, which takes precedence.
+    Application `policystack`, which manages both ApplicationSets, does not remove the patch: `install/` never sets `applicationsSync`, so Argo CD's diff ignores the field. Resume by hand. Self-heal does revert any other manual edit to the ApplicationSets. The field has no effect if the Argo CD ApplicationSet controller runs with an explicit `--policy`, which takes precedence.

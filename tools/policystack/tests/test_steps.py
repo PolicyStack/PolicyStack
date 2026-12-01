@@ -1,8 +1,9 @@
 """Upgrade step glue: the path guard refuses (never skips), and nothing is written by apply."""
 
 import pytest
+from conftest import ROOT
 
-from policystack import migrate
+from policystack import migrate, repo
 
 STEP = {
     "summary": "s",
@@ -149,3 +150,13 @@ def test_stack_keys():
             {"rename": "hubName", "to": "hub"},
         ]
     ) == {"*", "odf"}
+
+
+def test_shipped_steps():
+    """Each step upstream ships has only the keys the launcher reads; one without ops says what to do."""
+    steps = [p for p in sorted((ROOT / "upgrades").glob("*.yaml")) if p.name != "blocked.yaml"]
+    assert steps
+    for p in steps:
+        s = repo.load(p.read_bytes())
+        assert set(s) <= {"summary", "files", "ops", "stop", "manual"}, p.name
+        assert "\n" not in s["summary"] and (s.get("ops") or s.get("manual")), p.name

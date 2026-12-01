@@ -1,11 +1,11 @@
 name: Stable Review
 
-# Compares every stable element with the PR's merge base, comments what changed, and sets the
-# required commit status stable: success when nothing changed, otherwise pending until a maintainer
-# approves the stable-change environment (docs/reference/ci.md#stable). workflow_run always runs
-# this file and the gate script from the default branch, and gives fork PRs a token that can
-# comment. Only check touches PR content, as data, with a read-only token; the jobs that write run
-# none of it.
+# Compares every stable element, and install/, with the PR's merge base, comments what changed, and
+# sets the required commit status stable: success when nothing changed, otherwise pending until a
+# maintainer approves the stable-change environment (docs/reference/ci.md#stable). workflow_run
+# always runs this file and the gate script from the default branch, and gives fork PRs a token that
+# can comment. Only check touches PR content, as data, with a read-only token; the jobs that write
+# run none of it.
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] PR content is only read and rendered, in a read-only job
     workflows: [Stable]

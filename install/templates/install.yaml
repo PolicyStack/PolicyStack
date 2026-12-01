@@ -1,0 +1,55 @@
+# The pointer: the only object applied by hand (docs/start/install.md#install-policystack). It
+# generates Application policystack, which syncs this chart, this ApplicationSet included, at the hub
+# file's installRevision (HEAD without one). Argo CD never prunes or deletes an install object, and
+# the Application has no finalizer, so deleting the pointer or the Application leaves PolicyStack
+# running.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: policystack-install
+  namespace: openshift-gitops
+  # Left out of ACM backup, as in lifecycle.yaml.
+  labels:
+    velero.io/exclude-from-backup: "true"
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: '{{ .Values.gitRepo }}'
+        revision: HEAD
+        files:
+        - path: 'fleet/hubs/{{ .Values.hubName }}.yaml'
+  template:
+    metadata:
+      name: policystack
+      labels:
+        velero.io/exclude-from-backup: "true"
+    spec:
+      project: default
+      source:
+        repoURL: '{{ .Values.gitRepo }}'
+        targetRevision: '{{ "{{" }} dig "installRevision" "HEAD" . {{ "}}" }}'
+        path: install
+        helm:
+          releaseName: policystack
+          # Only the values set at bootstrap: every other default follows install/values.yaml at
+          # installRevision.
+          valuesObject: {{ pick .Values "gitRepo" "hubName" | toJson }}
+      destination:
+        server: 'https://kubernetes.default.svc'
+        namespace: openshift-gitops
+      # Client-side apply only: a server-side dry run sends the ManagedClusterSetBinding to ACM's
+      # bind check before the ClusterRole that grants bind exists, so the first sync never converges.
+      # Five retries with Argo CD's backoff cover RBAC propagation; an unbounded retry would keep a
+      # failed sync running and block the next commit.
+      syncPolicy:
+        automated:
+          prune: false
+          selfHeal: true
+        retry:
+          limit: 5

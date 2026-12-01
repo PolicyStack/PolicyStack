@@ -62,9 +62,9 @@ def chart(version: str) -> dict[str, str]:
 @pytest.fixture(scope="module")
 def up(tmp_path_factory):
     """Upstream: v1.0.0; v1.1.0 (an upgrade step, a required stop, newel); v1.2.0 (blocked by
-    v1.2.1); v1.2.1 (odf renames and deletes converters, the hub chart changes); v2.0.0-rc.1 and
+    v1.2.1); v1.2.1 (odf renames and deletes converters, install/ changes); v2.0.0-rc.1 and
     v2.0.0 (a major that drops newel). Every release bumps install/Chart.yaml; v1.1.0 also changes
-    install/operators/, which the hub's release leaves out."""
+    install/operators/."""
     u = init(tmp_path_factory.mktemp("up") / "up.git")  # copier takes file:// URLs ending .git only
     v1 = {
         "copier.yml": (ROOT / "copier.yml").read_text(),
@@ -246,13 +246,15 @@ def test_install(installed, up):
     assert out.endswith(
         f"created {ad}: one commit on main, nothing pushed.\nNext:\n"
         f"  1. cd {ad} && mise trust && mise install\n"
-        "  2. git remote add origin <your repository URL> && git push -u origin main\n"
-        f"  3. protect the repository: {DOCS}install/#protect-the-repository\n"
-        f"  4. unless the hub already runs ACM, install the operators: {DOCS}install/#install-the-operators\n"
-        f"  5. private repository only, give Argo CD its secret: {DOCS}install/#install-policystack\n"
-        "  6. helm install policystack ./install -n openshift-gitops --set hubName=<hub> "
-        "--set gitRepo=<your repository URL>\n"
-        f"  7. write fleet/hubs/<hub>.yaml: {DOCS}install/#add-the-hubs-fleet-file\n"
+        f"  2. write fleet/hubs/<hub>.yaml and commit it: {DOCS}install/#add-the-hubs-fleet-file\n"
+        "  3. git remote add origin <your repository URL> && git push -u origin main\n"
+        f"  4. protect the repository: {DOCS}install/#protect-the-repository\n"
+        f"  5. unless the hub already runs ACM, install the operators: {DOCS}install/#install-the-operators\n"
+        f"  6. private repository only, give Argo CD its secret: {DOCS}install/#install-policystack\n"
+        "  7. oc delete applicationset policystack-install -n openshift-gitops "
+        "--cascade=foreground --ignore-not-found && helm template policystack ./install "
+        "--show-only templates/install.yaml --set-string hubName=<hub> "
+        "--set-string gitRepo=<your repository URL> | oc apply -f -\n"
         f"  8. enroll a cluster: {DOCS}first-cluster/\n"
     )
     # the copied cluster file applies once its fleet file exists, unlisted; with no fleet file
@@ -284,8 +286,10 @@ def test_install_hub(up, tmp_path, capsys):
     rc, out = ps(capsys, *argv, str(ad))
     assert rc == 0 and "  hub fleet file: fleet/hubs/hub-east.yaml (revision: main)\n" in out
     assert out.endswith(
-        "  6. helm install policystack ./install -n openshift-gitops --set hubName=hub-east "
-        "--set gitRepo=<your repository URL>\n"
+        "  6. oc delete applicationset policystack-install -n openshift-gitops "
+        "--cascade=foreground --ignore-not-found && helm template policystack ./install "
+        "--show-only templates/install.yaml --set-string hubName=hub-east "
+        "--set-string gitRepo=<your repository URL> | oc apply -f -\n"
         f"  7. enroll a cluster: {DOCS}first-cluster/\n"
     )
     assert sh(ad, "git", "show", "HEAD:fleet/hubs/hub-east.yaml") == "revision: main\n"
@@ -300,7 +304,7 @@ def test_install_hub_cluster_file_noted(up, tmp_path, capsys):
     argv = ("install", "--src", up, "--to", "v1.0.0", "--elements", "", "--hub", "prod")
     rc, out = ps(capsys, *argv, "--examples", "values/clusters/prod.yaml", str(tmp_path / "x"))
     assert rc == 0
-    assert "  note: the hub applies values/clusters/prod.yaml at helm install, no PR\n" in out
+    assert "  note: the hub applies values/clusters/prod.yaml at bootstrap, no PR\n" in out
     assert "once fleet/prod.yaml exists" not in out
 
 
@@ -325,7 +329,8 @@ def test_install_empty_hub_is_none(up, tmp_path, capsys):
         capsys, "install", "--src", up, "--to", "v1.0.0", "--elements", "", "--hub", "", str(ad)
     )
     assert rc == 0 and "hub fleet file" not in out and not (ad / "fleet").exists()
-    assert "--set hubName=<hub> " in out and "  7. write fleet/hubs/<hub>.yaml: " in out
+    assert "--set-string hubName=<hub> " in out
+    assert "  2. write fleet/hubs/<hub>.yaml and commit it: " in out
 
 
 def test_install_hub_prompt(up, tmp_path, monkeypatch, capsys):
@@ -436,7 +441,6 @@ def test_update_conflict_stop_and_resume(ad, capsys):
         "  stack/storage-nodes/README.md" in out
     )
     assert "mise run update --to v1.1.0" in out and "task failed" not in out  # not run by mise
-    assert "hub chart changed" not in out  # v1.1.0 bumps the version and changes operators/ only
     for line in (
         "  upgrade step 2026-11-11-hub.yaml: hub annotation\n    before the next release: wait",
         "  upgrade steps rewrite: values/clusters/prod.yaml, values/common.yaml",
@@ -468,7 +472,6 @@ def test_update_conflict_stop_and_resume(ad, capsys):
     resolve(ad, "storage-nodes", "v1.1.0")
     rc, out = ps(capsys, "update", "--to", "v1.1.0")
     assert rc == 0 and "[x] user-monitoring" in out and "framework:" not in out
-    assert "hub chart changed" not in out  # resumed: read from the branch's framework commit
     assert log(ad, "-1") == ["chore(policystack): update user-monitoring to v1.1.0"]
     assert [commit_of(ad, s) for s in (".", "stack/odf", "stack/user-monitoring")] == [
         "v1.1.0",
@@ -516,13 +519,13 @@ def test_paused_under_mise_explains_its_error(capsys, monkeypatch):
     assert "Fix mise.toml first" in out and out.rstrip().endswith("paused, not broken.")
 
 
-def test_update_f1_f2_hub(at_v110, capsys):
+def test_update_f1_f2(at_v110, capsys):
     """F1: an adopter edit to a file upstream renamed lands in the new name, merged with
     upstream's edit. F2: an edited file upstream deleted is kept, 'deleted by them'."""
     ad = at_v110
     rc, out = ps(capsys, "update", "--to", "v1.2.1", "odf")
     assert rc == 1 and f"both changed these files in odf:\n  {PDB}" in out
-    assert "hub chart changed: before merging, run on every hub from this branch:" in out
+    assert "helm upgrade" not in out
     assert "[ ] newel" in out
     assert sh(ad, "git", "status", "--porcelain", PDB) == f"UD {PDB}\n"
     assert (ad / PDB).read_text().startswith("# adopter: keep")
@@ -530,7 +533,7 @@ def test_update_f1_f2_hub(at_v110, capsys):
     assert (ad / STATUS).read_text() == "# adopter: tuned\n" + COND + "# upstream v1.2.1\n"
     resolve(ad, "odf", "v1.2.1", PDB)
     rc, out = ps(capsys, "update", "--to", "v1.2.1")
-    assert rc == 0 and "[x] newel" in out and "hub chart changed" in out
+    assert rc == 0 and "[x] newel" in out
     assert commit_of(ad, "stack/newel") == "v1.2.1"
 
 
@@ -595,7 +598,7 @@ def test_update_major(up, tmp_path, monkeypatch, capsys):
     rc, out = ps(capsys, "update", "--to", "v2.0.0", "gitops")
     assert rc == 1 and "acm (a major moves every element)" in out
     rc, out = ps(capsys, "update", "--to", "v2.0.0")
-    assert rc == 0 and "major release: follow docs/guides/upgrading.md#majors" in out
+    assert rc == 0 and "  major release: follow docs/guides/upgrading.md#majors\n" in out
     assert "untracked (yours): newel" in out
     scopes = [".", "stack/acm", "stack/gitops", "stack/upgrade"]
     assert {commit_of(ad, s) for s in scopes} == {"v2.0.0"} and len(log(ad)) == len(scopes)

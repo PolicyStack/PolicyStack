@@ -1,0 +1,79 @@
+{{- /*
+Workload Availability 26.2 "Configuring the Fence Agents Remediation Operator": one
+FenceAgentsRemediationTemplate, the one-per-agent limit Red Hat states. Red Hat's example puts the
+BMC password in sharedparameters; here credentials come only from Secrets copied from the hub's
+policy namespace, so nothing secret is in Git. copySecretData fails the whole ConfigurationPolicy on a
+missing hub Secret, so the Secrets come first in one template and the template never names a Secret
+the cluster lacks. FAR 0.6 (Workload Availability 26.2) reads the Secrets, and rejects a flag set in
+both a Secret and the template, only when a remediation runs; FAR 0.7 moves those checks to admission.
+
+The shared Secret is not named fence-agents-credentials-shared, the operator's default
+sharedSecretName (a CRD default in 0.6, written in by the webhook from 0.7), so mustonlyhave owns a
+name the operator never fills in. nodes is keyed by node, while the CR keys nodeparameters by flag, so the map is
+turned around here. Every parameter value is a string, as the CRD requires. Durations are written as
+Go prints them (60s is 1m0s), the form Red Hat's documentation says the operator stores.
+*/ -}}
+{{- $hub := .Values.policyNamespace }}
+{{- $f := .Config.fenceAgents }}
+{{- $secret := "node-remediation-fence-agents" }}
+{{- $shared := dict }}
+{{- range $k, $v := $f.parameters }}{{ $_ := set $shared $k (toString $v) }}{{ end }}
+{{- $byFlag := dict }}
+{{- $secrets := dict }}
+{{- range $n, $v := $f.nodes }}
+{{- range $k, $val := ($v | default dict).parameters }}
+{{- $_ := set $byFlag $k (set (get $byFlag $k | default dict) $n (toString $val)) }}
+{{- end }}
+{{- with ($v | default dict).credentials }}{{ $_ := set $secrets $n . }}{{ end }}
+{{- end }}
+{{- with $f.credentials }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $secret }}
+  namespace: openshift-workload-availability
+type: Opaque
+data: '{{ "{{" }}hub copySecretData "{{ $hub }}" "{{ . }}" hub{{ "}}" }}'
+{{- end }}
+{{- range $n, $s := $secrets }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $secret }}-{{ $n }}
+  namespace: openshift-workload-availability
+type: Opaque
+data: '{{ "{{" }}hub copySecretData "{{ $hub }}" "{{ $s }}" hub{{ "}}" }}'
+{{- end }}
+---
+apiVersion: fence-agents-remediation.medik8s.io/v1alpha1
+kind: FenceAgentsRemediationTemplate
+metadata:
+  name: {{ $secret }}
+  namespace: openshift-workload-availability
+spec:
+  template:
+    spec:
+      agent: {{ $f.agent }}
+      remediationStrategy: {{ $f.remediationStrategy }}
+      retrycount: {{ $f.retryCount | int }}
+      retryinterval: {{ include "node-remediation.duration" $f.retryInterval }}
+      timeout: {{ include "node-remediation.duration" $f.timeout }}
+      {{- with $shared }}
+      sharedparameters:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $byFlag }}
+      nodeparameters:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if $f.credentials }}
+      sharedSecretName: {{ $secret }}
+      {{- end }}
+      {{- with $secrets }}
+      nodeSecretNames:
+        {{- range $n, $s := . }}
+        {{ $n }}: {{ $secret }}-{{ $n }}
+        {{- end }}
+      {{- end }}

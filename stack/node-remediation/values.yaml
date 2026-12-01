@@ -1,0 +1,123 @@
+stack:
+  nodeRemediation:
+    enabled: false
+
+    # Workload Availability 26.2. NodeHealthCheck watches each node's Ready condition. When a node stays NotReady or Unknown, it creates a remediation that fences the node, so its pods and VMs can restart elsewhere. Self Node Remediation (SelfNode) needs no BMC; Fence Agents Remediation (FenceAgents) power-cycles the node through its BMC. Can't run with the machine-health element: NHC disables itself while a custom MachineHealthCheck exists. Set every key here, not per template
+    config:
+      # Health checks by node role: workers (worker role, not control plane) and controlPlane. Each is {enabled, minHealthy, unhealthyDuration, remediation, escalationTimeout}. minHealthy is a count or a percentage of the selected nodes that must be healthy for remediation to start. unhealthyDuration is how long Ready may be False or Unknown, a duration such as 300s or 5m. remediation is the ordered list of SelfNode and FenceAgents to try; with two, each gets escalationTimeout (at least 60s) to bring the node back before the next starts. enabled: false deletes NodeHealthCheck nhc-workers or nhc-control-plane. spec.minHealthy, spec.unhealthyConditions, spec.remediationTemplate, spec.escalatingRemediations
+      checks:
+        workers:
+          enabled: true
+          minHealthy: 51%
+          unhealthyDuration: 300s
+          remediation:
+            - SelfNode
+          escalationTimeout: 300s
+        controlPlane:
+          enabled: true
+          minHealthy: 51%
+          unhealthyDuration: 300s
+          remediation:
+            - SelfNode
+          escalationTimeout: 300s
+      # FenceAgentsRemediationTemplate node-remediation-fence-agents, read only while a check lists FenceAgents. agent is the fence agent, such as fence_redfish or fence_ipmilan. remediationStrategy is OutOfServiceTaint (also releases the node's volume attachments) or ResourceDeletion. parameters are agent flags for every node, such as {--ip: 10.0.0.1, --action: reboot}. nodes maps a node name to {parameters, credentials}: its own flags, such as {--ip: 10.0.0.11}, and a Secret that overrides credentials for that node. credentials is a Secret in the hub's policy namespace whose keys are agent flags, such as --username and --password; it is copied to openshift-workload-availability. A flag containing password is rejected in parameters: put it in a Secret. Each enabled FenceAgents check needs credentials, or credentials on every nodes entry, and parameters on at least one nodes entry: the agent needs a per-node flag such as --ip. retryCount, retryInterval and timeout tune each agent run. spec.template.spec
+      fenceAgents:
+        agent: fence_redfish
+        remediationStrategy: OutOfServiceTaint
+        parameters: {}
+        nodes: {}
+        credentials: ''
+        retryCount: 5
+        retryInterval: 5s
+        timeout: 60s
+
+    default:
+      remediationAction: enforce
+      severity: medium
+      categories:
+        - CP Contingency Planning
+      controls:
+        - CP-10 System Recovery and Reconstitution
+      standards:
+        - NIST SP 800-53
+
+    policies:
+      install:
+        description: "Install Node Health Check, plus Self Node Remediation and Fence Agents Remediation when a check uses them"
+
+      config:
+        description: "NodeHealthChecks and the fence agent template they remediate with"
+        dependencies:
+          - name: install
+        templates:
+          # Renders while a check is enabled. Also waits for snr, and for template fence-agents, while a check uses them
+          node-health-checks:
+            description: "NodeHealthCheck nhc-workers and nhc-control-plane"
+            waitForOperator: nhc
+            # The element owns each check, so a remediation removed from config is removed on the cluster
+            complianceType: mustonlyhave
+            metadataComplianceType: musthave
+          # Renders while a check is enabled: false
+          node-health-checks-removed:
+            description: "Deletes the NodeHealthCheck of each check set to enabled: false"
+            waitForOperator: nhc
+            complianceType: mustnothave
+          # Renders while a check lists FenceAgents
+          fence-agents:
+            description: "Fence agent credentials copied from the hub, and FenceAgentsRemediationTemplate node-remediation-fence-agents"
+            waitForOperator: far
+            # The element owns the template and the Secrets, so a parameter removed from config is removed on the cluster
+            complianceType: mustonlyhave
+            metadataComplianceType: musthave
+
+      ready:
+        description: "Reports NonCompliant until every enabled NodeHealthCheck is enabled by its operator"
+        # A status can only be observed, so this policy never enforces
+        remediationAction: inform
+        dependencies:
+          - name: config
+        templates:
+          node-health-checks:
+            description: "Each enabled NodeHealthCheck has condition Disabled False"
+            remediationAction: InformOnly
+
+    # The three operators share namespace openshift-workload-availability with the node-maintenance
+    # element, and one namespace takes one OperatorGroup. Every entry, and node-maintenance, names
+    # node-maintenance-operator-group, which node-maintenance shipped first; Red Hat's procedures call
+    # it workload-availability-operator-group. The operators advertise AllNamespaces only, so it has
+    # no targetNamespaces. snr and far install only while a check lists SelfNode or FenceAgents; once
+    # installed, they stay installed when no check uses them.
+    operatorPolicies:
+      nhc:
+        description: "Node Health Check Operator (Workload Availability)"
+        displayName: "Node Health Check Operator"
+        namespace: openshift-workload-availability
+        clusterMonitoring: true
+        operatorGroup:
+          name: node-maintenance-operator-group
+        subscription:
+          channel: stable
+          name: node-healthcheck-operator
+        versions: []
+      snr:
+        description: "Self Node Remediation Operator (Workload Availability)"
+        displayName: "Self Node Remediation Operator"
+        namespace: openshift-workload-availability
+        clusterMonitoring: true
+        operatorGroup:
+          name: node-maintenance-operator-group
+        subscription:
+          channel: stable
+          name: self-node-remediation
+        versions: []
+      far:
+        description: "Fence Agents Remediation Operator (Workload Availability)"
+        displayName: "Fence Agents Remediation Operator"
+        namespace: openshift-workload-availability
+        clusterMonitoring: true
+        operatorGroup:
+          name: node-maintenance-operator-group
+        subscription:
+          channel: stable
+          name: fence-agents-remediation
+        versions: []

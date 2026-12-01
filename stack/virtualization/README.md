@@ -3,6 +3,8 @@
 
 OpenShift Virtualization (KubeVirt) for running VMs on OpenShift
 
+Guide: https://policystk.io/elements/virtualization/
+
 Stability: preview ([Compatibility](https://policystk.io/reference/compatibility/#element-stability))
 
 ```yaml
@@ -10,6 +12,36 @@ stack:
   virtualization:
     enabled: true
 ```
+
+## Settings
+
+HyperConverged kubevirt-hyperconverged settings. The template is musthave, so clearing an optional key, or dropping a map key or list entry, leaves the live value; remove it by hand with oc edit hyperconvergeds.v1beta1.hco.kubevirt.io kubevirt-hyperconverged -n openshift-cnv. Anything not listed here stays at the CRD default.
+
+Under `stack.virtualization.config`. Maps merge across layers; lists are replaced whole.
+
+| Key | Description | Default |
+|---|---|---|
+| `liveMigration` | Cluster-wide live migration limits and timeouts. Safe to change while VMs run. spec.liveMigrationConfig |  |
+| `liveMigration.parallelMigrationsPerCluster` | Migrations running at once in the cluster: 1 or more. Keep it low for heavy workloads. spec.liveMigrationConfig.parallelMigrationsPerCluster | `5` |
+| `liveMigration.parallelOutboundMigrationsPerNode` | Outbound migrations running at once per node: 1 or more. Red Hat uses 1 for heavy workloads. spec.liveMigrationConfig.parallelOutboundMigrationsPerNode | `2` |
+| `liveMigration.completionTimeoutPerGiB` | Seconds per GiB of VM memory a migration may take before it is cancelled, or switches to post-copy with allowPostCopy: 1 or more. spec.liveMigrationConfig.completionTimeoutPerGiB | `150` |
+| `liveMigration.progressTimeout` | Seconds a migration may copy memory without progress before it is cancelled: 1 or more. spec.liveMigrationConfig.progressTimeout | `150` |
+| `liveMigration.allowPostCopy` | true lets a migration that runs out of completionTimeoutPerGiB switch to post-copy, so busy VMs converge. Red Hat: not for critical data or unstable networks. spec.liveMigrationConfig.allowPostCopy | `false` |
+| `liveMigration.bandwidthPerMigration` | Bandwidth limit per migration in bytes per second, a quoted quantity such as "2048Mi". Empty is unlimited; clearing it leaves the old limit. spec.liveMigrationConfig.bandwidthPerMigration | `''` |
+| `liveMigration.network` | NetworkAttachmentDefinition in openshift-cnv that carries migrations, the dedicated migration network Red Hat recommends. Setting it restarts virt-handler. Empty uses the pod network; clearing it leaves the old network. spec.liveMigrationConfig.network | `''` |
+| `memoryOvercommitPercentage` | Memory overcommit: a VM's pod requests its guest memory x 100 / this value. 10 or more; 100 is none. Over 100 needs swap on the workers first (Red Hat's 90-worker-swap MachineConfig), and HCO then deploys the wasp-agent DaemonSet. spec.higherWorkloadDensity.memoryOvercommitPercentage | `100` |
+| `cpuAllocationRatio` | CPU overcommit: a VM's pod requests its vCPUs / this value in CPUs. 1 or more; 1 requests a full CPU per vCPU. VMs with dedicated CPUs are not affected. spec.resourceRequirements.vmiCPUAllocationRatio | `10` |
+| `evictionStrategy` | What a node drain does to VMs: LiveMigrate (migrates them; a VM that can't migrate blocks the drain until shut down by hand), LiveMigrateIfPossible (migrates, else shuts down) or None (shuts down). A VM's own evictionStrategy wins. Empty keeps the HCO default, LiveMigrate on multi-node clusters and None on single-node OpenShift; clearing it leaves the old value. spec.evictionStrategy | `''` |
+| `workloadUpdate` | How running VMs move to new virt-launcher images after an OpenShift Virtualization update. Safe to change while VMs run. spec.workloadUpdateStrategy |  |
+| `workloadUpdate.methods` | LiveMigrate, Evict or both. LiveMigrate never updates a VM that can't migrate; Evict restarts it. musthave only adds methods: removing one, or pausing updates with [] for an EUS-to-EUS update, is done by hand. spec.workloadUpdateStrategy.workloadUpdateMethods | `[LiveMigrate]` |
+| `workloadUpdate.batchEvictionSize` | VMs evicted per batch, Evict only: 1 or more. spec.workloadUpdateStrategy.batchEvictionSize | `10` |
+| `workloadUpdate.batchEvictionInterval` | Time between eviction batches, Evict only: a duration such as 1m0s or 30s. spec.workloadUpdateStrategy.batchEvictionInterval | `1m0s` |
+| `infra` | Nodes for the OpenShift Virtualization control-plane pods (virt-api, virt-controller, CDI and others). Both empty leaves placement unset. Safe to change while VMs run. spec.infra.nodePlacement |  |
+| `infra.nodeSelector` | Node labels the pods require, as a map of strings. spec.infra.nodePlacement.nodeSelector | `{}` |
+| `infra.tolerations` | Taints the pods tolerate, a list of Kubernetes tolerations. spec.infra.nodePlacement.tolerations | `[]` |
+| `workloads` | Nodes that run VMs. Red Hat supports setting it only while no VMs exist: if any VirtualMachineInstance runs and the live placement differs from this one, toleration order included, the template fails and applies nothing. Both empty leaves placement unset. spec.workloads.nodePlacement |  |
+| `workloads.nodeSelector` | Node labels VM nodes must have, as a map of strings. spec.workloads.nodePlacement.nodeSelector | `{}` |
+| `workloads.tolerations` | Taints on VM nodes to tolerate, a list of Kubernetes tolerations. spec.workloads.nodePlacement.tolerations | `[]` |
 
 ## Operators
 

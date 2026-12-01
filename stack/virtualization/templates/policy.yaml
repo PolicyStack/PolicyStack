@@ -1,1 +1,2 @@
+{{- include "virtualization.validate" .Values.stack.virtualization.config }}
 {{- include "policy-library.render" . -}}

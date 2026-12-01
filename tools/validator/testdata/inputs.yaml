@@ -160,3 +160,6 @@ stack:
           nodeSelector: {nvidia.com/gpu.present: "true"}
           tolerations: [{key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}]
         retired: {enabled: false}
+  # node-remediation refuses to render beside machine-health, so variants.yaml covers it instead.
+  nodeRemediation:
+    enabled: false

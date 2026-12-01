@@ -12,8 +12,8 @@ guard the framework. A repository hosted on GitLab runs the same adopter checks 
 | -------- | ------- | ---------- | ------------------ |
 | [CI](#ci) (`ci.yml`) | Every PR and `main` push | A hook, the secret scan or the validator fails | Runs |
 | [PR Title](#pr-title) (`pr-title.yml`) | Every PR, including title edits | The title is not a Conventional Commit | Runs |
-| [Policy Validate](#policy-validate) (`validate.yml`) | Called by CI | A validator error, a bad fleet pin, a broken install chart | Runs, including the `fleet/` pass |
-| [Render Diff](#render-diff) (`render-diff.yml`) | PRs into the default branch changing `stack/`, `lifecycle/`, `lib/`, `values/`, `values.yaml`, `fleet/`, `tools/validator/` or Render Diff itself | Never: it only comments | Comments only when `fleet/` has files, so only in yours |
+| [Policy Validate](#policy-validate) (`validate.yml`) | Called by CI | A validator error, a bad fleet pin, a broken install chart or pointer | Runs, including the `fleet/` pass |
+| [Render Diff](#render-diff) (`render-diff.yml`) | PRs into the default branch changing `stack/`, `lifecycle/`, `lib/`, `install/`, `values/`, `values.yaml`, `fleet/`, `tools/validator/` or Render Diff itself | Never: it only comments | Comments only when `fleet/` has files, so only in yours |
 | [Upstream](#upstream) (`upstream.yml`) | Every PR and `main` push | The policy-library lint or tests, a validator lint or test, a stale CRD, the doc generator tests or the site build fails | Absent: copier leaves it out |
 | [Stable](#stable) (`stable.yml`, `stable-review.yml`) | PRs into `main` | Never fails on a change: the required `stable` status waits for a maintainer's sign-off | Absent: copier leaves it out |
 
@@ -178,13 +178,15 @@ fetch every branch, so the built HTML keeps no history. `.github/pages/404.html`
 ## Stable
 
 Upstream only. A [stable element](compatibility.md#element-stability) changes incompatibly only in
-a major. This check makes sure no PR changes one without a maintainer seeing exactly what changed and
-signing off, whoever wrote it.
+a major, and so does `install/`: every hub without an `installRevision` runs `install/` from `HEAD`,
+so a change there reaches all of those hubs as soon as it lands in their repository. This check makes
+sure no PR changes either without a maintainer seeing exactly what changed and signing off, whoever
+wrote it.
 
 | Part | Does |
 | ---- | ---- |
 | `stable.yml` | Runs on the PR and hands its number to `stable-review.yml`. Runs no PR code |
-| `stable-review.yml` `check` | Runs `.github/scripts/stable-gate.sh` from `main`, comparing every element that is `stable` at the merge base, or becomes stable, between the merge base and the PR. Read-only token |
+| `stable-review.yml` `check` | Runs `.github/scripts/stable-gate.sh` from `main`, comparing every element that is `stable` at the merge base, or becomes stable, and every file under `install/`, between the merge base and the PR. Read-only token |
 | `report` | Comments the findings, or deletes an earlier comment when there are none, and sets the commit status `stable` |
 | `sign-off` | Waits for a reviewer of the `stable-change` environment, then sets `stable` to success. Refuses an approval from the PR's author |
 
@@ -193,13 +195,14 @@ signing off, whoever wrote it.
 `pull_request` workflow's read-only token can't write. A PR that breaks or edits `stable.yml` only
 leaves `stable` unset, and the PR can't merge.
 
-The comment sorts findings into three tables:
+The comment sorts findings into four tables:
 
 | Table | Found by | Means |
 | ----- | -------- | ----- |
 | Breaking | Comparing files: the element removed or no longer `stable`; a `config` key removed or its type changed; a policy, template or operator entry removed or renamed, converter file names included; `enabled`, `remediationAction`, `complianceType` or `pruneObjectBehavior` changed where the entry exists on both sides; the library floor on a new major. Comparing renders: an object or policy template that no longer renders, a render that now fails, and a Policy's `disabled`, `remediationAction`, `complianceType` or `pruneObjectBehavior` rendered differently, whether the change comes from the element, a converter or policy-library. A dependency that stops resolving (POLICY011), such as `acm` `observability` on `odf` `ready`, whatever the other element's stability | A break as [Element stability](compatibility.md#element-stability) defines it. It merges with `!` in the title. Sign off without `!` only for a false positive, or a security fix titled `fix(<element>): breaking:` |
 | Output changed for unchanged values | Comparing renders: an object that changes, or a new one on by default | Breaking, unless it is a named bug fix, an operator channel or version move, or a new entry that ships off or inform-only. A maintainer decides |
 | Promoted | `stable` set on an element | From the next release it follows the stable rules |
+| Install chart | Comparing files: a file under `install/` added (`A`), changed (`M`) or removed (`D`). A change to only the release version line of `install/Chart.yaml` is left out, so release PRs don't wait on a sign-off | Reaches every hub that follows `HEAD`. Sign off only when every existing hub keeps its objects' names, fixed-at-create defaults and `install` keys. Anything else merges with `!` |
 
 Each element renders turned on, three ways, as [Policy Validate](#policy-validate) does: the
 fixture fleet with its values, everything on (`--all-on` with `inputs.yaml`), and each profile.
@@ -286,9 +289,21 @@ The `fleet/` pass renders your fleet files from the PR's tree, not each file's `
 pinned to tag `v1.0` is validated against the PR's code. POLICY052 checks the pin itself: that it
 resolves and that its commit has what the fleet file uses ([Revision](fleet.md#revision)). In a
 copier copy it also reads the framework release in `.copier-answers.yml` at that commit: a revision
-a major newer than the PR's, or more than one major older, fails, since the hub's install chart
-renders only its own major and the one before. To see what a pinned cluster actually gets, read
+newer than the `install/` of the hub that renders it, or more than one major older, fails, since a
+hub renders only its own major and the one before. To see what a pinned cluster actually gets, read
 [Render Diff](#render-diff).
+
+The hub's `install/` is the one at its hub file's `installRevision`, or the PR's when the hub file
+has none. A hub file renders on its own hub, a file with `hub` on that hub, and an import-only file
+on any hub, so an import-only file fails only when no hub can render it. POLICY052 also fails a hub
+file's `installRevision` that doesn't resolve, or whose commit has no
+`install/templates/install.yaml` (a commit from before framework 2.0).
+
+!!! note "A pinned hub pins its clusters"
+    A hub with `installRevision` keeps its `install/` while the framework moves on. A cluster it
+    renders that follows `HEAD` would then need a newer `install/` than the hub runs, and POLICY052
+    fails every framework update PR for it. Pin those clusters' `revision` too, and move them after
+    the hub's `installRevision`.
 
 ### Promotions (POLICY053)
 
@@ -307,27 +322,44 @@ fleet file from the PR.
 
 ### Install chart (POLICY071)
 
-`install/` is run by hand on each hub, so nothing else renders it. Upstream checks it in the
-fixtures pass; your repository checks it in the `fleet/` pass, so only once `fleet/` has a file.
+Only the pointer, ApplicationSet `policystack-install`, is applied by hand, by the bootstrap
+command. It generates Application `policystack`, which syncs all of `install/`, the pointer included,
+on each hub after the merge, so a broken `install/` can lock a hub out of its own updates. Upstream checks it in
+the fixtures pass; your repository checks it in the `fleet/` pass, so only once `fleet/` has a file.
 It reads `stack/acm` and `stack/gitops`, which every repository needs. The check fails when:
 
 - `helm lint install` fails.
 - `helm template install` succeeds with an empty `hubName` or `gitRepo`. Neither has a usable
   default: `hubName` picks the hub's own fleet file and the clusters it builds, `gitRepo` is the repository Argo CD reads.
 - `policyNamespace` differs between `install/values.yaml` and `values.yaml`, which the elements read.
-- An ApplicationSet (or its Application template), the GitOpsCluster or its Placement lacks
-  `velero.io/exclude-from-backup: "true"`. ACM backup restores onto a passive hub, where a restored
+- An ApplicationSet (or its Application template), the pointer included, the GitOpsCluster or its
+  Placement lacks `velero.io/exclude-from-backup: "true"`. ACM backup restores onto a passive hub, where a restored
   ApplicationSet would rebuild the old hub's clusters ([Hub disaster recovery](../guides/lifecycle.md#hub-disaster-recovery)).
 - `install/operators` doesn't render the ACM and GitOps operators plus a MultiClusterHub
   ([Installation](../start/install.md)).
+- An `install/` object lacks `argocd.argoproj.io/sync-options: Prune=false,Delete=false`. Argo CD
+  must never prune or delete an install object, whatever a commit removes.
+- ApplicationSet `policystack-install`, `policystack` or `policystack-lifecycle` is missing, the
+  pointer lacks `preserveResourcesOnDeletion: true`, or its git generator doesn't read
+  `fleet/hubs/<hubName>.yaml` at `HEAD` from `gitRepo`. A wrong generator yields no Application,
+  and nothing in Git can repair it: only rerunning the bootstrap command does.
+- The pointer's Application, evaluated for each hub file, isn't named `policystack`, or its
+  `targetRevision` isn't the hub file's `installRevision` (`HEAD` without one), its path isn't
+  `install`, its `repoURL` isn't `gitRepo`, its release name isn't `policystack`, its `valuesObject`
+  isn't exactly `gitRepo` and `hubName`, it prunes, lacks `selfHeal`, has a finalizer, has no
+  positive `retry.limit` or syncs with `ServerSideApply=true`.
+- The Application names and injected values that ApplicationSets `policystack` and
+  `policystack-lifecycle` generate, evaluated over the fleet files, differ from what the validator
+  renders.
 
 ## Render Diff
 
-Comments on the PR with what the merge changes in each `fleet/` cluster's rendered Policies. Upstream
-ships no fleet files, so this only does something in your repository. It never blocks a merge.
+Comments on the PR with what the merge changes in each `fleet/` cluster's rendered Policies, and in
+each hub's `install/`. Upstream ships no fleet files, so this only does something in your
+repository. It never blocks a merge.
 
 ```markdown
-### Fleet render: 3 cluster(s) change
+### Fleet render: 4 cluster(s) change
 
 > [!WARNING]
 > `edge-3` pins `v1.4`, which is not a tag, branch or commit. Merging stops Argo CD from generating Applications for every cluster until it is fixed.
@@ -337,6 +369,7 @@ ships no fleet files, so this only does something in your repository. It never b
 | `prod-east-1` | `main` | user-monitoring: 1 Policy changed<br>metallb: 1 Policy added, 1 Policy removed<br>metallb: removes Policy `config-metallb-prod-east-1` |
 | `nonprod-west-1` | `v1.0.0` → `main` | metallb: **render failed** |
 | `edge-2` | new at `main` | 6 elements, 21 objects added |
+| `acm-dc1` (hub) | `hubs-2026-11` → `hubs-2026-12` | installRevision `hubs-2026-11` → `hubs-2026-12`<br>install/: 1 ClusterRole changed |
 ```
 
 ### What it renders
@@ -345,9 +378,19 @@ Each fleet file is rendered at its own `revision`, resolved as POLICY052 does,
 once before and once after the merge (`.github/scripts/render-diff.sh`). A cluster is rendered only
 when its resolved commit or its fleet file changes. So a cluster pinned to `main` or `HEAD` shows the
 PR's changes, and a cluster pinned to a tag shows changes only when the PR edits its fleet file
-(`revision`, `valueFiles`, `version`, `channel`, `install`, `hub`). `lifecycle/` is rendered for
-fleet files that set `hub`. `install/` is not rendered: a change there reaches every cluster at the
-next `helm upgrade` ([Install chart](../guides/upgrading.md#install-chart)).
+(`revision`, `valueFiles`, `version`, `channel`, `install`, `hub`, `installRevision`). `lifecycle/`
+is rendered for fleet files that set `hub`.
+
+Each hub file also renders `install/` at its `installRevision` (`HEAD` without one), resolved the
+same way, with a placeholder `gitRepo`. It is rendered only when the resolved `install/` differs
+between the two sides. So a hub without `installRevision` shows every PR's `install/` changes, and a
+pinned hub shows them only when its `installRevision` resolves to a different `install/`, such as
+when the PR moves it. These changes list as
+`install/: ...` in the hub's row ([Install chart](../guides/upgrading.md#install-chart)).
+
+!!! note "Removed is not deleted"
+    An object that `install/` stops rendering lists as removed, but it stays on the hub: every
+    install object carries `Prune=false,Delete=false`. Delete it by hand once nothing uses it.
 
 It renders with the [baseline](../develop/validation.md#baseline) selector, so Placements show
 `name Exists`, not the per-cluster selector. It checks only that the render succeeds: findings come
@@ -363,7 +406,9 @@ compliance history over. An element that fails the same way on both sides is not
 cluster added or removed shows totals only. A warning above the table flags a fleet file whose
 `revision` doesn't resolve or that the validator can't load at all. If it merges anyway, the
 ApplicationSet can't build its list of Applications: it deletes nothing, but no change reaches any
-cluster until the fleet file is fixed ([Generators](../concepts/architecture.md#generators)).
+cluster until the fleet file is fixed ([Generators](../concepts/architecture.md#generators)). A
+warning also flags a hub file whose `installRevision` is not a commit with `install/`: the hub's
+`policystack` Application can't sync, so no `install/` change reaches that hub until it is fixed.
 
 No fleet files, or no cluster whose render changes, means no comment. The comment is sticky: a later
 push that changes nothing deletes it.

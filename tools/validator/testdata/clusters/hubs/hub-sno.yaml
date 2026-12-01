@@ -1,4 +1,5 @@
 revision: main
+installRevision: main
 valueFiles:
   - topologies/single-node.yaml
   - topologies/hub.yaml

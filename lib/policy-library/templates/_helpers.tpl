@@ -294,7 +294,7 @@ comes from .Subcharts under alias: stack.
 {{- with (.Values.policystack).libraryMajors -}}
 {{- $version := (index $.Subcharts "stack").Chart.Version -}}
 {{- if not (has (toString (semver $version).Major) (toStrings .)) -}}
-{{- fail (printf "policy-library %s: this revision needs a hub whose install chart supports library major %d, and this hub's supports %s (policystack.libraryMajors). Move the fleet file's revision to a commit built on one of those majors, or upgrade the hub's install chart (helm upgrade)" $version (semver $version).Major (toStrings . | join ", ")) -}}
+{{- fail (printf "policy-library %s: this revision needs a hub whose install chart supports library major %d, and this hub's supports %s (policystack.libraryMajors). Move the fleet file's revision to a commit built on one of those majors, or move the hub's installRevision to a framework release that supports it" $version (semver $version).Major (toStrings . | join ", ")) -}}
 {{- end -}}
 {{- end -}}
 {{- include "policy-library.renderPolicies" . -}}

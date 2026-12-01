@@ -173,3 +173,19 @@ def test_no_release_tags_names_the_url(tmp_path):
         match=r"^https://git.example.invalid/x.git: no vX.Y.Z release tags$",
     ):
         cat.tags(tmp_path)
+
+
+def test_major_ships_a_stop_step(tmp_path):
+    """A stop: true step in a major's first release holds the rest of that major too."""
+    u = init(tmp_path)
+    release(u, "v1.0.0")
+    release(u, "v1.1.0")
+    release(u, "v2.0.0", {"upgrades/s.yaml": "summary: pointer\nstop: true\nmanual: m\n"})
+    release(u, "v2.1.0")
+    ts = cat.tags(u)
+    stop = cat.stops(u, ts, {})
+    assert stop == {"v1.1.0": "last v1 release before v2", "v2.0.0": "pointer"}
+    assert [r[:2] for r in cat.targets(ts, "v1.1.0", stop, {})] == [
+        ("v2.1.0", "update to v2.0.0 first (required stop)"),
+        ("v2.0.0", None),
+    ]

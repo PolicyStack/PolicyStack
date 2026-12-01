@@ -138,7 +138,8 @@ failure fails the target. Passes 1 and 2 render the fixtures, so they run only w
 1.  **Fixtures.** Every element plus `tools/sample-element/`, which `tools/create-element.sh` copies
     for every new element and so must stay valid. Skips POLICY052, POLICY053 and POLICY055, because
     fixture revisions are not real pins, and POLICY081, which pass 2 covers. It runs POLICY071, the
-    [install chart](../reference/install.md) check.
+    [install chart](../reference/install.md) check, which also evaluates the pointer and both
+    ApplicationSets over the fixture fleet files, the way Argo CD fills their templates.
 2.  **Profiles.** The all-on run, then one run per file in `tools/validator/testdata/profiles/`.
     Together they turn every element and optional piece on, so POLICY081 and POLICY001 see every
     converter ([Profiles](#profiles)).
@@ -146,7 +147,7 @@ failure fails the target. Passes 1 and 2 render the fixtures, so they run only w
     has. It renders the real fleet files and is the only pass that runs POLICY052, POLICY053 and
     POLICY055 against real `revision` pins. POLICY053 renders each commit a changed fleet file pins, about
     30 seconds per distinct commit. POLICY055 compares each cluster a hub builds with the default
-    branch and warns on an edit that abandons, duplicates or destroys it. Without fixtures, it also runs POLICY071, so an adopter's copy checks
+    branch and warns on an edit that abandons, duplicates or destroys it. Without fixtures, it also runs POLICY071 over your fleet files, so an adopter's copy checks
     `install/` once it has a fleet file.
 
 Upstream, a clean run prints `ok: no findings` three times (fixtures, all-on, `variants`). An

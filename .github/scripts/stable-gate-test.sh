@@ -81,5 +81,8 @@ check template-off true 'policy template `instance-ca-bundle` removed' \
 # The PR's own test values are ignored: the base's render both sides.
 check masked-inputs true '`config.namespace` removed' \
   'y "del(.stack.gitops.config.namespace)" stack/gitops/values.yaml && y ".stack.gitops.config.namespace = \"openshift-gitops\"" tools/validator/testdata/baseline.yaml'
+# install/ reaches every hub that follows main; the release version line alone does not.
+check install-changed true '| `install/values.yaml` | M |' 'echo "# x" >> install/values.yaml'
+check install-version false 'No stable element changes.' 'sed -i "s/^version: [0-9.]*/version: 9.9.9/" install/Chart.yaml'
 
 [ "$fails" = 0 ] || { echo "$fails case(s) failed"; exit 1; }

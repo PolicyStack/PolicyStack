@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Compares every stable element between two commits and writes a comment body listing what a
-# maintainer must sign off on (docs/reference/ci.md#stable). Run from a trusted checkout with the
-# validator built: the commits are only read and rendered, never executed.
+# Compares every stable element, and install/, between two commits and writes a comment body
+# listing what a maintainer must sign off on (docs/reference/ci.md#stable). Run from a trusted
+# checkout with the validator built: the commits are only read and rendered, never executed.
 #
 # Usage: stable-gate.sh <base> <head>
 # Env: RUNNER_TEMP, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY; RUN_URL and VALIDATOR optional.
@@ -17,7 +17,7 @@ git worktree add -q --detach "$work/head" "$head"
 # Both sides render with the base's test values, so a PR can't hide a change by editing them.
 data=$work/base/tools/validator/testdata
 
-breaks=() outputs=() promoted=() # Markdown table rows
+breaks=() outputs=() promoted=() install=() # Markdown table rows
 # md: PR text made safe for a table cell or a code span
 md() { tr -d '`\n' | sed -e 's/|/\\|/g' -e 's/</\&lt;/g'; }
 # shellcheck disable=SC2016 # literal Markdown code span
@@ -226,6 +226,18 @@ for el in "${render[@]}"; do
   [ "$added" = '[]' ] || what+=("added: $(names "$added")")
   [ ${#what[@]} = 0 ] || outputs+=("| \`$el\` | $(printf '%s<br>' "${hits[@]}" | sed 's/<br>$//') | $(printf '%s<br>' "${what[@]}" | sed 's/<br>$//') |")
 done
+
+# install/ reaches every hub whose installRevision follows the default branch. The release version
+# line in install/Chart.yaml is left out.
+iflags=(--no-renames -I x-release-please-version "$base" "$head" -- install)
+while read -r s f; do
+  [ -z "$f" ] || install+=("$(row "$(md <<< "$f")" "$s")")
+done < <(git -C "$work/head" diff --name-status "${iflags[@]}")
+if [ ${#install[@]} -gt 0 ]; then
+  git -C "$work/head" diff "${iflags[@]}" | tee -a "$work/stable-gate.patch" |
+    sed -E '/^(diff --git|index|new file|deleted file) /d' > "$work/details/_install"
+  sample[_install]=install/
+fi
 cd "$work"
 
 # table <heading> <instruction> <columns> <rows...>
@@ -237,7 +249,7 @@ table() {
   printf '%s\n' "$@"
 }
 found=false
-[ $((${#breaks[@]} + ${#outputs[@]} + ${#promoted[@]})) = 0 ] || found=true
+[ $((${#breaks[@]} + ${#outputs[@]} + ${#promoted[@]} + ${#install[@]})) = 0 ] || found=true
 if [ "$found" = true ]; then
   {
     echo "### Stable elements: maintainer sign-off required"
@@ -249,6 +261,8 @@ if [ "$found" = true ]; then
       "| Element | Renders | Objects |" ${outputs[@]+"${outputs[@]}"}
     table Promoted "From the next release these elements' keys, Policy names and defaults follow the stable rules." \
       "| Element | Finding |" ${promoted[@]+"${promoted[@]}"}
+    table "Install chart" "Reaches every hub whose \`installRevision\` follows \`main\` once merged. Sign off only when every existing hub keeps its objects' names, fixed-at-create defaults and \`install\` keys. Anything else merges with \`!\`." \
+      "| File | Change |" ${install[@]+"${install[@]}"}
     echo
   } > body.md
   # One collapsed diff per element, cut to stay under GitHub's 65536-character comment limit.

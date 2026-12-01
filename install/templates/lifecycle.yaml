@@ -10,6 +10,7 @@ metadata:
     velero.io/exclude-from-backup: "true"
   annotations:
     helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   # Deleting a fleet file, or its hub key, deletes the Application and with it the Policies. No
   # lifecycle policy sets pruneObjectBehavior, so the cluster is abandoned, never destroyed.
@@ -42,7 +43,7 @@ spec:
                 - key: hub
                   operator: In
                   values:
-                    - {{ required "hubName must be set (--set hubName=<name>)" .Values.hubName | quote }}
+                    - {{ required "hubName must be set (--set-string hubName=<name>)" .Values.hubName | quote }}
     # Argo CD templates a child generator's fields but not its post-selector, so the fleet files
     # come first and the clusters generator matches the hub they name. A hub that is not a DNS
     # label matches nothing: as a label value it would fail the whole ApplicationSet.

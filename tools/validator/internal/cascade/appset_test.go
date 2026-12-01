@@ -2,6 +2,7 @@ package cascade
 
 import (
 	"bytes"
+	"encoding/json"
 	"maps"
 	"os"
 	"os/exec"
@@ -9,17 +10,15 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"text/template"
 
 	"github.com/Masterminds/semver/v3"
-	"github.com/Masterminds/sprig/v3"
 	"github.com/PolicyStack/PolicyStack/tools/validator/internal/testenv"
 	"gopkg.in/yaml.v3"
 	utilyaml "k8s.io/apimachinery/pkg/util/yaml"
 )
 
-// TestTemplatePatch renders the install chart, evaluates each ApplicationSet's templatePatch as
-// Argo CD does, and checks that manifest-generate-paths covers every values file the
+// TestTemplatePatch renders the install chart, evaluates each ApplicationSet as Argo CD does, and
+// checks that manifest-generate-paths covers every values file the
 // Application reads and the policy-library chart in lib/, that valuesObject injects exactly the
 // documented root keys, and that policystack.libraryMajors lists lib/policy-library's major.
 func TestTemplatePatch(t *testing.T) {
@@ -29,23 +28,21 @@ func TestTemplatePatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("helm template: %v", err)
 	}
-	patches := map[string]string{}
+	appsets := map[string][]byte{}
 	dec := utilyaml.NewYAMLOrJSONDecoder(bytes.NewReader(out), 4096)
 	for {
+		var raw json.RawMessage
+		if err := dec.Decode(&raw); err != nil {
+			break
+		}
 		var doc struct {
 			Kind     string `json:"kind"`
 			Metadata struct {
 				Name string `json:"name"`
 			} `json:"metadata"`
-			Spec struct {
-				TemplatePatch string `json:"templatePatch"`
-			} `json:"spec"`
 		}
-		if err := dec.Decode(&doc); err != nil {
-			break
-		}
-		if doc.Kind == "ApplicationSet" {
-			patches[doc.Metadata.Name] = doc.Spec.TemplatePatch
+		if json.Unmarshal(raw, &doc) == nil && doc.Kind == "ApplicationSet" {
+			appsets[doc.Metadata.Name] = raw
 		}
 	}
 
@@ -119,15 +116,12 @@ func TestTemplatePatch(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			tmpl, err := template.New(tc.appset).Option("missingkey=error").Funcs(sprig.TxtFuncMap()).Parse(patches[tc.appset])
+			// Evaluate fails on a duplicate key in the patch, such as a second metadata block.
+			evaluated, err := Evaluate(appsets[tc.appset], tc.params)
 			if err != nil {
 				t.Fatal(err)
 			}
-			var buf bytes.Buffer
-			if err := tmpl.Execute(&buf, tc.params); err != nil {
-				t.Fatal(err)
-			}
-			// yaml.v3 also fails on duplicate keys, such as a second metadata block.
+			// yaml.v3 reads JSON numbers as int, as libraryMajors is compared below.
 			var app struct {
 				Metadata struct {
 					Annotations map[string]string `yaml:"annotations"`
@@ -141,8 +135,8 @@ func TestTemplatePatch(t *testing.T) {
 					} `yaml:"source"`
 				} `yaml:"spec"`
 			}
-			if err := yaml.Unmarshal(buf.Bytes(), &app); err != nil {
-				t.Fatalf("%v\n%s", err, buf.String())
+			if err := yaml.Unmarshal(evaluated, &app); err != nil {
+				t.Fatalf("%v\n%s", err, evaluated)
 			}
 			got := app.Metadata.Annotations["argocd.argoproj.io/manifest-generate-paths"]
 			if got != tc.want {

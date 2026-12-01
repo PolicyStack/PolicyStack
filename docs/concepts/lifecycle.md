@@ -14,7 +14,7 @@ Five fleet-file keys drive lifecycle. Only Application `lifecycle-<cluster>` ([b
 
 | Key | What it does |
 |---|---|
-| `hub` | The `hubName` of the hub that builds the cluster, as set at `helm install` on that hub. That hub also imports it. CI fails (POLICY050) when `fleet/hubs/<hub>.yaml` does not exist, which catches typos. |
+| `hub` | The `hubName` of the hub that builds the cluster, as set in that hub's bootstrap command. That hub also imports it. CI fails (POLICY050) when `fleet/hubs/<hub>.yaml` does not exist, which catches typos. |
 | `state` | `present` (default) builds the cluster, then keeps applying the changes the engine accepts ([Immutable fields](#immutable-fields)). `absent` destroys it. |
 | `version` | OpenShift release, `x.y.z`. Required while `state: present`: the render fails with `version is required`. Bumping it upgrades the cluster ([OpenShift upgrades](../guides/upgrades.md#how-it-works)). |
 | `channel` | Upgrade channel, such as `stable-4.20`. Optional. On `hypershift`, a bump waits until the channel's update graph offers `version` ([Upgrades](../guides/lifecycle.md#upgrades)). |

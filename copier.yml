@@ -21,7 +21,7 @@ _exclude:
   - "*.py[co]"
   # Elements come per element, docs and examples stay upstream, and adopter-owned paths are never
   # written. Upstream test data is left out too: tools/validator's Makefile and Go tests, and the
-  # tools/policystack tests, run in upstream.yml only.
+  # tools/policystack tests, run in upstream.yml only. The launcher reads upgrades/ from upstream.
   - |
     {% if not element %}
     /stack
@@ -50,6 +50,7 @@ _exclude:
     /tools/validator/testdata/clusters
     /tools/validator/testdata/inputs.yaml
     /tools/validator/testdata/profiles
+    /upgrades
     {% endif %}
 
 # No _skip_if_exists: copier 9.19 renders it before the answers load, so a pattern that depends on

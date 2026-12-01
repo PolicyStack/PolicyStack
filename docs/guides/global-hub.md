@@ -188,7 +188,7 @@ Fleet files stay where they are. Detach means deleting hub-a's ManagedCluster on
 
 ## Do not
 
-- Label a PolicyStack hub `global-hub.open-cluster-management.io/hub-role`. That turns on Hub HA, Global Hub's active/standby feature, which copies the ApplicationSets, Applications, Policies and `ArgoCD` CR to the standby, where they enforce the same Policies and build the same clusters. PolicyStack's recovery path is ACM backup plus a reinstall with the same `hubName` ([Hub disaster recovery](lifecycle.md#hub-disaster-recovery)).
+- Label a PolicyStack hub `global-hub.open-cluster-management.io/hub-role`. That turns on Hub HA, Global Hub's active/standby feature, which copies the ApplicationSets, Applications, Policies and `ArgoCD` CR to the standby, where they enforce the same Policies and build the same clusters. PolicyStack's recovery path is ACM backup plus the bootstrap command with the same `hubName` ([Hub disaster recovery](lifecycle.md#hub-disaster-recovery)).
 - Enable the ACM gitops-addon or Argo CD Agent on a managed hub. They replace `openshift-gitops`, which runs that hub's PolicyStack.
 - Name a managed cluster after the hub that manages it, in default mode. ACM puts a cluster's Policies in a namespace named after that cluster: the global hub's Policies for hub-a land in namespace `hub-a` on hub-a, and hub-a keeps the Policies for each of its own clusters in a namespace named after that cluster, so a managed cluster `hub-a` would share it.
 - Reuse a cluster name across hubs. `fleet/` is shared, and migration needs unique names.

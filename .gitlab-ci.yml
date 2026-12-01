@@ -83,9 +83,9 @@ gitleaks:
     - mise install gitleaks
     - mise exec -- gitleaks git --log-opts="--diff-merges=first-parent $CI_MERGE_REQUEST_DIFF_BASE_SHA..${CI_MERGE_REQUEST_SOURCE_BRANCH_SHA:-$CI_COMMIT_SHA}" --redact --no-banner --verbose
 
-# Notes on the MR what each fleet cluster's rendered Policies gain, lose or change, with
-# .github/scripts/render-diff.sh. Not a gate. The note needs RENDER_DIFF_TOKEN; without it the
-# result is only in the job log.
+# Notes on the MR what each fleet cluster's rendered Policies, and each hub's install/ at its
+# installRevision, gain, lose or change, with .github/scripts/render-diff.sh. Not a gate. The note
+# needs RENDER_DIFF_TOKEN; without it the result is only in the job log.
 render-diff:
   extends: [.tools, .merged]
   rules:
@@ -96,6 +96,7 @@ render-diff:
         - stack/**/*
         - lifecycle/**/*
         - lib/**/*
+        - install/**/*
         - values/**/*
         - values.yaml
         - fleet/**/*

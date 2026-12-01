@@ -1,11 +1,37 @@
 {{- /*
-The HyperConverged operand as a static manifest; no fields are exposed in `config:` yet. To vary a
-field per cluster, read it from .Config.
+The HyperConverged operand. The static fields are the CRD defaults; the curated keys render the fields
+Red Hat's procedures tune after install: live migration limits, memory and CPU overcommit, eviction,
+workload updates and node placement. Each key defaults to the value this file always set, and optional
+keys are left out while empty, so HCO's default applies. musthave leaves fields this file doesn't set
+to HCO, and keeps live values a layer later clears.
+
+Red Hat supports setting workloads placement only while no virtual machines exist, and neither HCO nor
+KubeVirt enforces that. With config.workloads set, the ACM template in metadata.name guards it: when
+the live HyperConverged exists and its spec.workloads.nodePlacement differs from the one rendered here
+(both as JSON), it counts the VirtualMachineInstances and fails if any runs, so the template is
+NonCompliant and applies nothing. A first apply and an unchanged placement never look up VMIs, whose
+CRD exists only once HCO has deployed KubeVirt. The name is always kubevirt-hyperconverged.
 */ -}}
+{{- include "virtualization.validate" .Config }}
+{{- $lm := .Config.liveMigration }}
+{{- $wu := .Config.workloadUpdate }}
+{{- $infra := include "virtualization.placement" .Config.infra }}
+{{- $workloads := include "virtualization.placement" .Config.workloads }}
 apiVersion: hco.kubevirt.io/v1beta1
 kind: HyperConverged
 metadata:
+  {{- with $workloads }}
+  name: '{{ "{{-" }} $hco := lookup "hco.kubevirt.io/v1beta1" "HyperConverged" "openshift-cnv" "kubevirt-hyperconverged" {{ "}}" }}
+    {{ "{{-" }} $live := toJson $hco.spec.workloads.nodePlacement {{ "}}" }}
+    {{ "{{-" }} if and $hco (ne $live {{ toJson . }}) {{ "}}" }}
+    {{ "{{-" }} $vmis := len ((lookup "kubevirt.io/v1" "VirtualMachineInstance" "" "").items | default list) {{ "}}" }}
+    {{ "{{-" }} if gt $vmis 0 {{ "}}" }}
+    {{ "{{-" }} fail (printf "stack.virtualization.config.workloads: %d VirtualMachineInstances run and the live workloads placement %s differs from %s. Red Hat supports changing it only while no virtual machines exist: stop them first, or set workloads to the live placement" $vmis $live {{ toJson . }}) {{ "}}" }}
+    {{ "{{-" }} end {{ "}}" }}
+    {{ "{{-" }} end {{ "}}" }}kubevirt-hyperconverged'
+  {{- else }}
   name: kubevirt-hyperconverged
+  {{- end }}
   namespace: openshift-cnv
   annotations:
     deployOVS: 'false'
@@ -14,14 +40,20 @@ spec:
     disableFreePageReporting: false
     disableSerialConsoleLog: true
   higherWorkloadDensity:
-    memoryOvercommitPercentage: 100
+    memoryOvercommitPercentage: {{ .Config.memoryOvercommitPercentage | int64 }}
   liveMigrationConfig:
     allowAutoConverge: false
-    allowPostCopy: false
-    completionTimeoutPerGiB: 150
-    parallelMigrationsPerCluster: 5
-    parallelOutboundMigrationsPerNode: 2
-    progressTimeout: 150
+    allowPostCopy: {{ $lm.allowPostCopy }}
+    {{- with $lm.bandwidthPerMigration }}
+    bandwidthPerMigration: {{ . | quote }}
+    {{- end }}
+    completionTimeoutPerGiB: {{ $lm.completionTimeoutPerGiB | int64 }}
+    {{- with $lm.network }}
+    network: {{ . | quote }}
+    {{- end }}
+    parallelMigrationsPerCluster: {{ $lm.parallelMigrationsPerCluster | int64 }}
+    parallelOutboundMigrationsPerNode: {{ $lm.parallelOutboundMigrationsPerNode | int64 }}
+    progressTimeout: {{ $lm.progressTimeout | int64 }}
   certConfig:
     ca:
       duration: 48h0m0s
@@ -43,10 +75,23 @@ spec:
     persistentReservation: false
     autoResourceLimits: false
   workloadUpdateStrategy:
-    batchEvictionInterval: 1m0s
-    batchEvictionSize: 10
+    batchEvictionInterval: {{ $wu.batchEvictionInterval }}
+    batchEvictionSize: {{ $wu.batchEvictionSize | int64 }}
     workloadUpdateMethods:
-      - LiveMigrate
+      {{- range $wu.methods }}
+      - {{ . }}
+      {{- end }}
   uninstallStrategy: BlockUninstallIfWorkloadsExist
   resourceRequirements:
-    vmiCPUAllocationRatio: 10
+    vmiCPUAllocationRatio: {{ .Config.cpuAllocationRatio | int64 }}
+  {{- with .Config.evictionStrategy }}
+  evictionStrategy: {{ . }}
+  {{- end }}
+  {{- with $infra }}
+  infra:
+    nodePlacement: {{- fromJson . | toYaml | nindent 6 }}
+  {{- end }}
+  {{- with $workloads }}
+  workloads:
+    nodePlacement: {{- fromJson . | toYaml | nindent 6 }}
+  {{- end }}

@@ -1,0 +1,60 @@
+{{- /*
+Workload Availability 26.2 "Remediating nodes with Node Health Checks": one NodeHealthCheck per node
+role, because Red Hat warns against selecting control-plane and worker nodes in one check. Workers
+exclude the control-plane role, so the masters of a compact cluster are checked once, as control
+plane. The unhealthy conditions are Red Hat's (Ready False or Unknown), with the duration from
+config.
+
+SelfNode references self-node-remediation-automatic-strategy-template, which the Self Node
+Remediation Operator creates (strategy Automatic: OutOfServiceTaint, else ResourceDeletion).
+FenceAgents references the element's FenceAgentsRemediationTemplate. One remediation is
+remediationTemplate; two are escalatingRemediations, tried in list order, each given
+escalationTimeout. Durations are written as Go prints them (300s is 5m0s), the form the operators
+store, so mustonlyhave never fights them.
+*/ -}}
+{{- $ns := "openshift-workload-availability" }}
+{{- $refs := dict
+  "SelfNode" (dict "apiVersion" "self-node-remediation.medik8s.io/v1alpha1" "kind" "SelfNodeRemediationTemplate" "name" "self-node-remediation-automatic-strategy-template" "namespace" $ns)
+  "FenceAgents" (dict "apiVersion" "fence-agents-remediation.medik8s.io/v1alpha1" "kind" "FenceAgentsRemediationTemplate" "name" "node-remediation-fence-agents" "namespace" $ns) }}
+{{- range $check, $k := .Config.checks }}
+{{- if include "policy-library.enabled" $k | eq "true" }}
+{{- $duration := include "node-remediation.duration" $k.unhealthyDuration }}
+---
+apiVersion: remediation.medik8s.io/v1alpha1
+kind: NodeHealthCheck
+metadata:
+  name: {{ include "node-remediation.name" $check }}
+spec:
+  selector:
+    matchExpressions:
+      {{- if eq $check "workers" }}
+      - key: node-role.kubernetes.io/worker
+        operator: Exists
+      - key: node-role.kubernetes.io/control-plane
+        operator: DoesNotExist
+      {{- else }}
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+      {{- end }}
+  minHealthy: {{ if regexMatch "^[0-9]+$" (toString $k.minHealthy) }}{{ $k.minHealthy | int }}{{ else }}{{ $k.minHealthy | quote }}{{ end }}
+  unhealthyConditions:
+    - type: Ready
+      status: "False"
+      duration: {{ $duration }}
+    - type: Ready
+      status: Unknown
+      duration: {{ $duration }}
+  {{- if eq (len $k.remediation) 1 }}
+  remediationTemplate:
+    {{- get $refs (first $k.remediation) | toYaml | nindent 4 }}
+  {{- else }}
+  escalatingRemediations:
+    {{- range $i, $r := $k.remediation }}
+    - remediationTemplate:
+        {{- get $refs $r | toYaml | nindent 8 }}
+      order: {{ $i }}
+      timeout: {{ include "node-remediation.duration" $k.escalationTimeout }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- end }}

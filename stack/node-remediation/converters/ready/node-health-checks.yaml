@@ -1,0 +1,19 @@
+{{- /*
+Inform-only. The Node Health Check Operator sets condition Disabled True, and phase Disabled, while a
+custom MachineHealthCheck exists (reason ConflictingMachineHealthCheckDetected) or while the
+remediation template is missing or invalid (RemediationTemplateNotFound, RemediationTemplateInvalid).
+A disabled check remediates nothing, so this reports it.
+*/ -}}
+{{- range $check, $k := .Config.checks }}
+{{- if include "policy-library.enabled" $k | eq "true" }}
+---
+apiVersion: remediation.medik8s.io/v1alpha1
+kind: NodeHealthCheck
+metadata:
+  name: {{ include "node-remediation.name" $check }}
+status:
+  conditions:
+    - type: Disabled
+      status: "False"
+{{- end }}
+{{- end }}

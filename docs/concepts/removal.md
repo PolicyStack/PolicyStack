@@ -138,14 +138,15 @@ Some elements render one object per entry of a `config` map and accept `enabled:
 | api-hardening | `config.consoleBanners.<name>` | `ConsoleNotification <name>` ([Console banners](../elements/api-hardening.md#console-banners)) | `config-console-banners-removed` |
 | team-gitops | `config.teams.<team>` | ArgoCD `<argoName>` in `<namespacePrefix>-<team>`. The Namespace stays | `teams-instances-removed` |
 
-Two elements delete without an entry key:
+Three elements delete without an entry key:
 
 | Element | Change | Deletes | Template |
 |---|---|---|---|
 | loki | A `collect-<type>-logs` role removed from `config.collectorRoles` whose type `config.forwardedLogTypes` doesn't list | ClusterRoleBinding `<role>` | `forwarder-collector-rbac-removed` |
 | machine-health | `config.worker.enabled: false` or `config.infra.enabled: false` | MachineHealthCheck `<machineset>` for each MachineSet of that role | `config-checks` |
+| node-remediation | `config.checks.workers.enabled: false` or `config.checks.controlPlane.enabled: false` | NodeHealthCheck `nhc-workers` or `nhc-control-plane` ([Node Remediation](../elements/node-remediation.md#turning-a-check-off)) | `config-node-health-checks-removed` |
 
-Both render nothing new for default values. loki keeps the binding of a type it still forwards, since the logging operator rejects a ClusterLogForwarder whose service account lacks the role. machine-health never deletes storage checks, because `storage` ships off: turning it off again leaves them, so delete them with `oc delete machinehealthcheck -n openshift-machine-api <machineset>`.
+All three render nothing new for default values. loki keeps the binding of a type it still forwards, since the logging operator rejects a ClusterLogForwarder whose service account lacks the role. machine-health never deletes storage checks, because `storage` ships off: turning it off again leaves them, so delete them with `oc delete machinehealthcheck -n openshift-machine-api <machineset>`.
 
 !!! warning "Matched by name"
     `mustnothave` on a named object checks only that the name exists; the other fields don't count. An object with that name is deleted even if you created it by hand.

@@ -72,3 +72,23 @@ stack:
           exclude: [rule-excluded]
         moderate:
           profiles: [ocp4-moderate, ocp4-moderate-node, rhcos4-moderate]
+  # node-remediation, which inputs.yaml turns off in the all-on run because it refuses machine-health,
+  # turned off here on the fixtures that turn it on.
+  # FenceAgents renders the far operator and fence-agents: an escalating check, shared and per-node
+  # parameters and credentials. A disabled check renders node-health-checks-removed.
+  machineHealth:
+    enabled: false
+  nodeRemediation:
+    enabled: true
+    config:
+      checks:
+        workers:
+          remediation: [FenceAgents, SelfNode]
+        controlPlane:
+          enabled: false
+      fenceAgents:
+        credentials: bmc-shared
+        parameters: {--ip: 10.0.0.1, --lanplus: '', --action: reboot}
+        nodes:
+          worker-0: {parameters: {--ipport: 6233}, credentials: bmc-worker-0}
+          worker-1: {parameters: {--ipport: 6234}}

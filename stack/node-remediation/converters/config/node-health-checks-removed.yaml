@@ -1,0 +1,14 @@
+{{- /*
+Deletes the NodeHealthCheck of each check set to enabled: false, so turning a check off stops its
+remediation. The operator refuses the delete while the check is remediating a node; ACM retries
+until the remediation ends.
+*/ -}}
+{{- range $check, $k := .Config.checks }}
+{{- if include "policy-library.enabled" $k | ne "true" }}
+---
+apiVersion: remediation.medik8s.io/v1alpha1
+kind: NodeHealthCheck
+metadata:
+  name: {{ include "node-remediation.name" $check }}
+{{- end }}
+{{- end }}

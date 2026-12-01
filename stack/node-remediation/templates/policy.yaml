@@ -1,0 +1,35 @@
+{{- /* Every template reads the element's config, so checks and fenceAgents can't be set per template.
+Operators snr and far, and each template, render only while config gives them something to do */ -}}
+{{- $nr := .Values.stack.nodeRemediation }}
+{{- range $p, $pv := $nr.policies }}
+{{- range $t, $tv := ($pv | default dict).templates }}
+{{- range list "checks" "fenceAgents" }}
+{{- if hasKey (($tv | default dict).config | default dict) . }}{{ fail (printf "stack.nodeRemediation.policies.%s.templates.%s.config.%s: set it in stack.nodeRemediation.config, which every template reads" $p $t .) }}{{ end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if $nr.enabled }}{{ include "node-remediation.validate" . }}{{ end }}
+{{- $checks := $nr.config.checks }}
+{{- $snr := include "node-remediation.uses" (dict "checks" $checks "remediation" "SelfNode") | ne "" }}
+{{- $far := include "node-remediation.uses" (dict "checks" $checks "remediation" "FenceAgents") | ne "" }}
+{{- $on := false }}
+{{- $off := false }}
+{{- range $checks }}{{ if include "policy-library.enabled" . | eq "true" }}{{ $on = true }}{{ else }}{{ $off = true }}{{ end }}{{ end }}
+{{- range $k, $when := dict "snr" $snr "far" $far }}
+{{- include "node-remediation.gate" (dict "entry" (index $nr.operatorPolicies $k) "when" $when) }}
+{{- end }}
+{{- $cfg := $nr.policies.config.templates }}
+{{- range $t, $when := dict "node-health-checks" $on "node-health-checks-removed" $off "fence-agents" $far }}
+{{- include "node-remediation.gate" (dict "entry" (index $cfg $t) "when" $when) }}
+{{- end }}
+{{- include "node-remediation.gate" (dict "entry" $nr.policies.ready "when" $on) }}
+{{- $nhc := index $cfg "node-health-checks" }}
+{{- if $snr }}
+{{- $w := $nhc.waitForOperator | default list }}
+{{- if kindIs "string" $w }}{{ $w = list $w }}{{ end }}
+{{- $_ := set $nhc "waitForOperator" (append $w "snr" | uniq) }}
+{{- end }}
+{{- if and $far (include "policy-library.enabled" (index $cfg "fence-agents") | eq "true") }}
+{{- $_ := set $nhc "extraDependencies" (append ($nhc.extraDependencies | default list) (dict "name" "fence-agents")) }}
+{{- end }}
+{{- include "policy-library.render" . -}}

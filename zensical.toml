@@ -46,9 +46,11 @@ nav = [
     { "Leader Worker Set" = "elements/lws.md" },
     { "Logging" = "elements/logging.md" },
     { "Node Feature Discovery" = "elements/nfd.md" },
+    { "Node Remediation" = "elements/node-remediation.md" },
     { "NVIDIA GPU" = "elements/nvidia-gpu.md" },
     { "OAuth" = "elements/oauth.md" },
     { "OpenShift AI" = "elements/rhoai.md" },
+    { "OpenShift Virtualization" = "elements/virtualization.md" },
   ] },
   { "Develop" = [
     { "Writing an element" = "develop/elements.md" },

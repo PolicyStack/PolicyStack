@@ -91,7 +91,7 @@ The launcher ships in every release, under `tools/policystack`. Your repository 
 <!-- x-release-please-start-version -->
 
 ```sh
-git clone --depth 1 --filter=blob:none --sparse --branch v1.1.0 \
+git clone --depth 1 --filter=blob:none --sparse --branch v2.0.0 \
   https://github.com/PolicyStack/PolicyStack.git ~/policystack # (1)!
 git -C ~/policystack sparse-checkout set tools/policystack # (2)!
 cd ~/policystack && mise trust && mise install # (3)!
@@ -119,12 +119,12 @@ It then prints what it will create and asks `Proceed?`. The same install without
 <!-- x-release-please-start-version -->
 
 ```sh
-mise run ps -- install --to v1.1.0 --elements odf,loki \
+mise run ps -- install --to v2.0.0 --elements odf,loki \
   --examples values/topologies/standard.yaml --hub hub-east ~/fleet
 ```
 
 ```text
-PolicyStack v1.1.0 into /home/me/fleet
+PolicyStack v2.0.0 into /home/me/fleet
   framework: install/, lifecycle/, lib/, tools/, CI, mise.toml
   elements: acm, gitops, loki, odf, storage-nodes, upgrade
     + storage-nodes needed by odf
@@ -166,7 +166,7 @@ You now have the framework (`install/`, `lifecycle/`, `lib/`, `tools/`, the CI w
 
 ```yaml title=".copier-answers.yml"
 # Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
-_commit: v1.1.0
+_commit: v2.0.0
 _src_path: https://github.com/PolicyStack/PolicyStack.git
 element: ''
 ```
@@ -198,10 +198,10 @@ Each element is copied on its own into `stack/<element>/`, with its own `.copier
 mise run ps -- add local-storage # (1)!
 ```
 
-1.  Without a name it lists the elements you don't have. It commits on the branch you are on, as `feat: add local-storage (v1.1.0)`, so open a PR for it like any other change.
+1.  Without a name it lists the elements you don't have. It commits on the branch you are on, as `feat: add local-storage (v2.0.0)`, so open a PR for it like any other change.
 
 ```text
-add at v1.1.0 (your framework release)
+add at v2.0.0 (your framework release)
   elements: local-storage
 copying local-storage (1/1)
 committed; nothing pushed

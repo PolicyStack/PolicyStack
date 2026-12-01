@@ -1,5 +1,35 @@
 # Changelog
 
+## [2.0.0](https://github.com/PolicyStack/PolicyStack/compare/v1.1.0...v2.0.0) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **install:** PolicyStack install is managed through an application ([#128](https://github.com/PolicyStack/PolicyStack/issues/128))
+
+### Features
+
+* **compliance:** report MANUAL results and record expiring reviews ([#123](https://github.com/PolicyStack/PolicyStack/issues/123)) ([7487b9a](https://github.com/PolicyStack/PolicyStack/commit/7487b9a2ed93306f8f6677bac3e6ff2cbec60531))
+* **disconnected:** report stale registry-cas and trusted-cas ConfigMaps ([2d2c8a1](https://github.com/PolicyStack/PolicyStack/commit/2d2c8a1c6a4dfc774ce45b11b82cee361c758e95))
+* **install:** PolicyStack install is managed through an application ([#128](https://github.com/PolicyStack/PolicyStack/issues/128)) ([66873e6](https://github.com/PolicyStack/PolicyStack/commit/66873e6e74314f6a085457b14af299fcf2ec1201))
+* **lifecycle:** warn on fleet edits that abandon, duplicate or destroy hub-built clusters ([#124](https://github.com/PolicyStack/PolicyStack/issues/124)) ([e49d1fe](https://github.com/PolicyStack/PolicyStack/commit/e49d1fe4291da9a0ae87b427a3b076d844028cb0))
+* make Policies report the cluster's real state across hub bootstrap, removals, acm, quay and eso ([#110](https://github.com/PolicyStack/PolicyStack/issues/110)) ([2d2c8a1](https://github.com/PolicyStack/PolicyStack/commit/2d2c8a1c6a4dfc774ce45b11b82cee361c758e95))
+* **nvidia-gpu:** add NVIDIA GPU element and NFD rules ([#125](https://github.com/PolicyStack/PolicyStack/issues/125)) ([6651974](https://github.com/PolicyStack/PolicyStack/commit/6651974e1d942faf62fc63d5a04c1b96136e68e5))
+* **onboarding:** real hub-chart check, ordered launcher Next, POLICY054, platform profile ([#112](https://github.com/PolicyStack/PolicyStack/issues/112)) ([6cf7de2](https://github.com/PolicyStack/PolicyStack/commit/6cf7de239faafc3c71a52ddb6de0384dfab14b00))
+* **quay:** external Postgres and object storage, ready check ([2d2c8a1](https://github.com/PolicyStack/PolicyStack/commit/2d2c8a1c6a4dfc774ce45b11b82cee361c758e95))
+* **rhoai:** add OpenShift AI, Kueue and LeaderWorkerSet elements ([#126](https://github.com/PolicyStack/PolicyStack/issues/126)) ([13082f8](https://github.com/PolicyStack/PolicyStack/commit/13082f8af5b6f0b7b8e3fb25932a5f72c8f3d1c4))
+* **upgrade:** Added conditional update support ([#115](https://github.com/PolicyStack/PolicyStack/issues/115)) ([fc54e75](https://github.com/PolicyStack/PolicyStack/commit/fc54e758b65d227df76c0efcd59dfb8b11cf2dd4))
+* **virtualization:** add live migration, overcommit and placement keys; add node-remediation element ([#127](https://github.com/PolicyStack/PolicyStack/issues/127)) ([ed72ea8](https://github.com/PolicyStack/PolicyStack/commit/ed72ea8ad8d896ca91a00fb9a5cfbfc9d17b5832))
+
+
+### Bug Fixes
+
+* **acm:** apply addon tuning through ManagedClusterAddOns ([2d2c8a1](https://github.com/PolicyStack/PolicyStack/commit/2d2c8a1c6a4dfc774ce45b11b82cee361c758e95))
+* **eso:** deploy the external-secrets controllers with ExternalSecretsConfig and a ready gate ([2d2c8a1](https://github.com/PolicyStack/PolicyStack/commit/2d2c8a1c6a4dfc774ce45b11b82cee361c758e95))
+* **loki,metallb,api-hardening,team-gitops,machine-health:** delete objects on per-entry disable ([2d2c8a1](https://github.com/PolicyStack/PolicyStack/commit/2d2c8a1c6a4dfc774ce45b11b82cee361c758e95))
+* **oauth:** breaking: emptying clusterAdmins deletes Group and ClusterRoleBinding oauth-cluster-admins ([2d2c8a1](https://github.com/PolicyStack/PolicyStack/commit/2d2c8a1c6a4dfc774ce45b11b82cee361c758e95))
+* **validator:** mirror ACM, MCE and GitOps for hub fleet files ([2d2c8a1](https://github.com/PolicyStack/PolicyStack/commit/2d2c8a1c6a4dfc774ce45b11b82cee361c758e95))
+
 ## [1.1.0](https://github.com/PolicyStack/PolicyStack/compare/v1.0.0...v1.1.0) (2026-11-28)
 
 

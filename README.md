@@ -13,7 +13,7 @@ To use PolicyStack, create your own repository from one release `vX.Y.Z` with th
    <!-- x-release-please-start-version -->
 
    ```sh
-   git clone --depth 1 --filter=blob:none --sparse --branch v1.1.0 \
+   git clone --depth 1 --filter=blob:none --sparse --branch v2.0.0 \
      https://github.com/PolicyStack/PolicyStack.git ~/policystack
    git -C ~/policystack sparse-checkout set tools/policystack
    cd ~/policystack && mise trust && mise install

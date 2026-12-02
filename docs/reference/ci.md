@@ -445,6 +445,9 @@ version `.gitlab-ci.yml` pins. GitLab caches the tools and Go modules in `.mise/
 Differences from GitHub:
 
 - Validator findings print as text in the job log, not as inline annotations.
+- The runner fetches only the pipeline's own commit and branch. `validate` and `render-diff` first
+  fetch every branch and tag, as GitHub's `fetch-depth: 0` does, because fleet pins and the
+  default branch are resolved against them (POLICY052, POLICY053).
 - GitLab Free runs an MR pipeline on the MR's last commit, not merged with its target (merged
   results pipelines are Premium). GitHub checks the merge, so `validate` and `render-diff` merge the
   MR into the target's tip themselves before they run. When that merge conflicts, both fail:

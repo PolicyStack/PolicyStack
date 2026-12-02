@@ -20,8 +20,7 @@ default:
   timeout: 20m
 
 variables:
-  # 0 fetches every branch and tag at full depth: POLICY052 and Render Diff resolve pins against
-  # them, and the scan reads the MR's commits.
+  # Full history: the scan reads the MR's commits, and .merged merges the MR into its target.
   GIT_DEPTH: "0"
   GOTOOLCHAIN: local
   DEBIAN_FRONTEND: noninteractive
@@ -41,10 +40,14 @@ variables:
       files: [mise.toml, tools/validator/go.sum]
     paths: [.mise/]
 
+# The runner fetches only the pipeline's own ref: an MR pipeline has no origin/* branches, a push
+# pipeline only the pushed one, and neither every tag. POLICY052, POLICY053 and Render Diff resolve
+# pins and the default branch against them, as GitHub's fetch-depth: 0 provides, so fetch them all.
 # GitLab Free runs an MR pipeline on the MR's head, not merged with its target. GitHub checks the
 # merge, and POLICY052 and Render Diff depend on it, so the job merges the MR into its target's tip.
 .merged:
   before_script:
+    - git fetch -q origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
     - |
       if [ -n "${CI_MERGE_REQUEST_IID:-}" ]; then
         git checkout -q --detach "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"

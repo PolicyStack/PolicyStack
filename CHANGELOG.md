@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/PolicyStack/PolicyStack/compare/v2.0.0...v2.0.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **ci:** fetch every branch and tag in GitLab CI validate and render-diff ([#129](https://github.com/PolicyStack/PolicyStack/issues/129)) ([dad393e](https://github.com/PolicyStack/PolicyStack/commit/dad393ed6b7d827dfe1b0bc50eb9d79edae317ee))
+
 ## [2.0.0](https://github.com/PolicyStack/PolicyStack/compare/v1.1.0...v2.0.0) (2026-12-01)
 
 

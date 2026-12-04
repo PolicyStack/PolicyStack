@@ -306,12 +306,22 @@ Rendered for fixture `hcp-kubevirt`, Policy `present-lifecycle-hcp-kubevirt` hol
     keys, so a fleet file setting `install.<e>` fails the render until the schema has it. POLICY090
     fails when the enum and the `stack` keys differ.
 
-5.  **Validator.** Add every kind the converters `lookup` to `kinds` in
-    `tools/validator/internal/acmtemplates/acmtemplates.go`, or POLICY081 fails. Add a present and
-    an absent fixture to `tools/validator/testdata/clusters/`, to the want lists of
-    `TestLoadDir_testdata` and `TestResolve_testdata`, and to the [fixture list](develop/validation.md#fixtures).
-    Add a `TestOwnership` row (fixtures and the root's `apiVersion`, `kind` and namespace) and an
-    `<e>_test.go` in `internal/acmtemplates`: profiles never reach `lifecycle/`.
+5.  **Validator.**
+    - Add a present and an absent fixture to `tools/validator/testdata/clusters/`, to the want lists
+      of `TestLoadDir_testdata` and `TestResolve_testdata`, and to the
+      [fixture list](develop/validation.md#fixtures). The validator renders an engine only for a
+      fixture that selects it.
+    - Run `make -C tools/validator validate`. If POLICY081 reports
+      `one or more API resources are not installed`, a converter looks up a kind the validator
+      doesn't know; the message shows the `lookup` call with the kind. Add that kind's CRD to
+      `lifecycle/schemas/` ([Schemas](develop/elements.md#schemas)). The CRD only declares the
+      kind: the validator's cluster holds no objects of it, so the lookup still finds nothing. A
+      hub template (`{{hub ... hub}}`) that `index`es into a hub object that must exist also needs
+      that object in `hubObjects` in `tools/validator/internal/acmtemplates/acmtemplates.go`.
+    - Add a `TestOwnership` row (fixtures and the root's `apiVersion`, `kind` and namespace) and an
+      `<e>_test.go` in `internal/acmtemplates`: profiles never reach `lifecycle/`. Element
+      [test cases](develop/elements.md#tests) don't cover engines: `make test-element` runs only
+      `stack/*/tests/`.
 
 6.  **Engine-specific code.** Check each and extend it if the engine needs it:
     `lifecycle.releaseImage` picks `-x86_64` for `siteconfig` and `-multi` for every other engine;

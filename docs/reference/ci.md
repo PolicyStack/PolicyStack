@@ -14,7 +14,7 @@ guard the framework. A repository hosted on GitLab runs the same adopter checks 
 | [PR Title](#pr-title) (`pr-title.yml`) | Every PR, including title edits | The title is not a Conventional Commit | Runs |
 | [Policy Validate](#policy-validate) (`validate.yml`) | Called by CI | A validator error, a bad fleet pin, a broken install chart or pointer | Runs, including the `fleet/` pass |
 | [Render Diff](#render-diff) (`render-diff.yml`) | PRs into the default branch changing `stack/`, `lifecycle/`, `lib/`, `install/`, `values/`, `values.yaml`, `fleet/`, `tools/validator/` or Render Diff itself | Never: it only comments | Comments only when `fleet/` has files, so only in yours |
-| [Upstream](#upstream) (`upstream.yml`) | Every PR and `main` push | The policy-library lint or tests, a validator lint or test, a stale CRD, the doc generator tests or the site build fails | Absent: copier leaves it out |
+| [Upstream](#upstream) (`upstream.yml`) | Every PR and `main` push | The policy-library lint or tests, a validator lint or test, an element test case that doesn't match (POLICY084), a stale CRD, the doc generator tests or the site build fails | Absent: copier leaves it out |
 | [Stable](#stable) (`stable.yml`, `stable-review.yml`) | PRs into `main` | Never fails on a change: the required `stable` status waits for a maintainer's sign-off | Absent: copier leaves it out |
 
 A new push to a PR cancels its running CI, Upstream and Render Diff checks. CI, Upstream and Policy
@@ -134,7 +134,7 @@ none of this runs there.
 | Job | Runs |
 | --- | ---- |
 | `library` | policy-library in `lib/`: `ct lint --config lib/ct.yaml`, which fails a change to `lib/policy-library` without a `version` bump and runs `helm lint --strict`; then the helm-unittest suites in `lib/tests` (`untt --strict`), failing on a snapshot that is not committed ([Library changes](../contributing.md#library-changes)) |
-| `validator` | `make -C tools/validator lint` (golangci-lint, `go mod tidy -diff`, govulncheck) and `test`; the [Stable](#stable) gate's tests (`.github/scripts/stable-gate-test.sh`); then `make crds`, failing when `tools/validator/crds/` differs from the files the Makefile pins ([CRD schemas](../develop/validation.md#crd-schemas)) |
+| `validator` | `make -C tools/validator lint` (golangci-lint, `go mod tidy -diff`, govulncheck), `test`, and `test-element`, which fails on any element test case that doesn't match ([Tests](../develop/elements.md#tests)); the [Stable](#stable) gate's tests (`.github/scripts/stable-gate-test.sh`); then `make crds`, failing when `tools/validator/crds/` differs from the files the Makefile pins ([CRD schemas](../develop/validation.md#crd-schemas)) |
 | `launcher` | `uv lock --check` (`tools/policystack/uv.lock` matches `pyproject.toml`), then the launcher's tests (`pytest tools/policystack/tests`): unit tests, generic checks of this checkout's `stack/` and `values/`, and install, add and update run end to end through copier against a synthetic upstream that uses this checkout's `copier.yml` |
 | `docs` | Doc generator tests (`python -m unittest tools/test_doc_generator.py`), then `zensical build --strict` |
 | `upstream` | The required check over `library`, `validator`, `launcher` and `docs` |
@@ -261,7 +261,9 @@ ruleset.
 ## Policy Validate
 
 Runs the [validator](../develop/validation.md). Findings are annotated on the PR at the file and
-line to fix. Errors fail the job, warnings only annotate.
+line to fix. Errors fail the job, warnings only annotate. Element [test cases](../develop/elements.md#tests)
+only warn here: a case that doesn't match is a POLICY084 warning. Upstream's [`validator`](#upstream)
+job runs the same cases with `make test-element`, which fails on them.
 
 The job runs twice. The leg that counts uses the Helm in `mise.toml`, 3.18.4: Argo CD renders every
 element with the Helm bundled in OpenShift GitOps, and OpenShift GitOps 1.18, the oldest PolicyStack
@@ -275,8 +277,11 @@ becomes required when Argo CD 3.5 ships in OpenShift GitOps or Helm 3 reaches en
 make -C tools/validator validate   # (1)!
 ```
 
-1.  Three validator passes ([What `validate` runs](../develop/validation.md#what-validate-runs)).
-    POLICY080 reads the committed [CRDs](../develop/validation.md#crd-schemas), so the job needs no
+1.  Up to four validator passes: the fixtures, the profiles (both upstream only), the element test
+    cases, then your `fleet/` ([What `validate` runs](../develop/validation.md#what-validate-runs)).
+    A test case that can't run at all, such as one whose `cluster.yaml` is broken, is a warning
+    annotation too: `the test case did not run (make -C tools/validator test-element shows why)`.
+    Run that command locally to see the cause. POLICY080 reads the committed [CRDs](../develop/validation.md#crd-schemas), so the job needs no
     network beyond Go modules.
 
 !!! note

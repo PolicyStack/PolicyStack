@@ -1,0 +1,12 @@
+# Target 4.20.8 with the opt-in signature check on, and the 4.20.8 risk accepted.
+version: 4.20.8
+stack:
+  upgrade:
+    config:
+      acceptRisks:
+        - OVNKubeNodeRestartLoop
+    policies:
+      upgrade:
+        templates:
+          signature:
+            enabled: true

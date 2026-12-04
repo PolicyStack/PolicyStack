@@ -1,0 +1,12 @@
+# Resize the vSphere workers without setting replicas, and report readiness.
+stack:
+  workerNodes:
+    config:
+      numCPUs: 8
+      numCoresPerSocket: 4
+      memoryMiB: 32768
+    policies:
+      machines:
+        enabled: true
+      ready:
+        enabled: true

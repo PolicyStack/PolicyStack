@@ -1,0 +1,22 @@
+# stig's scan is DONE with a remediation not yet applied; moderate's scans don't exist yet.
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceScan
+    metadata:
+      name: ocp4-stig
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+    status:
+      phase: DONE
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: rhcos4-stig-worker-sysctl-kernel-dmesg-restrict
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+    status:
+      applicationState: NotApplied

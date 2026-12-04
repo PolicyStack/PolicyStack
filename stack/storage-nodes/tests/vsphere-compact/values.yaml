@@ -1,0 +1,13 @@
+# vSphere: one storage MachineSet per worker MachineSet, CPU and memory overridden. The baremetal
+# policy labels nodes on the same compact cluster. replicas 2 caps both.
+stack:
+  storageNodes:
+    config:
+      replicas: 2
+      numCPUs: 16
+      memoryMiB: 65536
+    policies:
+      vmware:
+        enabled: true
+      baremetal:
+        enabled: true

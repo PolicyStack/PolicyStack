@@ -1,0 +1,10 @@
+# One HTPasswd provider and one cluster admin, so the oauth template renders every object it can.
+stack:
+  oauth:
+    config:
+      identityProviders:
+        local:
+          type: HTPasswd
+          secret: htpasswd
+      clusterAdmins:
+        - alice

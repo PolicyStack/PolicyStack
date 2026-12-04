@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/PolicyStack/PolicyStack/tools/validator/internal/acmtemplates"
 	"github.com/PolicyStack/PolicyStack/tools/validator/internal/chart"
 	"github.com/PolicyStack/PolicyStack/tools/validator/internal/checks"
 	"github.com/PolicyStack/PolicyStack/tools/validator/internal/fixtures"
@@ -822,5 +823,37 @@ printf 'kind: Policy\nmetadata:\n  name: p-a-c\nspec:\n  policy-templates:\n    
 	res, _ := runPolicy011(t, files, "")
 	if len(res.Findings) != 1 || res.Findings[0].Severity != checks.SevError || !strings.Contains(res.Findings[0].Message, `names element "odf"`) {
 		t.Fatalf("findings %+v, want the missing element error", res.Findings)
+	}
+}
+
+// TestWriteEvaluated covers what the evaluated file says when nothing applies.
+func TestWriteEvaluated(t *testing.T) {
+	for name, tt := range map[string]struct {
+		ev   checks.Evaluation
+		want string
+	}{
+		"nothing": {want: "# no objects: no ConfigurationPolicy rendered, or its object-templates-raw resolved to none\n"},
+		"all skipped": {
+			ev: checks.Evaluation{Objects: []acmtemplates.Object{
+				{ConfigPolicy: "cp-a", ComplianceType: "musthave", Definition: []byte(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"{{ skipObject }}a"}}`), Skipped: true},
+				{ConfigPolicy: "cp-b", ComplianceType: "mustnothave", Definition: []byte(`{"apiVersion":"v1","kind":"Secret","metadata":{"name":"b"}}`), Skipped: true},
+			}},
+			want: "# 2 objects skipped by skipObject\n---\n# cp-a (musthave, skipped by skipObject): ConfigMap a\n---\n# cp-b (mustnothave, skipped by skipObject): Secret b\n",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			opts := Options{FixturesDir: "/fx", RenderDir: t.TempDir()}
+			p := pair{el: &chart.Element{ChartName: "el"}, cl: &fixtures.Cluster{Name: "c", SourceFile: "/fx/c.yaml"}}
+			if err := os.MkdirAll(filepath.Join(opts.RenderDir, "c"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := writeEvaluated(opts, p, &tt.ev); err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(filepath.Join(opts.RenderDir, "c/el.evaluated.yaml"))
+			if err != nil || string(got) != tt.want {
+				t.Fatalf("got %q (%v), want %q", got, err, tt.want)
+			}
+		})
 	}
 }

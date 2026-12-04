@@ -85,6 +85,9 @@ jobs:
 
       - run: make -C tools/validator test
 
+      # stack/*/tests/ cases (docs/develop/elements.md#tests): a mismatch fails here, only warns in validate.
+      - run: make -C tools/validator test-element
+
       # .github/scripts/stable-gate.sh against one edited clone per case (docs/reference/ci.md#stable).
       - name: Stable gate
         if: ${{ !cancelled() }}

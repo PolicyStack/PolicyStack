@@ -1,0 +1,164 @@
+# Every scan of both bindings is DONE. Named: cipher, dmesg (a family with -1) and kubelet exist;
+# audit-profile-set fails without a remediation; anonymous-auth passes. The rest is applyAll's.
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceScan
+    metadata:
+      name: ocp4-stig
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+    status:
+      phase: DONE
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceScan
+    metadata:
+      name: ocp4-moderate
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: moderate
+    status:
+      phase: DONE
+  # Named.
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: ocp4-stig-api-server-encryption-provider-cipher
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+    status:
+      applicationState: NotApplied
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: rhcos4-stig-worker-sysctl-kernel-dmesg-restrict
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+    spec:
+      current:
+        object:
+          kind: MachineConfig
+    status:
+      applicationState: Applied
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: rhcos4-stig-worker-sysctl-kernel-dmesg-restrict-1
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: ocp4-stig-kubelet-enable-protect-kernel-sysctl
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+    spec:
+      current:
+        object:
+          kind: KubeletConfig
+    status:
+      applicationState: Applied
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceCheckResult
+    metadata:
+      name: ocp4-stig-audit-profile-set
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+      annotations:
+        compliance.openshift.io/rule: audit-profile-set
+    status: FAIL
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceCheckResult
+    metadata:
+      name: ocp4-stig-api-server-anonymous-auth
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+      annotations:
+        compliance.openshift.io/rule: api-server-anonymous-auth
+    status: PASS
+  # applyAll: one not yet Applied, one Applied.
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: rhcos4-stig-worker-sysctl-kernel-kptr-restrict
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+    status:
+      applicationState: NotApplied
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: rhcos4-stig-worker-sysctl-kernel-randomize-va-space
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+    status:
+      applicationState: Applied
+  # Excluded: a family whose rule is on the base name's result.
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceCheckResult
+    metadata:
+      name: ocp4-stig-project-config-and-template-network-policy
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+      annotations:
+        compliance.openshift.io/rule: project-config-and-template-network-policy
+    status: FAIL
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: ocp4-stig-project-config-and-template-network-policy
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+    status:
+      applicationState: NotApplied
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: ocp4-stig-project-config-and-template-network-policy-1
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+    status:
+      applicationState: NotApplied
+  # Waived.
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceCheckResult
+    metadata:
+      name: ocp4-stig-audit-log-forwarding-enabled
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+      annotations:
+        compliance.openshift.io/rule: audit-log-forwarding-enabled
+    status: FAIL
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: ocp4-stig-audit-log-forwarding-enabled
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+    status:
+      applicationState: NotApplied
+  # Binding moderate, without applyAll.
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: ocp4-moderate-api-server-encryption-provider-cipher
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: moderate
+    status:
+      applicationState: NotApplied

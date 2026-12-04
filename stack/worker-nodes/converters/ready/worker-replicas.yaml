@@ -1,6 +1,7 @@
 {{- /*
-Inform-only: every MachineSet for this role reports the requested number of ready replicas.
-Portable across node elements.
+Inform-only: every MachineSet for this role reports the requested number of ready replicas:
+config.replicas, or the MachineSet's own spec.replicas when that is empty. Portable across node
+elements.
 */ -}}
 {{- $cfg := .Config }}
 {{ "{{" }}- $role := "worker" {{ "}}" }}
@@ -15,6 +16,6 @@ Portable across node elements.
       name: {{ "{{" }} .metadata.name {{ "}}" }}
       namespace: openshift-machine-api
     status:
-      readyReplicas: {{ $cfg.replicas }}
+      readyReplicas: {{ if $cfg.replicas }}{{ $cfg.replicas }}{{ else }}{{ "{{" }} .spec.replicas {{ "}}" }}{{ end }}
 {{ "{{" }}- end {{ "}}" }}
 {{ "{{" }}- end {{ "}}" }}

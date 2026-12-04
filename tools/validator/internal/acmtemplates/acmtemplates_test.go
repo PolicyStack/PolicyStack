@@ -239,7 +239,7 @@ func resolveTemplate(t *testing.T, dir, release string, valueFiles []string, nam
 	}
 	var out []object
 	for _, o := range resolved {
-		if o.ConfigPolicy != name {
+		if o.ConfigPolicy != name || o.Skipped {
 			continue
 		}
 		if o.Missing {

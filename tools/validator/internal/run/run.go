@@ -11,12 +11,15 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
 	"sync"
 
 	"gopkg.in/yaml.v3"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	k8sruntime "k8s.io/apimachinery/pkg/runtime"
 	sigsyaml "sigs.k8s.io/yaml"
 
 	"github.com/PolicyStack/PolicyStack/tools/validator/internal/acmtemplates"
@@ -67,6 +70,11 @@ type Options struct {
 	// Evaluate also writes, beside each render in RenderDir, <chart>.evaluated.yaml: the objects its
 	// ConfigurationPolicies apply, ACM templates resolved as POLICY081 does.
 	Evaluate bool
+	// Objects is a .yaml file or a directory of them holding the objects the managed cluster holds
+	// for POLICY081 and Evaluate, besides each element's schemas/.
+	Objects string
+	// Expect is an element test case directory POLICY084 compares the render with.
+	Expect string
 }
 
 // Result aggregates the run output.
@@ -150,6 +158,16 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	schemas, schemaFindings := loadSchemas(opts, selected)
+	var objects []k8sruntime.Object
+	if opts.Objects != "" {
+		if _, err = os.Stat(opts.Objects); err == nil {
+			objects, err = acmtemplates.LoadObjects(opts.Objects)
+		}
+		if err != nil {
+			return Result{}, fmt.Errorf("--objects: %w", err)
+		}
+	}
 	registered := buildRegistry(opts, runner, crds)
 	enabled, err := filterRules(registered, opts)
 	if err != nil {
@@ -168,6 +186,8 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		res.Findings = append(res.Findings, fs...)
 		mu.Unlock()
 	}
+
+	addFindings(schemaFindings)
 
 	// Fetch dependencies up front so helm lint in the chart phase does not
 	// fail on a missing charts/policy-library-*.tgz. A failed fetch is a RENDER000, once per chart,
@@ -232,6 +252,11 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		wg.Go(func() {
 			defer func() { <-sem }()
 			c, renderFinding := perCluster(ctx, opts, runner, p)
+			// Resolved once, for POLICY081 and the evaluated file.
+			if renderFinding == nil && (opts.Evaluate || (!skipped("POLICY081", opts) || opts.Expect != "" && !skipped("POLICY084", opts)) && !v3[p.el.ChartName]) {
+				objs, failures, err := acmtemplates.ResolveWithObjects(c.Rendered, p.cl.Name, schemas[p.el.Dir], objects)
+				c.Evaluation = &checks.Evaluation{Objects: objs, Failures: failures, Err: err}
+			}
 			if opts.RenderDir != "" {
 				if err := writeRender(opts, p, c.Rendered, renderFinding); err != nil {
 					mu.Lock()
@@ -239,8 +264,8 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 					mu.Unlock()
 				}
 			}
-			if opts.RenderDir != "" && opts.Evaluate && renderFinding == nil {
-				if err := writeEvaluated(opts, p, c.Rendered); err != nil {
+			if opts.RenderDir != "" && opts.Evaluate && renderFinding == nil && len(bytes.TrimSpace(c.Rendered)) > 0 {
+				if err := writeEvaluated(opts, p, c.Evaluation); err != nil {
 					mu.Lock()
 					writeErrs = append(writeErrs, err)
 					mu.Unlock()
@@ -566,20 +591,43 @@ func renderPath(opts Options, p pair) (string, error) {
 	return filepath.Join(opts.RenderDir, strings.TrimSuffix(rel, ".yaml"), p.el.ChartName+".yaml"), nil
 }
 
+// acmTemplate matches an ACM template, dropped from the name of a skipped object.
+var acmTemplate = regexp.MustCompile(`\{\{.*?\}\}`)
+
 // writeEvaluated writes, beside p's render, the objects its ConfigurationPolicies apply for p's
-// cluster, each headed by a comment naming its ConfigurationPolicy, after any template that fails as
-// a # POLICY081 comment. An object looking up one the cluster lacks is written as rendered. A
-// render with no ConfigurationPolicy writes nothing.
-func writeEvaluated(opts Options, p pair, rendered []byte) error {
-	objects, failures, err := acmtemplates.Resolve(rendered, p.cl.Name)
-	if err != nil || len(objects)+len(failures) == 0 {
-		return err
+// cluster (ev), each headed by a comment naming its ConfigurationPolicy, after any template that
+// fails as a # POLICY081 comment. An object looking up one the cluster lacks is written as rendered,
+// one skipObject drops as a comment. A render that resolves to nothing says so. An empty render,
+// which writeRender skips, writes nothing.
+func writeEvaluated(opts Options, p pair, ev *checks.Evaluation) error {
+	if ev.Err != nil {
+		return ev.Err
 	}
 	var b bytes.Buffer
-	for _, f := range failures {
+	skips := 0
+	for _, o := range ev.Objects {
+		if o.Skipped {
+			skips++
+		}
+	}
+	switch {
+	case len(ev.Objects)+len(ev.Failures) == 0:
+		b.WriteString("# no objects: no ConfigurationPolicy rendered, or its object-templates-raw resolved to none\n")
+	case skips == 1:
+		b.WriteString("# 1 object skipped by skipObject\n")
+	case skips > 1:
+		fmt.Fprintf(&b, "# %d objects skipped by skipObject\n", skips)
+	}
+	for _, f := range ev.Failures {
 		fmt.Fprintf(&b, "# POLICY081 %s: %s\n", f.ConfigPolicy, strings.ReplaceAll(f.Err, "\n", " "))
 	}
-	for _, o := range objects {
+	for _, o := range ev.Objects {
+		if o.Skipped {
+			var u unstructured.Unstructured
+			_ = u.UnmarshalJSON(o.Definition)
+			fmt.Fprintf(&b, "---\n# %s (%s, skipped by skipObject): %s %s\n", o.ConfigPolicy, o.ComplianceType, u.GetKind(), acmTemplate.ReplaceAllString(u.GetName(), ""))
+			continue
+		}
 		note := ""
 		if o.Missing {
 			note = ", looks up an object the cluster lacks: as rendered"
@@ -680,6 +728,27 @@ func loadCRDs(opts Options) (checks.CRDs, error) {
 	return crds, err
 }
 
+// loadSchemas reads each element's schemas/, by element directory, when POLICY081, --evaluate or a
+// POLICY084 test case resolves templates. An element whose schemas/ does not load is a POLICY081
+// warning and resolves without it.
+func loadSchemas(opts Options, elements []*chart.Element) (map[string][]k8sruntime.Object, []checks.Finding) {
+	if skipped("POLICY081", opts) && !opts.Evaluate && (opts.Expect == "" || skipped("POLICY084", opts)) {
+		return nil, nil
+	}
+	out := map[string][]k8sruntime.Object{}
+	var findings []checks.Finding
+	for _, el := range elements {
+		dir := filepath.Join(el.Dir, "schemas")
+		objs, err := acmtemplates.LoadSchemas(dir)
+		if err != nil && !skipped("POLICY081", opts) {
+			findings = append(findings, checks.Finding{RuleID: "POLICY081", Severity: checks.SevWarning, Element: el.ChartName,
+				Message: "schemas/ ignored: " + err.Error(), File: dir})
+		}
+		out[el.Dir] = objs
+	}
+	return out, findings
+}
+
 // buildRegistry instantiates checks with their runtime-configured fields.
 func buildRegistry(opts Options, runner *render.Runner, crds checks.CRDs) []checks.Check {
 	out := []checks.Check{}
@@ -711,6 +780,9 @@ func buildRegistry(opts Options, runner *render.Runner, crds checks.CRDs) []chec
 		case *checks.CRDSchemaCheck:
 			v.CRDs = crds
 			out = append(out, v)
+		case *checks.ExpectCheck:
+			v.Case = opts.Expect
+			out = append(out, v)
 		default:
 			out = append(out, c)
 		}
@@ -735,6 +807,7 @@ func validateTree(opts Options) func(ctx context.Context, root, fleet string) ([
 			HelmBin:      opts.HelmBin,
 			CRDsDir:      opts.CRDsDir,
 			ExtraValues:  opts.ExtraValues,
+			Objects:      opts.Objects,
 			Skip:         slices.Concat(opts.Skip, treeSkip),
 			Jobs:         opts.Jobs,
 			Logger:       opts.Logger,

@@ -1,0 +1,25 @@
+# Named remediations (true applies, false reverts) beside applyAll on binding stig, with one excluded
+# and one waived rule; binding moderate scans without applyAll.
+stack:
+  compliance:
+    policies:
+      remediate:
+        enabled: true
+    config:
+      bindings:
+        stig:
+          applyAll: true
+          exclude:
+            - project-config-and-template-network-policy
+        moderate:
+          profiles:
+            - ocp4-moderate
+      waivers:
+        audit-log-forwarding-enabled: Logs forwarded by the platform team, ticket SEC-1234
+      remediations:
+        ocp4-stig-api-server-encryption-provider-cipher: true
+        rhcos4-stig-worker-sysctl-kernel-dmesg-restrict: false
+        ocp4-stig-kubelet-enable-protect-kernel-sysctl: false
+        ocp4-stig-audit-profile-set: true
+        ocp4-stig-api-server-anonymous-auth: true
+        rhcos4-stig-worker-service-debug-shell-disabled: false

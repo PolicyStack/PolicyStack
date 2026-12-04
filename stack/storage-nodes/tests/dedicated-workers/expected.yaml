@@ -1,0 +1,22 @@
+# The first three workers by name are labelled.
+- objectDefinition:
+    apiVersion: v1
+    kind: Node
+    metadata:
+      name: worker-0
+      labels:
+        cluster.ocs.openshift.io/openshift-storage: ""
+- objectDefinition:
+    apiVersion: v1
+    kind: Node
+    metadata:
+      name: worker-1
+      labels:
+        cluster.ocs.openshift.io/openshift-storage: ""
+- objectDefinition:
+    apiVersion: v1
+    kind: Node
+    metadata:
+      name: worker-2
+      labels:
+        cluster.ocs.openshift.io/openshift-storage: ""

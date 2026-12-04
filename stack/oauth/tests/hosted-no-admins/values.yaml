@@ -1,0 +1,8 @@
+# One HTPasswd provider and no cluster admins, so oauth-admins-absent renders its deletes.
+stack:
+  oauth:
+    config:
+      identityProviders:
+        local:
+          type: HTPasswd
+          secret: htpasswd

@@ -1,0 +1,64 @@
+# Name, zone and subnet follow the worker's zone; instance type from values, the rest, both security
+# groups included, cloned.
+- objectDefinition:
+    apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c1-x7k2p-storage-us-east-1a
+      namespace: openshift-machine-api
+    spec:
+      replicas: 3
+      template:
+        metadata:
+          labels:
+            machine.openshift.io/cluster-api-machine-role: storage
+            machine.openshift.io/cluster-api-machineset: c1-x7k2p-storage-us-east-1a
+        spec:
+          metadata:
+            labels:
+              cluster.ocs.openshift.io/openshift-storage: ""
+          taints:
+            - key: node.ocs.openshift.io/storage
+              value: "true"
+              effect: NoSchedule
+          providerSpec:
+            value:
+              instanceType: m6i.4xlarge
+              ami:
+                id: ami-0a1b2c3d4e5f60718
+              userDataSecret:
+                name: worker-user-data
+              credentialsSecret:
+                name: aws-cloud-credentials
+              placement:
+                availabilityZone: us-east-1a
+                region: us-east-1
+              blockDevices:
+                - ebs:
+                    volumeSize: 120
+                    volumeType: gp3
+              securityGroups:
+                - filters:
+                    - name: tag:Name
+                      values:
+                        - c1-x7k2p-node
+                - filters:
+                    - name: tag:Name
+                      values:
+                        - c1-x7k2p-lb
+              subnet:
+                filters:
+                  - name: tag:Name
+                    values:
+                      - c1-x7k2p-subnet-private-us-east-1a
+              tags:
+                - name: kubernetes.io/cluster/c1-x7k2p
+                  value: owned
+# config.nodes names worker-0 and worker-9: worker-0 exists and is labelled.
+- objectDefinition:
+    apiVersion: v1
+    kind: Node
+    metadata:
+      name: worker-0
+      labels:
+        cluster.ocs.openshift.io/openshift-storage: ""

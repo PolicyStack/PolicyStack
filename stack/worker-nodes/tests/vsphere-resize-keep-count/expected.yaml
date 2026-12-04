@@ -1,0 +1,36 @@
+# The vSphere sizing keys land in the worker MachineSet's provider spec.
+- template: machines-scale
+  objectDefinition:
+    apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c2-9fq4z-worker-0
+      namespace: openshift-machine-api
+    spec:
+      deletePolicy: Oldest
+      template:
+        spec:
+          providerSpec:
+            value:
+              numCPUs: 8
+              numCoresPerSocket: 4
+              memoryMiB: 32768
+# With replicas empty, ready waits for each MachineSet's own spec.replicas, 0 included.
+- template: ready-worker-replicas
+  objectDefinition:
+    apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c2-9fq4z-worker-0
+      namespace: openshift-machine-api
+    status:
+      readyReplicas: 3
+- template: ready-worker-replicas
+  objectDefinition:
+    apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c2-9fq4z-worker-1
+      namespace: openshift-machine-api
+    status:
+      readyReplicas: 0

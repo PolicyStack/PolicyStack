@@ -27,20 +27,22 @@ The validator exists because most PolicyStack mistakes are silent or show up lat
 
 ## What it checks
 
-The validator never talks to a cluster. It stands in for the fleet with **fixtures**: made-up fleet
+The validator never connects to a cluster. It stands in for the fleet with **fixtures**: made-up fleet
 files in `tools/validator/testdata/clusters` (see [Fixtures](#fixtures)). For each element and each
 fixture it builds the same values cascade the ApplicationSet builds
 ([Order](../concepts/values.md#order)) and runs `helm template` with it. It also renders
 `lifecycle/`, the chart a hub uses to build and destroy clusters, for fixtures that set `hub:` (the
 hub that builds them), as release `lifecycle-<cluster>`
-([Cluster lifecycle](../concepts/lifecycle.md)).
+([Cluster lifecycle](../concepts/lifecycle.md)). To check an element against a real cluster's
+objects, export them with `oc` and pass the file to
+[preview](#cluster-objects-and-extra-values) or a [test case](elements.md#tests).
 
 Every rule runs in one of three phases:
 
 | Phase | Runs | Reads | Rules |
 |---|---|---|---|
 | Chart | Once per element | The element's own `Chart.yaml`, `values.yaml` and `converters/` | POLICY021, 022, 030, 031, 040, 070, 090 |
-| Cluster | Once per element and fixture | The `helm template` output for that cascade | POLICY001, 002, 032, 033, 034, 037, 041, 042, 050, 080, 081, 082, RENDER000 |
+| Cluster | Once per element and fixture | The `helm template` output for that cascade | POLICY001, 002, 032, 033, 034, 037, 041, 042, 050, 080, 081, 082, 084 (test cases only), RENDER000 |
 | Repo | Once | Every element, every file under `values/`, every fleet file, `install/`, the copier answers files, the commits changed fleet files pin | POLICY003, 011, 035, 038, 039, 051, 052, 053, 054, 060, 061, 071, 091, 092 |
 
 Cluster-phase rules see the whole cascade, so a values layer that turns a template on or changes its
@@ -79,28 +81,80 @@ validator CI instead (every CI job: [Setup](../contributing.md#setup)):
 make -C tools/validator ci # (1)!
 ```
 
-1.  `lint`, `validate`, then `test`. Upstream only: `test` reads upstream's test data, which copier
-    leaves out of your repository.
+1.  `lint`, `validate`, `test`, then `test-element`. Upstream only: `test` reads upstream's test
+    data, which copier leaves out of your repository.
 
 ### Preview
 
-`preview` writes a temporary values file holding only `stack.<key>.enabled: true` (`<key>` is
-`ELEMENT` in camelCase: `user-monitoring` → `userMonitoring`) and appends it, with
-[`baseline.yaml`](#baseline), on top of the fixture's cascade. Only the element switch is forced:
-policies, templates and operators shipped `enabled: false` stay off unless the fixture's layers turn
-them on. To preview one, set its `enabled: true` in the fixture's `values/clusters/<fixture>.yaml`
-for the run. It runs only RENDER000 and POLICY081, so it prints output even when other rules would
-fail (run `validate` for those). It prints two files:
+`preview` shows what one element would do to one cluster, without connecting to it. Use it while you write
+or change an element, before `validate` checks it against every rule. It answers two questions:
 
-- `<element>.yaml`: the Placement, PlacementBinding and Policies after Helm. The Placement selects
-  `name Exists` (from the baseline), not the single cluster Argo CD would target
-  ([Placement](../concepts/policies.md#placement)).
-- `<element>.evaluated.yaml`: the objects each ConfigurationPolicy would apply, with ACM templates
-  resolved on an empty cluster ([ACM templates](#acm-templates)). Each object is headed by its
-  ConfigurationPolicy name and `complianceType`. A template that fails is listed first as
-  `# POLICY081 <name>: <error>`. An object whose template looks up something the empty cluster lacks
-  is written as rendered, marked `looks up an object the cluster lacks`. OperatorPolicies are not
-  expanded; only their `-ns` and `-status` ConfigurationPolicies appear.
+- Which Policies does the hub receive?
+- Which objects would each policy create, change or delete on the managed cluster, once ACM fills
+  in the element's ACM templates?
+
+```sh
+make -C tools/validator preview ELEMENT=metallb CLUSTER=nonprod-west-1
+```
+
+!!! note "What `CLUSTER` names"
+    Upstream, `CLUSTER` names a [fixture](#fixtures). copier leaves the fixtures out of your
+    repository, so there `preview` renders your fleet files instead and `CLUSTER` names one of them:
+    `CLUSTER=prod-east-1` for `fleet/prod-east-1.yaml`, `CLUSTER=<hubName>` for
+    `fleet/hubs/<hubName>.yaml`. The examples on this page use upstream's fixtures.
+
+**What it renders.** Preview builds the cluster's values cascade
+([Order](../concepts/values.md#order)) and adds two files on top: [`baseline.yaml`](#baseline) and a
+temporary file that sets `stack.<key>.enabled: true` (`<key>` is `ELEMENT` in camelCase:
+`user-monitoring` → `userMonitoring`). The element therefore renders even when the cluster's layers
+leave it off. Only the element switch is forced: a policy, template or operator that ships
+`enabled: false` stays off unless a layer turns it on. To see one, turn it on in a values file and
+pass that file with [`LAYER`](#cluster-objects-and-extra-values):
+
+```yaml title="/tmp/quota-on.yaml"
+stack:
+  metallb:
+    policies:
+      quota:          # ships enabled: false
+        enabled: true
+```
+
+```sh
+make -C tools/validator preview ELEMENT=metallb CLUSTER=nonprod-west-1 LAYER=/tmp/quota-on.yaml
+```
+
+**What it checks.** Only that the element renders (RENDER000) and that its ACM templates resolve
+(POLICY081). It skips every other rule, so it still prints output for an element that `validate`
+would fail. Run `validate` for the rest.
+
+**Where the output goes.** Preview writes two files per cluster into a new temporary directory,
+which is kept after the run, or into `PREVIEW=<dir>` (relative to `tools/validator`):
+
+| File | Holds |
+|---|---|
+| `<cluster>/<element>.yaml` | The Placement, PlacementBinding and Policies Helm renders: what Argo CD applies to the hub. The Placement selects every cluster (`name Exists`, from the baseline), not the one cluster Argo CD would target ([Placement](../concepts/policies.md#placement)) |
+| `<cluster>/<element>.evaluated.yaml` | The objects each ConfigurationPolicy would apply on the managed cluster, ACM templates filled in ([The evaluated file](#the-evaluated-file)) |
+
+For a hub, `<cluster>` is `hubs/<hub>`. With `CLUSTER`, preview also prints both files, the evaluated file first, each under a
+`==> <path> <==` line. The Policies print last and are long, so on a terminal open the evaluated
+file from the path in its `==>` line. Without `CLUSTER`, preview renders every fixture (in your
+repository, every fleet file) and prints only the paths it wrote. Give `PREVIEW` an empty directory:
+preview prints every `.yaml` file under it, including those an earlier run left there.
+
+`ELEMENT=my-element` previews the [sample element](elements.md#sample-element).
+
+#### The evaluated file
+
+Some converters hold ACM templates, which ACM fills in on the managed cluster, often by looking up
+objects already there ([ACM templates](#acm-templates)). Preview fills them in against a fake
+cluster inside the validator. That cluster starts empty, so every lookup finds nothing, unless you
+load objects into it with [`OBJECTS`](#cluster-objects-and-extra-values).
+
+Each object is headed by a comment naming the ConfigurationPolicy that applies it and its
+`complianceType` (`musthave`, `mustonlyhave` or `mustnothave`,
+[ConfigurationPolicy](../concepts/acm.md#configurationpolicy)). The name is `<policy>-<template>`
+from the element's values: `policies.addressing.templates.pools` is `addressing-pools`. A
+[test case](elements.md#tests) uses the same name in its `template:` key.
 
 ```yaml title="nonprod-west-1/metallb.evaluated.yaml (excerpt)"
 ---
@@ -122,18 +176,167 @@ metadata:
   name: metallb-system
 ```
 
-Without `CLUSTER`, preview renders every fixture and prints only the paths it wrote. The files go to
-a new temporary directory, which is not deleted, or to `PREVIEW=<dir>` (relative to
-`tools/validator`). `ELEMENT=my-element` previews the [sample element](elements.md#sample-element).
+Other lines you may see, and what to do about them:
 
-copier leaves the fixtures out of your repository, so there `preview` renders your fleet files
-instead, and `CLUSTER` names one of them (`CLUSTER=<hubName>` for `fleet/hubs/<hubName>.yaml`).
+| Line | Means | What to do |
+|---|---|---|
+| `# POLICY081 <name>: <error>`, at the top | A template fails. ACM would fail it on the cluster too | Fix the converter ([What fails](#what-fails)) |
+| `# <name> (<complianceType>, looks up an object the cluster lacks: as rendered)` | The template reads an object the fake cluster doesn't hold. The object below the line is shown as Helm rendered it, templates not filled in. Normal on an empty cluster | Pass `OBJECTS` holding that object to see the real result |
+| `# <name>: object-templates-raw looks up an object the cluster lacks: see the rendered Policy` | The same, for a converter that builds its whole object list on the cluster (`object-templates-raw`). Its objects aren't known until the lookup succeeds, so none are shown | Read the template in `<element>.yaml`, or pass `OBJECTS` |
+| `# config-rhoai-dashboard (musthave, skipped by skipObject): OdhDashboardConfig odh-dashboard-config` | The template called `skipObject`, which tells ACM not to apply the object on this cluster, usually until something it needs exists. The first line of the file counts these: `# 2 objects skipped by skipObject` | Nothing, if you expect the skip. Pass `OBJECTS` holding what it waits for to see the object |
+| `# no objects: no ConfigurationPolicy rendered, or its object-templates-raw resolved to none` | Nothing to apply. Either the element renders no ConfigurationPolicy, or its converter makes one object per item it finds on the cluster (one per MachineSet, say) and found none | Check `<element>.yaml` for what you expected to be on. For a converter that loops over a lookup, pass `OBJECTS` |
+
+Operator installs are not expanded. ACM's OperatorPolicy builds the Subscription on the managed
+cluster, so the OperatorPolicy itself is only in `<element>.yaml`. The evaluated file shows the two
+ConfigurationPolicies that come with it (`<k>` is the operator's key under `operatorPolicies`):
+`install-<k>-ns`, the operator's Namespace, and `install-<k>-status`, the install check ([The install Policy](../concepts/elements.md#the-install-policy)).
+
+#### Cluster objects and extra values
+
+Two variables change what one run sees, without touching tracked files:
+
+- `OBJECTS` loads objects into the fake managed cluster. Use it to see what an element does on a
+  cluster that already holds certain objects, such as MachineSets, Routes or Secrets.
+- `LAYER` adds values files on top of the cascade. Use it to try a values change before you write it
+  to `values/` or a fleet file.
+
+**Worked example.** machine-health makes one MachineHealthCheck per MachineSet it finds on the
+cluster: `musthave` for a role that is on, `mustnothave` (ACM deletes it under `enforce`) for
+`worker` or `infra` turned off. Its converter loops over a `lookup` of MachineSets, so on the empty
+fake cluster it makes nothing:
+
+```text title="prod-east-1/machine-health.evaluated.yaml, without OBJECTS"
+# no objects: no ConfigurationPolicy rendered, or its object-templates-raw resolved to none
+```
+
+The machine-health test case `worker-off` holds a cluster with a worker, an infra and a storage
+MachineSet (`cluster.yaml`) and a values change that turns worker checks off (`values.yaml`). Pass
+them as `OBJECTS` and `LAYER`:
+
+```sh
+make -C tools/validator preview ELEMENT=machine-health CLUSTER=prod-east-1 \
+  OBJECTS=stack/machine-health/tests/worker-off/cluster.yaml \
+  LAYER=stack/machine-health/tests/worker-off/values.yaml
+```
+
+```yaml title="prod-east-1/machine-health.evaluated.yaml"
+---
+# config-checks (musthave)
+apiVersion: machine.openshift.io/v1beta1
+kind: MachineHealthCheck
+metadata:
+  name: c1-infra-a
+  namespace: openshift-machine-api
+spec:
+  maxUnhealthy: 40%
+  nodeStartupTimeout: 10m
+  selector:
+    matchLabels:
+      machine.openshift.io/cluster-api-machineset: c1-infra-a
+  unhealthyConditions:
+  - status: "False"
+    timeout: 300s
+    type: Ready
+  - status: Unknown
+    timeout: 300s
+    type: Ready
+---
+# config-checks (mustnothave)
+apiVersion: machine.openshift.io/v1beta1
+kind: MachineHealthCheck
+metadata:
+  name: c1-worker-a
+  namespace: openshift-machine-api
+```
+
+The infra MachineSet keeps its check and the worker MachineSet's check is deleted. The storage
+MachineSet gets neither, because storage checks ship off. To ask the same of a real cluster:
+
+1.  Log `oc` in to the managed cluster, not the hub, and export its MachineSets:
+
+    ```sh
+    oc get machinesets -n openshift-machine-api -o yaml > /tmp/ms.yaml
+    ```
+
+2.  Write the values change:
+
+    ```yaml title="/tmp/worker-off.yaml"
+    stack:
+      machineHealth:
+        config:
+          worker:
+            enabled: false
+    ```
+
+3.  Preview with both. `CLUSTER` only picks which values files are layered, so it doesn't have to be
+    the cluster the objects came from.
+
+    ```sh
+    make -C tools/validator preview ELEMENT=machine-health CLUSTER=prod-east-1 \
+      OBJECTS=/tmp/ms.yaml LAYER=/tmp/worker-off.yaml
+    ```
+
+The validator still never connects to a cluster: it reads the file `oc` wrote.
+
+**`OBJECTS=<file or dir>`**
+
+- A file may hold one object, several separated by `---`, or the `kind: List` that
+  `oc get <kind> -o yaml` prints. A file you commit, such as a test case's `cluster.yaml`, must use
+  `kind: List`: the repository's pre-commit YAML check rejects `---`. Objects are loaded whole,
+  `status` included, so templates that read `status` see it.
+- In a directory, only the `*.yaml` files directly inside it are read. `.yml` files and
+  subdirectories are ignored without a message, so a directory of `.yml` files loads nothing.
+- Each object needs `apiVersion`, `kind` and `metadata.name`, and may appear only once (same kind,
+  namespace and name) across all files. Exporting the same kind twice into one directory breaks
+  this. A bad file stops the run before it renders anything, with one of these, and make exits 2:
+
+    ```text
+    error: --objects: /path/to/objects/b.yaml: MachineSet machine.openshift.io/v1beta1 openshift-machine-api/c1-worker-a twice
+    error: --objects: /path/to/objects/bad.yaml: an object without a valid apiVersion, kind or metadata.name
+    error: --objects: stat /path/to/nope.yaml: no such file or directory
+    ```
+
+- A kind the validator doesn't know needs no [`schemas/`](elements.md#schemas) entry for this run:
+  the fake cluster learns it from the object (namespaced when the object has a namespace). To make
+  a kind known without exporting any of its objects, include its CRD (`oc get crd <name> -o yaml`).
+  If the same CRD is also in the element's `schemas/`, the `OBJECTS` copy is used. This holds for
+  preview only: `validate` and CI run without `OBJECTS`, so a lookup of an unknown kind still fails
+  there until the kind is in `schemas/`.
+- `OBJECTS` fills only the managed cluster. Hub templates (`{{hub ... hub}}`) still see an empty hub
+  ([ACM templates](#acm-templates)).
+
+!!! warning
+    `oc get secret -o yaml` writes real credentials to disk. Keep such exports outside the
+    repository and delete them when you are done.
+
+**`LAYER=<file>[,<file>...]`**
+
+- The files rank above every file of the cascade, the cluster's own
+  `values/clusters/<cluster>.yaml` included, and above the baseline and the element switch. Among
+  themselves, the last one wins.
+- So a group-level file alone would also override what the cluster file sets. To try a group
+  default together with a cluster override, pass both, the override last:
+  `LAYER=group.yaml,override.yaml`.
+- `ELEMENT=lifecycle` ignores `LAYER` without a message, because lifecycle takes its values from the
+  fleet file. To try a change there, edit the fleet file (upstream: the fixture under
+  `tools/validator/testdata/clusters`) and revert it afterwards.
+
+`OBJECTS` and `LAYER` paths are relative to the repository root, unlike `PREVIEW`, which is relative
+to `tools/validator`. Absolute paths work for all three.
+
+!!! tip "Keep the result as a test case"
+    Once preview shows the result you want, keep it as a [test case](elements.md#tests): the
+    `OBJECTS` file becomes `cluster.yaml`, the `LAYER` file becomes `values.yaml`, and the objects
+    you care about go in `expected.yaml` or `absent.yaml`. A case reads nothing from `values/`: only
+    the element's own `values.yaml` and the case's `values.yaml` apply, so the case's file must set
+    every other value the result depends on.
 
 ### What `validate` runs
 
-`validate` builds the binary, then runs the validator in three passes. All of them run, and any
-failure fails the target. Passes 1 and 2 render the fixtures, so they run only where
-`tools/validator/testdata/clusters` exists: upstream has it, an adopter's copy doesn't.
+`validate` builds the binary, then runs the validator in four passes. All four run even when one
+fails. An error in pass 1, 2 or 4 fails the target; pass 3 only warns. Passes 1 and 2 render the
+fixtures, so they run only where `tools/validator/testdata/clusters` exists: upstream has it, an
+adopter's copy doesn't.
 
 1.  **Fixtures.** Every element plus `tools/sample-element/`, which `tools/create-element.sh` copies
     for every new element and so must stay valid. Skips POLICY052, POLICY053 and POLICY055, because
@@ -143,16 +346,33 @@ failure fails the target. Passes 1 and 2 render the fixtures, so they run only w
 2.  **Profiles.** The all-on run, then one run per file in `tools/validator/testdata/profiles/`.
     Together they turn every element and optional piece on, so POLICY081 and POLICY001 see every
     converter ([Profiles](#profiles)).
-3.  **Your fleet.** Only when `fleet/*.yaml` or `fleet/hubs/*.yaml` exists, which upstream never
+3.  **Element tests.** Every [test case](elements.md#tests) under `stack/*/tests/`, in your
+    repository too. It prints each case's directory, then its findings. A mismatch is a POLICY084
+    warning, so it doesn't fail `validate` or your PR's CI. This pass runs POLICY084 only, so it
+    can't show why a case broke: a broken template reads as `<object> (musthave): not applied`, a
+    failed render as `test case did not render`, and a case that can't run at all (an invalid
+    `cluster.yaml`, say) as `warning: stack/<element>/tests/<case>/: the test case did not run (make -C tools/validator test-element shows why)`.
+    For the cause, run `make -C tools/validator test-element ELEMENT=<element> CASE=<case>`, which
+    also runs RENDER000 and POLICY081. Then fix the converter, or, if you changed the behaviour on
+    purpose, update or delete the case.
+4.  **Your fleet.** Only when `fleet/*.yaml` or `fleet/hubs/*.yaml` exists, which upstream never
     has. It renders the real fleet files and is the only pass that runs POLICY052, POLICY053 and
     POLICY055 against real `revision` pins. POLICY053 renders each commit a changed fleet file pins, about
     30 seconds per distinct commit. POLICY055 compares each cluster a hub builds with the default
     branch and warns on an edit that abandons, duplicates or destroys it. Without fixtures, it also runs POLICY071 over your fleet files, so an adopter's copy checks
     `install/` once it has a fleet file.
 
-Upstream, a clean run prints `ok: no findings` three times (fixtures, all-on, `variants`). An
-adopter's copy prints it once, for `fleet/`. A copy with no fleet file yet renders nothing, so
-nothing is checked, and prints this instead; it still exits 0:
+Upstream, a clean run prints `ok: no findings` three times (fixtures, all-on, `variants`), then once
+per test case, under the case's directory:
+
+```text
+stack/machine-health/tests/worker-off/
+ok: no findings
+```
+
+An adopter's copy prints it once per test case of the elements it has, then once for `fleet/`. A
+copy with no fleet file yet renders nothing, so nothing is checked, and prints this instead; it
+still exits 0:
 
 ```text
 nothing rendered: fleet/ has no fleet file (fleet/<cluster>.yaml or fleet/hubs/<hub>.yaml), see https://policystk.io/develop/validation/#what-validate-runs
@@ -163,12 +383,13 @@ and run it again.
 
 | Target | Runs |
 | ------ | ---- |
-| `validate [ELEMENT=<chart>] [BASE_BRANCH=<branch>]` | The three passes above. `BASE_BRANCH` passes `--base-branch` (see the flags below) |
-| `preview ELEMENT=<chart> [CLUSTER=<name>] [PREVIEW=<dir>]` | [Preview](#preview) |
+| `validate [ELEMENT=<chart>] [BASE_BRANCH=<branch>]` | The four passes above. `BASE_BRANCH` passes `--base-branch` (see the flags below) |
+| `test-element [ELEMENT=<chart>] [CASE=<case>]` | Every [test case](elements.md#tests), or only one chart's. `CASE` is a directory name under `stack/<chart>/tests/`; without `ELEMENT` it matches that name in every chart. Fails on any RENDER000, POLICY081 or POLICY084 finding, warnings included. A filter that matches no case fails with `no test case under stack/<chart>/tests/<case>/`. A directory without `expected.yaml` or `absent.yaml` is not a case and is skipped |
+| `preview ELEMENT=<chart> [CLUSTER=<name>] [PREVIEW=<dir>] [OBJECTS=<file\|dir>] [LAYER=<file>,...]` | [Preview](#preview) |
 | `crds` | Refetches the committed [CRD schemas](#crd-schemas) in `tools/validator/crds/` from the pinned SHAs. Run it by hand after a pin changes, then commit the result |
 | `test` | Upstream only. `go test -race ./...`. Tests that need Helm skip without it. A rule ID missing from the rules table in `tools/validator/README.md` (which [Validator rules](../reference/rules.md) includes) fails |
 | `lint` | golangci-lint (`.golangci.yml`, gofmt and goimports included; `make fmt` fixes formatting), `go mod tidy -diff`, `go tool govulncheck` |
-| `ci` | Upstream only. `lint`, `validate`, `test` |
+| `ci` | Upstream only. `lint`, `validate`, `test`, `test-element` |
 | `deps` | `helm dependency update` for every chart that uses policy-library. Optional: `validate` runs it for any chart whose `charts/` archive is older than `lib/` |
 
 `CI` is the environment variable GitHub Actions sets. Leave it unset locally. When it is set, findings
@@ -259,10 +480,12 @@ file; POLICY080 points at the element's `values.yaml` instead.
     | `--element` | Check and render one chart, by chart name |
     | `--cluster` | Render one fleet file, by cluster name |
     | `--evaluate` | With `--render-dir`, also write `<chart>.evaluated.yaml` |
+    | `--objects` | A `.yaml` file or directory of objects the fake managed cluster starts with, for POLICY081 and `--evaluate` ([Cluster objects and extra values](#cluster-objects-and-extra-values)) |
+    | `--expect` | A [test case](elements.md#tests) directory. Needs `--element`. Only its `expected.yaml` and `absent.yaml` are read, for POLICY084: pass its `values.yaml` with `--extra-values` and its `cluster.yaml` with `--objects`, as `make test-element` does |
     | `--only` / `--skip` | Comma-separated rule IDs to run / skip |
     | `--severity warning` | Fail on warnings too |
     | `--github` | GitHub Actions annotations |
-    | `--fixtures-dir` | Fleet files to render, hubs in its `hubs/`. Default `tools/validator/testdata/clusters`; pass 3 passes `fleet` |
+    | `--fixtures-dir` | Fleet files to render, hubs in its `hubs/`. Default `tools/validator/testdata/clusters`; pass 4 passes `fleet` |
     | `--extra-values` | Comma-separated values files appended to every cascade but `lifecycle/`'s ([Baseline](#baseline)) |
     | `--all-on` | Turns on every element and every policy, template and operator in it, ranked below `--extra-values` ([Profiles](#profiles)) |
     | `--lifecycle-dir` | Lifecycle chart, default `<repo>/lifecycle` |
@@ -297,7 +520,7 @@ The file name is the cluster name: `hubs/acm-dc1.yaml` renders as `acm-dc1` and 
 `lifecycle/` for it.
 
 Upstream contributors add a fixture for a new fleet shape, such as a new lifecycle engine. In your
-repository, pass 3 checks your `fleet/` files; you don't add fixtures for them. `TestLoadDir_testdata`
+repository, pass 4 checks your `fleet/` files; you don't add fixtures for them. `TestLoadDir_testdata`
 (`internal/fixtures`) and `TestResolve_testdata` (`internal/cascade`) pin the exact list, so add the
 new file to both.
 
@@ -319,59 +542,102 @@ new file to both.
 
 ## ACM templates
 
-A converter's escaped `{{ "{{" }} ... {{ "}}" }}` parts are ACM templates: Helm prints them as text,
-and ACM resolves hub templates on the hub and the rest on the managed cluster
-([Helm templates and ACM templates](../concepts/elements.md#helm-templates-and-acm-templates),
+A converter's escaped `{{ "{{" }} ... {{ "}}" }}` parts are ACM templates. Helm prints them as text,
+and ACM fills them in later: hub templates (`{{hub ... hub}}`) on the hub, the rest on the managed
+cluster ([Helm templates and ACM templates](../concepts/elements.md#helm-templates-and-acm-templates),
 [ACM policies in brief](../concepts/acm.md#hub-and-managed-cluster-templates)). `helm template`
-never runs them.
+never runs them, so without POLICY081 a mistake in one shows only on a cluster.
 
-POLICY081 runs both stages with go-template-utils, the library ACM uses, against a fake cluster:
+POLICY081 fills them in the way ACM does, with go-template-utils, the template library ACM itself
+uses. It runs them against a **fake cluster**: a stand-in API server inside the validator that
+answers `lookup` and the other functions like a real cluster, but holds only what you give it. It
+works in ACM's two stages:
 
-1. Hub templates, as the propagator does. Lookups stay in the Policy's namespace, plus the
-   cluster's own ManagedCluster, unless the Policy sets `hubTemplateOptions.serviceAccountName`.
-2. Managed templates, as the config-policy-controller does: `object-templates-raw` as a whole, each
-   `object-templates` entry separately with `skipObject`.
+1.  **Hub templates**, as ACM fills them on the hub (its policy propagator). Lookups are limited to
+    the Policy's namespace and the cluster's own ManagedCluster, unless the Policy sets
+    `hubTemplateOptions.serviceAccountName`.
+2.  **Managed templates**, as ACM fills them on the managed cluster (its config-policy-controller).
+    `object-templates-raw` is filled in as a whole. Each `object-templates` entry is filled in on
+    its own, so `skipObject` in one entry drops only that entry's object. `skipObject` works only in
+    `object-templates` entries.
 
-The fake cluster holds no objects and serves only the kinds listed in `kinds` in
-`tools/validator/internal/acmtemplates/acmtemplates.go`. The fake hub also holds the
-operator-owned objects listed in `hubObjects` there: today one, Route `stackrox/central`, because
-`stack/acs/converters/secured/agents.yaml` does `index` into it on the hub.
+**What the fake clusters hold.**
 
-It fails on an undefined function (in any branch), a failed call such as `index` on nil, a hub
-lookup outside the Policy's namespace, a kind the fake cluster does not serve (a misspelled kind or
-apiVersion), and output with `<no value>` or an object missing `apiVersion`/`kind`:
+| | Fake managed cluster | Fake hub |
+|---|---|---|
+| Objects | The CRDs in the element's [`schemas/`](elements.md#schemas). In [preview](#cluster-objects-and-extra-values), also `OBJECTS`; in a [test case](elements.md#tests), also its `cluster.yaml` | The CRDs in the element's `schemas/`, and Route `stackrox/central` (below). Nothing else, in every run |
+| Kinds a lookup may name | The built-in list, the kinds `schemas/` declares, and the kinds of the objects loaded | The built-in list and the kinds `schemas/` declares |
+
+The built-in list holds every Kubernetes 1.33 kind, the OpenShift kinds served without a CRD (Route,
+Project, User, Group, BuildConfig, ImageStream and others), and the OpenShift and operator CRD kinds
+upstream elements look up (ClusterVersion, Infrastructure, MachineSet, HostedCluster and others). It
+is `kinds` in `tools/validator/internal/acmtemplates/acmtemplates.go`. Any other kind, OpenShift's
+own CRDs such as config.openshift.io Proxy or MachineConfigPool included, fails POLICY081 until you
+declare it in the element's `schemas/` ([Schemas](elements.md#schemas)).
+
+You can't load objects into the fake hub, so a hub template's lookup always finds nothing. The one
+exception is Route `stackrox/central`, which `stack/acs/converters/secured/agents.yaml` reads with
+`index` on the hub (the `hubObjects` list in `acmtemplates.go`). Write hub templates that still work
+when the object is missing ([Missing objects](#missing-objects)).
+
+### What fails
+
+A POLICY081 finding names the ConfigurationPolicy, the stage and the error:
 
 ```text
 error POLICY081 [acs] central-console (managed template): resolves to <no value>: a field the template reads is missing
     at /path/to/policystack/stack/acs/converters/central/console.yaml:10
 ```
 
-**Missing objects.** On an empty cluster every lookup misses. How that ends depends on the function:
+| Error contains | Cause | Fix |
+|---|---|---|
+| `function "<name>" not defined` | A misspelled function, or one ACM doesn't have. Caught even in an `if` branch that wouldn't run | Fix the name |
+| `index of nil pointer` or `index of untyped nil` | `index` into the result of a lookup that found nothing | Read the field with `dig`, or skip the object ([Missing objects](#missing-objects)) |
+| `resolves to <no value>` | The output holds a field that doesn't exist, often of a lookup that found nothing | As above |
+| `one or more API resources are not installed on the API server` | A misspelled kind or apiVersion, or a kind the validator doesn't know | Fix the spelling, or declare the kind in `schemas/` ([Schemas](elements.md#schemas)) |
+| `the namespace argument is restricted to <namespace>` | A hub template looks up an object outside the Policy's namespace | Keep the object in the Policy's namespace, or set `hubTemplateOptions.serviceAccountName` ([Hub and managed-cluster templates](../concepts/acm.md#hub-and-managed-cluster-templates)) |
+| `resolves to an object without apiVersion or kind` | The filled-in object has no `apiVersion` or `kind` | Fix the template that writes them |
 
-- `fromSecret`, `fromConfigMap` and `copySecretData` of a missing object stop evaluation. That is not
-  a failure, because on a real cluster another policy or operator creates the object. Code after it
-  is parsed but not run, so only an undefined function there is caught; a bad `index` or missing
-  field after a `fromSecret` shows up only on the cluster.
-- `lookup` of a missing object returns an empty map and evaluation continues, so what you do with the
-  result decides. These fail the same way on a real cluster before the object exists:
+### Missing objects
 
-| Template | Result |
-|---|---|
-| `$host := (lookup ... "central").spec.host` then `https://$host` | POLICY081: `resolves to <no value>` |
-| `$host := index (lookup ... "central") "spec" "host"` | POLICY081: `index of nil pointer` |
-| `$host := dig "spec" "host" "" (lookup ... "central")` | Passes, `$host` is `""` |
-| `.spec.host` as above, then `skipObject (not $host)` before printing it | Passes, the object is skipped until the Route exists |
+Outside a test case, `validate`'s fake managed cluster holds no objects, so every lookup misses. A real cluster
+misses the same way until another policy or operator creates the object. What happens next depends
+on the function:
 
-ACS uses the last form, because a ConsoleLink with an empty `href` is worse than none:
+- `fromSecret`, `fromConfigMap` and `copySecretData` of a missing object stop the template there.
+  That is not a finding, because on a real cluster the object usually comes later. The validator
+  then can't check the rest of that template, apart from misspelled function names. To check it in a
+  managed template, put the Secret or ConfigMap in `OBJECTS` or in a test case's `cluster.yaml`. A
+  hub template can't be checked past that point, because the fake hub holds no Secrets or
+  ConfigMaps.
+- `lookup` of a missing object returns an empty result and the template carries on, so what you do
+  with the result decides. Here is how each way of reading a field behaves while the Route is
+  missing, on a real cluster and in the validator alike:
+
+    | Template | Result |
+    |---|---|
+    | `$host := (lookup ... "central").spec.host` then `https://$host` | POLICY081: `resolves to <no value>` |
+    | `$host := index (lookup ... "central") "spec" "host"` | POLICY081: `index of nil pointer` |
+    | `$host := dig "spec" "host" "" (lookup ... "central")` | Passes, `$host` is `""` |
+    | `.spec.host` as above, then `skipObject (not $host)` before printing it | Passes, the object is skipped until the Route exists |
+
+`dig` reads a nested field and returns its default, here `""`, when any part of the path is
+missing. Use `dig` when an empty value is acceptable. Use `skipObject` when the object is useless
+without the value. ACS uses `skipObject`, because a ConsoleLink with an empty `href` is worse than
+none:
 
 ```yaml title="stack/acs/converters/central/console.yaml"
 href: '{{ "{{" }} $host := (lookup "route.openshift.io/v1" "Route" "stackrox" "central").spec.host {{ "}}" }}{{ "{{" }} skipObject (not $host) {{ "}}" }}https://{{ "{{" }} $host {{ "}}" }}'
 ```
 
-!!! tip "Looking up a new kind, or indexing a new hub object"
-    Add the kind to `kinds` in `acmtemplates.go`, or POLICY081 fails with `one or more API resources
-    are not installed`. A hub template that indexes into an operator-owned hub object needs that
-    object in `hubObjects`.
+!!! tip "Looking up a new kind, or reading a new hub object"
+    - **A kind the validator doesn't know**: declare it in the element's `schemas/`
+      ([Schemas](elements.md#schemas)). That covers hub and managed templates. A kind that preview
+      learned from `OBJECTS` still needs it, because `validate` and CI run without `OBJECTS`.
+    - **A hub template that `index`es into an operator-owned hub object** fails POLICY081, because
+      the fake hub holds no such object. Adding it to `hubObjects` is a Go change to the validator:
+      upstream, open an issue naming the object. In your own element, read the field with `dig` and
+      a default instead, so the template passes when the object is missing.
 
 ## Profiles
 
@@ -408,7 +674,7 @@ A Policy with only some empty templates passes.
 
 `TestProfileCoverage`, run by `make test`, fails for a converter under `stack/` with ACM templates
 that neither the all-on run nor a profile renders. Profiles never reach `lifecycle/` (extra values are not applied there), so a
-change to a lifecycle converter's ACM template needs a test case in
+change to a lifecycle converter's ACM template needs a Go test in
 `tools/validator/internal/acmtemplates` (`hypershift_test.go`, `hive_test.go`,
 `siteconfig_test.go`, ...), which resolves it against fake hub objects so the branches for an
 existing cluster run too.

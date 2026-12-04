@@ -1,0 +1,6 @@
+# No named nodes on a cluster with dedicated workers: the first config.replicas workers are labelled.
+stack:
+  storageNodes:
+    policies:
+      baremetal:
+        enabled: true

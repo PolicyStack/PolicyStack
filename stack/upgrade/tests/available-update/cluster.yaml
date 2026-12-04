@@ -1,0 +1,51 @@
+# Completed 4.20.4, idle, with 4.20.8 in availableUpdates and its signature mirrored as oc adm release
+# mirror writes it. 4.20.8 is also a conditional update whose risk doesn't apply (Recommended=True).
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: config.openshift.io/v1
+    kind: ClusterVersion
+    metadata:
+      name: version
+    spec:
+      clusterID: 5d9a7c3e-1f4b-4c8a-9e2d-7b6f0a1c3e5d
+    status:
+      desired:
+        version: 4.20.4
+        image: quay.io/openshift-release-dev/ocp-release@sha256:2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e0b2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a0c
+      history:
+        - state: Completed
+          version: 4.20.4
+          image: quay.io/openshift-release-dev/ocp-release@sha256:2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e0b2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a0c
+      availableUpdates:
+        - version: 4.20.8
+          image: quay.io/openshift-release-dev/ocp-release@sha256:8b1f3c5d7e9a0b2c4d6e8f0a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c
+      conditionalUpdates:
+        - release:
+            version: 4.20.8
+            image: quay.io/openshift-release-dev/ocp-release@sha256:8b1f3c5d7e9a0b2c4d6e8f0a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c
+          risks:
+            - name: OVNKubeNodeRestartLoop
+              url: https://issues.redhat.com/browse/OCPBUGS-00001
+              message: OVN-Kubernetes node pods can restart in a loop after the update.
+              matchingRules:
+                - type: PromQL
+                  promql:
+                    promql: group(cluster_infrastructure_provider{type="None"})
+          conditions:
+            - type: Recommended
+              status: "True"
+              reason: NotExposedToRisks
+      conditions:
+        - type: Progressing
+          status: "False"
+          message: Cluster version is 4.20.4
+  - apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: sha256-8b1f3c5d7e9a0b2c4d6e8f0a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c
+      namespace: openshift-config-managed
+      labels:
+        release.openshift.io/verification-signatures: ""
+    binaryData:
+      sha256-8b1f3c5d7e9a0b2c4d6e8f0a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c-1: b3BlbnNoaWZ0LXJlbGVhc2Utc2lnbmF0dXJl

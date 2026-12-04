@@ -1,0 +1,11 @@
+# AWS with no zones and the instance type overridden; the baremetal policy names two nodes.
+stack:
+  storageNodes:
+    config:
+      instanceType: m6i.4xlarge
+      nodes: [worker-0, worker-9]
+    policies:
+      aws:
+        enabled: true
+      baremetal:
+        enabled: true

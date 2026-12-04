@@ -1,0 +1,10 @@
+stack:
+  rhoai:
+    config:
+      kueue: true
+      defaultHardwareProfile: false
+      hardwareProfiles:
+        queued:
+          displayName: Queued
+          resources: {cpu: {min: 1, default: 2}, memory: {min: 2Gi, default: 4Gi}}
+          localQueue: default

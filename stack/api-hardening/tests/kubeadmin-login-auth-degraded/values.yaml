@@ -1,0 +1,8 @@
+# kubeadmin removal with kubeadminRequireLogin.
+stack:
+  apiHardening:
+    config:
+      kubeadminRequireLogin: true
+    policies:
+      kubeadmin:
+        enabled: true

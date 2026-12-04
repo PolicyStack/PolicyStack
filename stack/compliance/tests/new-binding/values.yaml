@@ -1,0 +1,13 @@
+# applyAll on binding stig, and binding moderate just added beside it.
+stack:
+  compliance:
+    policies:
+      remediate:
+        enabled: true
+    config:
+      bindings:
+        stig:
+          applyAll: true
+        moderate:
+          profiles:
+            - ocp4-moderate

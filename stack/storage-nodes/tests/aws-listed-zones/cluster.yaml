@@ -1,0 +1,53 @@
+# A worker MachineSet from an older installer: subnets tagged <infra>-private-<zone>, a KMS key, and
+# a security group added by ID (install-config additionalSecurityGroupIDs).
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: config.openshift.io/v1
+    kind: Infrastructure
+    metadata:
+      name: cluster
+    status:
+      infrastructureName: c1-x7k2p
+  - apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c1-x7k2p-worker-us-east-1a
+      namespace: openshift-machine-api
+    spec:
+      template:
+        spec:
+          providerSpec:
+            value:
+              ami:
+                id: ami-0a1b2c3d4e5f60718
+              instanceType: m6i.xlarge
+              blockDevices:
+                - ebs:
+                    encrypted: true
+                    iops: 0
+                    kmsKey:
+                      arn: arn:aws:kms:us-east-1:123456789012:key/1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+                    volumeSize: 120
+                    volumeType: gp3
+              credentialsSecret:
+                name: aws-cloud-credentials
+              userDataSecret:
+                name: worker-user-data
+              placement:
+                availabilityZone: us-east-1a
+                region: us-east-1
+              securityGroups:
+                - filters:
+                    - name: tag:Name
+                      values:
+                        - c1-x7k2p-worker-sg
+                - id: sg-0a1b2c3d4e5f60718
+              subnet:
+                filters:
+                  - name: tag:Name
+                    values:
+                      - c1-x7k2p-private-us-east-1a
+              tags:
+                - name: kubernetes.io/cluster/c1-x7k2p
+                  value: owned

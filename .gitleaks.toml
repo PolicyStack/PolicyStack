@@ -10,3 +10,11 @@ description = "Pinned commit SHAs"
 targetRules = ["generic-api-key"]
 regexTarget = "match"
 regexes = ['''^[A-Z_]+_SHA \?= [0-9a-f]{40}$''']
+
+# The MachineSet label machine.openshift.io/cluster-api-machineset: generic-api-key reads "api" as a
+# key name and the MachineSet name as its value.
+[[allowlists]]
+description = "MachineSet name labels"
+targetRules = ["generic-api-key"]
+regexTarget = "line"
+regexes = ['''^\s*machine\.openshift\.io/cluster-api-machineset: [a-z0-9.-]+$''']

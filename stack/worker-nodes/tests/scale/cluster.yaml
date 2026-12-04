@@ -1,0 +1,40 @@
+# An AWS cluster: two installer worker MachineSets, an infra MachineSet and an ODF storage one.
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: config.openshift.io/v1
+    kind: Infrastructure
+    metadata:
+      name: cluster
+    status:
+      infrastructureName: c1-x7k2p
+      platformStatus:
+        type: AWS
+  - apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c1-x7k2p-worker-us-east-1a
+      namespace: openshift-machine-api
+    spec:
+      replicas: 1
+  - apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c1-x7k2p-worker-us-east-1b
+      namespace: openshift-machine-api
+    spec:
+      replicas: 1
+  - apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c1-x7k2p-infra-us-east-1a
+      namespace: openshift-machine-api
+    spec:
+      replicas: 3
+  - apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c1-x7k2p-storage-us-east-1a
+      namespace: openshift-machine-api
+    spec:
+      replicas: 3

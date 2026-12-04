@@ -1,0 +1,48 @@
+# Each installer worker MachineSet gets the replicas and instance type, and ready waits for that
+# many ready replicas on it.
+- template: machines-scale
+  objectDefinition:
+    apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c1-x7k2p-worker-us-east-1a
+      namespace: openshift-machine-api
+    spec:
+      replicas: 2
+      template:
+        spec:
+          providerSpec:
+            value:
+              instanceType: m6i.2xlarge
+- template: machines-scale
+  objectDefinition:
+    apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c1-x7k2p-worker-us-east-1b
+      namespace: openshift-machine-api
+    spec:
+      replicas: 2
+      template:
+        spec:
+          providerSpec:
+            value:
+              instanceType: m6i.2xlarge
+- template: ready-worker-replicas
+  objectDefinition:
+    apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c1-x7k2p-worker-us-east-1a
+      namespace: openshift-machine-api
+    status:
+      readyReplicas: 2
+- template: ready-worker-replicas
+  objectDefinition:
+    apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c1-x7k2p-worker-us-east-1b
+      namespace: openshift-machine-api
+    status:
+      readyReplicas: 2

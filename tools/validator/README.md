@@ -22,15 +22,56 @@ In CI:
 ./bin/policystack-validator --repo-root . --github
 ```
 
-`--element <chart>` checks and renders one chart, `--cluster <name>` renders one fleet file, and
-`--evaluate` writes `<chart>.evaluated.yaml` beside each `--render-dir` render: the objects its
-ConfigurationPolicies apply, ACM templates resolved on an empty cluster as POLICY081 does.
-`make validate ELEMENT=<chart>` and `make preview ELEMENT=<chart> [CLUSTER=<name>] [PREVIEW=<dir>]`
-wrap them; preview turns the element on, renders into `PREVIEW` (relative to `tools/validator`, default
-a new temp dir) and prints both files. `make validate BASE_BRANCH=<branch>` passes `--base-branch`:
-POLICY052 then resolves a `revision` naming that branch to `HEAD`, and POLICY053 compares fleet files
-with it unless `--default-branch` (or `DEFAULT_BRANCH`) names another. A repository with no `origin`
-remote needs it, since otherwise a branch resolves only as `origin/<branch>`.
+Two words the rest of this file uses:
+
+- **Render**: the Placements, PlacementBindings and Policies `helm template` writes for one element
+  and one fleet file.
+- **Evaluated objects**: the objects those Policies' ConfigurationPolicies would apply on the
+  cluster, after the validator resolves their ACM templates the way ACM does (POLICY081).
+
+Most people use the make targets, which run the binary with the right flags from the repository
+root:
+
+| Target | Use it to |
+|---|---|
+| `make validate [ELEMENT=<chart>] [BASE_BRANCH=<branch>]` | Run every check, as CI does ([What `validate` runs](https://policystk.io/develop/validation/#what-validate-runs)) |
+| `make preview ELEMENT=<chart> [CLUSTER=<name>] [PREVIEW=<dir>] [OBJECTS=<file\|dir>] [LAYER=<file>,...]` | See the render and the evaluated objects of one element ([Preview](https://policystk.io/develop/validation/#preview)) |
+| `make test-element [ELEMENT=<element>] [CASE=<case>]` | Run the element test cases ([Tests](https://policystk.io/develop/elements/#tests)) |
+
+`preview` variables:
+
+- `CLUSTER`: one fixture or fleet file. With it, preview prints the render and the evaluated
+  objects; without it, it renders every one and prints only the paths it wrote.
+- `PREVIEW`: where to write, relative to `tools/validator`. Default: a new temporary directory,
+  which is not deleted.
+- `OBJECTS`: objects the managed cluster holds, so a converter that uses `lookup` shows what it
+  does on a real cluster. On the default empty cluster every lookup finds nothing. Pass a file or a
+  directory of `.yaml` files; `oc get <kind> -o yaml` output works as is.
+- `LAYER`: comma-separated values files applied after every other values file for this run, the
+  last one winning. `ELEMENT=lifecycle` ignores it.
+- `OBJECTS` and `LAYER` paths are relative to the repository root, not to `tools/validator`.
+
+`test-element` runs each case under `stack/<element>/tests/<case>/` that has an `expected.yaml` or
+`absent.yaml`. `ELEMENT` limits it to one element and `CASE` to one case name. It runs RENDER000,
+POLICY081 and POLICY084 only, and fails on any finding of the three, warnings included. It also
+fails when `ELEMENT` or `CASE` match no case. Cases under `lifecycle/` are not run.
+
+Flags, for running the binary by hand:
+
+| Flag | Does |
+|---|---|
+| `--element <chart>` | Checks and renders one chart. Rules that read every element still run, but report only this one |
+| `--cluster <name>` | Renders one fleet file |
+| `--render-dir <dir>` | Writes each render to `<dir>/<fleet file path without .yaml>/<chart>.yaml` |
+| `--evaluate` | Needs `--render-dir`. Also writes `<chart>.evaluated.yaml` beside each render: the evaluated objects |
+| `--objects <file\|dir>` | Objects the managed cluster holds while templates resolve, for POLICY081, `--evaluate` and `--expect`. A file, or a directory whose top-level `*.yaml` files are read. A `kind: List` is fine. Each object needs `apiVersion`, `kind` and `metadata.name` and may appear once. The hub never holds them, so a `lookup` in a hub template doesn't find them |
+| `--expect <dir>` | Needs `--element`. Compares the evaluated objects with the test case in `<dir>` (POLICY084) |
+| `--base-branch <branch>` | `make validate BASE_BRANCH=<branch>` passes it. See below |
+
+`--base-branch`: POLICY052 resolves a `revision` naming that branch to `HEAD`, and POLICY053
+compares fleet files with it unless `--default-branch` (or `DEFAULT_BRANCH`) names another. A
+repository with no `origin` remote needs it, since otherwise a branch resolves only as
+`origin/<branch>`.
 
 `resolve-revision` prints the commit Argo CD renders for a fleet file's `revision`, resolved as
 POLICY052 does. Exit 1 when it does not resolve. `render-diff.sh` uses it:
@@ -74,8 +115,9 @@ POLICY052 does. Exit 1 when it does not resolve. `render-diff.sh` uses it:
 | POLICY070  | error    | `helm lint` non-zero |
 | POLICY071  | error    | `install/`, which the pointer ApplicationSet `policystack-install` renders on every hub: `helm lint` fails, an empty `hubName` or `gitRepo` does not fail the install, `policyNamespace` differs from the root `values.yaml`, an ApplicationSet (or its Application template), GitOpsCluster or Placement lacks `velero.io/exclude-from-backup: "true"`, an `install/` object lacks `argocd.argoproj.io/sync-options: Prune=false,Delete=false`, ApplicationSet `policystack-install`, `policystack` or `policystack-lifecycle` is missing, the pointer lacks `preserveResourcesOnDeletion: true` or does not read `fleet/hubs/<hubName>.yaml` at `HEAD` of `gitRepo`, or `install/operators` does not render the ACM and GitOps operators and a MultiClusterHub from the element values, with policy-library's defaults for keys they omit. The ApplicationSets are also evaluated as Argo CD does. The pointer's Application, for each hub file: a name other than `policystack`, a `targetRevision` other than `installRevision` (else `HEAD`), a path other than `install`, a `repoURL` other than `gitRepo`, a `releaseName` other than `policystack`, prune on or selfHeal off, a finalizer, `ServerSideApply=true`, no positive `retry.limit`, or a `valuesObject` other than exactly `gitRepo` and `hubName`. The `policystack` and `policystack-lifecycle` Applications, over the fleet files: a name, or an injected `version`, `channel`, `hub`, `state` or `install`, that differs from what the validator renders |
 | POLICY080  | error/warning | A rendered object that fails its CRD, checked as the API server would: an unknown field, a value outside an enum such as `remediationAction: enforec`, or a wrong type. Covers Policy, Placement, PlacementBinding and PolicySet, then each `policy-templates[].objectDefinition` (ConfigurationPolicy, OperatorPolicy, CertificatePolicy) with `InformOnly` read as `inform`, as the framework addon does. Findings name the values entry, without a cluster. A kind with no CRD is one warning per element |
-| POLICY081  | error    | An escaped ACM template ACM would fail to resolve, resolved hub then managed on an empty cluster: an undefined function in any branch, a failed call such as `index` on nil, a hub lookup outside the policy namespace without `hubTemplateOptions.serviceAccountName`, a kind discovery does not serve, or output with `<no value>` or an object without `apiVersion`/`kind`. A missing object is not a failure. Findings name the sub-policy without its cluster suffix and carry no cluster, so a broken template reports once |
+| POLICY081  | error/warning | An escaped ACM template ACM would fail to resolve. The validator resolves it the way ACM does: hub templates (`{{hub ... hub}}`) first, then managed-cluster templates. The managed cluster is empty, or holds the `--objects`; the hub never holds them. Errors: an undefined function in any branch, a failed call such as `index` on nil, a hub lookup outside the policy namespace without `hubTemplateOptions.serviceAccountName`, a `lookup` of a kind the validator's fake cluster doesn't know, or output with `<no value>` or an object without `apiVersion`/`kind`. The fake cluster knows the Kubernetes and OpenShift built-in kinds, the operator kinds upstream elements look up, the CRDs in the element's `schemas/` and the kinds of the `--objects`. A kind known only from `--objects` still fails `validate`, which passes none: declare it in `schemas/`. A lookup that finds no object is not a failure. Warning: a `schemas/` that doesn't load (a file that isn't a v1 CRD, a CRD without `group`, `names.kind` or a `scope` of `Namespaced` or `Cluster`, or the same CRD twice); the element is checked without it. Findings name the sub-policy without its cluster suffix and carry no cluster, so a broken template reports once |
 | POLICY082  | error    | A rendered Policy whose every template is a ConfigurationPolicy with no objects (`object-templates-raw` empty or `[]`, or no `object-templates`). ACM reports it Compliant without checking anything; policy-library renders `[]` when a converter renders nothing, as when the map it ranges over is empty. A Policy with only some empty templates passes |
+| POLICY084  | warning  | An element test case (`--expect`, `make test-element`) the evaluated objects don't satisfy: an `expected.yaml` entry no applied object matches, or an `absent.yaml` object that is applied with any `complianceType`. Matching: same `complianceType` (default `musthave`), `apiVersion`, `kind`, name and namespace (any namespace when the entry sets none), and the object contains every field the entry lists (extra fields and list order don't matter; `"1"` doesn't match `1`). An entry's `template` limits it to that ConfigurationPolicy's objects. An object `skipObject` drops, or one whose template looks up an object the cluster lacks, counts as not applied. Also reported: a case file that is not one YAML list, an entry without `apiVersion`, `kind` or `metadata.name`, an unknown key in an `expected.yaml` entry, and a `template` the render doesn't hold. An unknown `template` is reported alone: the other entries are compared once it is fixed. Findings point at the entry's line. A warning under `make validate`; `make test-element` exits 1 on it |
 | POLICY090  | error    | `Chart.yaml` name → camelCase mismatch with single key under `stack:`. For a chart whose `values.schema.json` has an `install.engine` enum (`lifecycle/`), a `stack:` key that is not an engine or an engine with no `stack:` key. Every other check then runs on each engine's component, and each fixture renders the one its `install.engine` selects |
 | POLICY091  | error    | An element name equal to another's, or starting with another's followed by `-`. Release names join element and cluster with `-`, so `a` on cluster `b-c` and `a-b` on cluster `c` would share one Application and its Policies. `lifecycle/` takes part, which reserves `lifecycle` |
 | POLICY092  | warning  | `stack.<key>.enabled: true` for an element whose `Chart.yaml` sets `deprecated: true`, in the root `values.yaml`, a file under `values/`, or the element's own `values.yaml` (on for every cluster). The element still renders; a later major removes it. `helm template` prints the flag only on stderr, which Argo CD discards. Checks every layer file, used by a fleet file or not |

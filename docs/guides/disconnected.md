@@ -37,7 +37,7 @@ On the connected machine, after [Your workstation](../start/install.md#your-work
 ```sh
 mkdir ~/ps-offline && cd ~/ps-offline
 git clone --mirror https://github.com/PolicyStack/PolicyStack.git
-git -C PolicyStack.git archive v2.0.1 mise.toml tools/policystack tools/validator/go.mod tools/validator/go.sum \
+git -C PolicyStack.git archive v2.1.0 mise.toml tools/policystack tools/validator/go.mod tools/validator/go.sum \
   | tar -x # (1)!
 cp "$(command -v mise)" .
 export MISE_DATA_DIR=$PWD/mise-data UV_CACHE_DIR=$PWD/uv-cache GOMODCACHE=$PWD/go-mod

@@ -1,0 +1,7 @@
+# Only system: subjects, kube:admin and a ServiceAccount hold cluster-admin, so kubeadmin is kept.
+- template: kubeadmin-removal
+  apiVersion: v1
+  kind: Secret
+  metadata:
+    name: kubeadmin
+    namespace: kube-system

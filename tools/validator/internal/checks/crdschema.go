@@ -243,10 +243,3 @@ func (v *crdVersion) validate(obj map[string]any) []string {
 	}
 	return errs
 }
-
-func clusterName(ctx Context) string {
-	if ctx.Cluster != nil {
-		return ctx.Cluster.ClusterName
-	}
-	return ""
-}

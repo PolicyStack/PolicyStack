@@ -1,0 +1,7 @@
+# A standalone cluster: the control plane runs on the cluster's own nodes.
+apiVersion: config.openshift.io/v1
+kind: Infrastructure
+metadata:
+  name: cluster
+status:
+  controlPlaneTopology: HighlyAvailable

@@ -1,0 +1,26 @@
+# A vSphere cluster with two failure domains: installer worker MachineSets with 3 and 0 replicas.
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: config.openshift.io/v1
+    kind: Infrastructure
+    metadata:
+      name: cluster
+    status:
+      infrastructureName: c2-9fq4z
+      platformStatus:
+        type: VSphere
+  - apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c2-9fq4z-worker-0
+      namespace: openshift-machine-api
+    spec:
+      replicas: 3
+  - apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c2-9fq4z-worker-1
+      namespace: openshift-machine-api
+    spec:
+      replicas: 0

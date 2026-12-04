@@ -1,0 +1,66 @@
+# Named: spec.apply as declared; state wants true Applied (also when missing and failing), false
+# NotApplied, a false KubeletConfig RevertManually (never reached). applyAll: kptr apply true, Applied.
+- objectDefinition:
+    apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: ocp4-stig-api-server-encryption-provider-cipher
+      namespace: openshift-compliance
+    spec:
+      apply: true
+- objectDefinition:
+    apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: ocp4-stig-api-server-encryption-provider-cipher
+      namespace: openshift-compliance
+    status:
+      applicationState: Applied
+- objectDefinition:
+    apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: rhcos4-stig-worker-sysctl-kernel-dmesg-restrict
+      namespace: openshift-compliance
+    spec:
+      apply: false
+- objectDefinition:
+    apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: rhcos4-stig-worker-sysctl-kernel-dmesg-restrict
+      namespace: openshift-compliance
+    status:
+      applicationState: NotApplied
+- objectDefinition:
+    apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: ocp4-stig-kubelet-enable-protect-kernel-sysctl
+      namespace: openshift-compliance
+    status:
+      applicationState: RevertManually
+- objectDefinition:
+    apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: ocp4-stig-audit-profile-set
+      namespace: openshift-compliance
+    status:
+      applicationState: Applied
+- objectDefinition:
+    apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: rhcos4-stig-worker-sysctl-kernel-kptr-restrict
+      namespace: openshift-compliance
+    spec:
+      apply: true
+- objectDefinition:
+    apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: rhcos4-stig-worker-sysctl-kernel-kptr-restrict
+      namespace: openshift-compliance
+    status:
+      applicationState: Applied

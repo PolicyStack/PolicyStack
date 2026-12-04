@@ -80,10 +80,20 @@ Portable across node elements. The role and config block are read from .Config.
                       arn: {{ "{{" }} $ebs.kmsKey.arn {{ "}}" }}
                     {{ "{{" }}- end {{ "}}" }}
               securityGroups:
+                {{ "{{" }}- range $sg := $pv.securityGroups {{ "}}" }}
+                {{ "{{" }}- if $sg.id {{ "}}" }}
+                - id: {{ "{{" }} $sg.id {{ "}}" }}
+                {{ "{{" }}- else {{ "}}" }}
                 - filters:
-                    - name: 'tag:Name'
+                    {{ "{{" }}- range $f := $sg.filters {{ "}}" }}
+                    - name: '{{ "{{" }} $f.name {{ "}}" }}'
                       values:
-                        - {{ "{{" }} index (index (index $pv.securityGroups 0).filters 0).values 0 {{ "}}" }}
+                        {{ "{{" }}- range $v := $f.values {{ "}}" }}
+                        - '{{ "{{" }} $v {{ "}}" }}'
+                        {{ "{{" }}- end {{ "}}" }}
+                    {{ "{{" }}- end {{ "}}" }}
+                {{ "{{" }}- end {{ "}}" }}
+                {{ "{{" }}- end {{ "}}" }}
               subnet:
                 filters:
                   - name: 'tag:Name'

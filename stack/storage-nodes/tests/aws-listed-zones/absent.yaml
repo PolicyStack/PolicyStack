@@ -1,0 +1,6 @@
+# Listed zones replace the worker's zone.
+- apiVersion: machine.openshift.io/v1beta1
+  kind: MachineSet
+  metadata:
+    name: c1-x7k2p-storage-us-east-1a
+    namespace: openshift-machine-api

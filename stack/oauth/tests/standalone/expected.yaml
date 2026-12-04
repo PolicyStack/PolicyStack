@@ -1,0 +1,50 @@
+# Standalone clusters get every object: mappingMethod defaults to claim, the htpasswd file is the
+# copied Secret oauth-<name>, clusterAdmins binds the Group to cluster-admin, and the readiness check runs.
+- complianceType: mustonlyhave
+  objectDefinition:
+    apiVersion: v1
+    kind: Secret
+    metadata:
+      name: oauth-local
+      namespace: openshift-config
+    type: Opaque
+- complianceType: mustonlyhave
+  objectDefinition:
+    apiVersion: config.openshift.io/v1
+    kind: OAuth
+    metadata:
+      name: cluster
+    spec:
+      identityProviders:
+        - name: local
+          mappingMethod: claim
+          type: HTPasswd
+          htpasswd:
+            fileData:
+              name: oauth-local
+- complianceType: mustonlyhave
+  objectDefinition:
+    apiVersion: user.openshift.io/v1
+    kind: Group
+    metadata:
+      name: oauth-cluster-admins
+    users:
+      - alice
+- complianceType: mustonlyhave
+  objectDefinition:
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: oauth-cluster-admins
+    roleRef:
+      name: cluster-admin
+- complianceType: musthave
+  objectDefinition:
+    apiVersion: config.openshift.io/v1
+    kind: ClusterOperator
+    metadata:
+      name: authentication
+    status:
+      conditions:
+        - type: Available
+          status: "True"

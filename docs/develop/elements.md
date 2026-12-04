@@ -166,7 +166,34 @@ element needs a library feature added in 4.N, raise the floor to `^4.N.0`
       directory, which is left in place; `PREVIEW=<dir>` (relative to `tools/validator`) writes it
       there instead.
     - Only `stack.demo.enabled: true` is forced, so pieces shipped `enabled: false` stay off. To see
-      one, turn it on temporarily in `values/clusters/nonprod-west-1.yaml`, which the fixture reads.
+      one, write a values file that turns it on and pass it with `LAYER`:
+
+        ```yaml title="/tmp/on.yaml"
+        stack:
+          demo:
+            policies:
+              install:
+                templates:
+                  demo-netpol:
+                    enabled: true
+        ```
+
+        `make -C tools/validator preview ELEMENT=demo CLUSTER=nonprod-west-1 LAYER=/tmp/on.yaml`
+
+    - Preview pretends the cluster is empty. A template that reads the cluster with `lookup` finds
+      nothing, and an object it hides with `skipObject` until something exists stays hidden
+      ([Helm templates and ACM templates](../concepts/elements.md#helm-templates-and-acm-templates)).
+      To see what it does on a real cluster, save the objects it reads and pass them with
+      `OBJECTS`. machine-health, for example, reads the MachineSets:
+
+        ```sh
+        oc get machinesets -n openshift-machine-api -o yaml > /tmp/ms.yaml
+        make -C tools/validator preview ELEMENT=machine-health CLUSTER=nonprod-west-1 OBJECTS=/tmp/ms.yaml
+        ```
+
+    - Relative `LAYER` and `OBJECTS` paths start at the repository root, unlike `PREVIEW`.
+    - Once a run shows the result you want, you can keep it as a [test case](#tests): the `LAYER`
+      file becomes its `values.yaml` and the `OBJECTS` file its `cluster.yaml`.
 
     What the two files show and their limits: [Preview](validation.md#preview).
 
@@ -540,6 +567,459 @@ lives on the hub and copying it onto itself would overwrite it.
     on the one Secret and Route, plus ManagedClusters for `.ManagedClusterLabels`. Without
     `serviceAccountName` the propagator refuses the lookup and POLICY081 fails; without the RBAC
     the hub denies it.
+
+## Schemas
+
+You need this only when an ACM template in one of your converters calls `lookup` on a kind the
+validator doesn't know. Most elements never do.
+
+`preview` and `validate` run your ACM templates on a pretend cluster inside the validator, so a
+broken template fails on your machine instead of on a real cluster (POLICY081,
+[ACM templates](validation.md#acm-templates)). The pretend cluster only knows these kinds:
+
+- every plain Kubernetes kind;
+- the kinds OpenShift's own API server provides, such as Route, Project and BuildConfig;
+- every OpenShift or operator kind an upstream element already looks up, such as ClusterVersion and
+  MachineSet.
+
+Many kinds that every OpenShift cluster has are not on that list. MachineConfigPool is one, because
+no upstream element looks it up. Don't try to predict it. Run `preview` or `validate`, and add the kind
+when you see this error. Here `stack/demo/converters/config/pools.yaml` reads the worker pool:
+
+```yaml title="stack/demo/converters/config/pools.yaml (line 7)"
+  paused: '{{ "{{" }} (lookup "machineconfiguration.openshift.io/v1" "MachineConfigPool" "" "worker").spec.paused | toString {{ "}}" }}'
+```
+
+```text
+error POLICY081 [demo] config-pools (managed template): at <lookup "machineconfiguration.openshift.io/v1" "MachineConfigPool" "" "worker">: error calling lookup: one or more API resources are not installed on the API server: a kind an element looks up and the validator does not know goes in the element's schemas/ (https://policystk.io/develop/elements/#schemas)
+    at /path/to/policystack/stack/demo/converters/config/pools.yaml:7
+```
+
+The first two arguments of the `lookup` in the message name the kind to declare: apiVersion
+`machineconfiguration.openshift.io/v1` and kind `MachineConfigPool`. `config-pools` is the
+ConfigurationPolicy whose template does the lookup.
+
+### Declaring a kind
+
+Declare the kind with a CustomResourceDefinition (CRD) in the element's `schemas/` directory. A
+stub with five fields is enough. Get the values from a cluster that has the kind:
+`oc api-resources | grep -i machineconfigpool` prints the plural (`NAME`), the group and version
+(`APIVERSION`) and whether it is namespaced (`NAMESPACED`).
+
+```yaml title="stack/demo/schemas/machineconfigpools.machineconfiguration.openshift.io.yaml"
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: machineconfigpools.machineconfiguration.openshift.io # (1)!
+spec:
+  group: machineconfiguration.openshift.io
+  names: {kind: MachineConfigPool, plural: machineconfigpools} # (2)!
+  scope: Cluster # (3)!
+  versions: [{name: v1, served: true, storage: true}] # (4)!
+```
+
+1.  `<plural>.<group>`, the CRD's name on the cluster.
+2.  `plural` is optional.
+3.  `Cluster` when `NAMESPACED` is `false`, `Namespaced` when it is `true`.
+4.  Every version a `lookup` uses, with `served: true`.
+
+Run `preview` again and the error is gone. A real CRD also carries an `openAPIV3Schema`, the
+definition of every field. The validator doesn't read it, so leave it out. A full CRD from
+`oc get crd <name> -o yaml` works too, but runs to thousands of lines.
+
+- Only files ending in `.yaml` are read. A `.yml` file is ignored without a warning, and the
+  error stays.
+- One CRD per file, named after its `metadata.name`, is the convention. The validator doesn't
+  check file names.
+- `schemas/` covers its own element only. Two elements that look up the same kind each declare it.
+- A kind the validator already knows keeps its built-in definition. Declaring it again does
+  nothing and doesn't warn.
+- Declaring a kind creates no objects of it: the `lookup` above still finds nothing. To see what
+  the template does when a MachineConfigPool exists, pass one with `OBJECTS` in
+  [preview](validation.md#preview) or put it in a test case's `cluster.yaml` ([Tests](#tests)).
+- An object in `OBJECTS` or `cluster.yaml` also makes its kind known, but only for that run.
+  `validate` runs without objects, so declare the kind in `schemas/` anyway.
+- A `lookup` of the CRD itself, for example to check that an operator is installed, finds it, as
+  on a real cluster.
+- The lifecycle chart reads `lifecycle/schemas/`, one directory for all
+  [engines](../concepts/lifecycle.md).
+
+If a file in `schemas/` is broken, the validator ignores the whole directory and warns, so the
+lookup error comes back too. Fix the warning first:
+
+```text
+warning POLICY081 [demo] schemas/ ignored: CustomResourceDefinition machineconfigpools.machineconfiguration.openshift.io: needs spec.group, spec.names.kind and spec.scope Namespaced or Cluster
+    at /path/to/policystack/stack/demo/schemas
+```
+
+The same warning covers a file that isn't an `apiextensions.k8s.io/v1` CRD and a CRD declared twice.
+
+!!! warning "Call it `schemas/`, never `crds/`"
+    Helm installs every file in a chart's `crds/` directory, so Argo CD would install these stubs
+    on the hub. Nothing in `schemas/` becomes a Kubernetes object: only the validator reads it.
+    It is also unrelated to [CRD schemas](validation.md#crd-schemas) (POLICY080), which check the
+    rendered Policies against ACM's own CRDs.
+
+!!! note "Hub templates"
+    Hub templates (`{{hub ... hub}}`) know the kinds in `schemas/` too, but the validator's hub
+    holds no objects of them, and `OBJECTS` and `cluster.yaml` never reach the hub. A hub template
+    that reads a field of an object an operator creates on the hub fails POLICY081, the way a
+    missing object does ([ACM templates](validation.md#acm-templates)). Giving the hub such an
+    object is a change to the validator's Go code (`hubObjects` in
+    `tools/validator/internal/acmtemplates/acmtemplates.go`, which holds the ACS central Route
+    today). Open an issue upstream if you need one.
+
+## Tests
+
+A test case records one expected result of an element: with these values, on a cluster holding
+these objects, the element must create or delete these objects and must not touch those.
+`make -C tools/validator test-element` renders the element on your machine, with no cluster, and
+compares. If a later edit changes the result, you find out there instead of on a cluster.
+
+A case is a saved [preview](validation.md#preview) run. Its `values.yaml` is the `LAYER` file, its
+`cluster.yaml` is the `OBJECTS` file, and `expected.yaml` and `absent.yaml` write down what the
+evaluated file must and must not hold.
+
+Tests are optional. Write one when what an element creates depends on values or on what is already
+on the cluster, and a wrong result would hurt: deletions, removals, guards that wait for something.
+A converter that always creates the same object doesn't need one.
+
+Tests don't compute compliance. `cluster.yaml` only feeds the templates' lookups; it is never
+compared with `expected.yaml`. OperatorPolicies are not expanded, as in preview: a case sees their
+`install-<operator>-ns` and `-status` ConfigurationPolicies, not the Subscription they create.
+
+### Example: machine-health with worker checks off
+
+machine-health creates a MachineHealthCheck for each MachineSet it finds, named after the
+MachineSet. Setting `config.worker.enabled: false` turns the worker checks into `mustnothave`, so
+ACM deletes them. Case `stack/machine-health/tests/worker-off/` checks that, on a cluster with a
+worker, an infra and a storage MachineSet:
+
+=== "values.yaml"
+
+    ```yaml title="stack/machine-health/tests/worker-off/values.yaml"
+    stack:
+      machineHealth:
+        config:
+          worker:
+            enabled: false
+    ```
+
+=== "cluster.yaml"
+
+    ```yaml title="stack/machine-health/tests/worker-off/cluster.yaml"
+    apiVersion: v1
+    kind: List
+    items:
+      - apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-worker-a
+          namespace: openshift-machine-api
+        spec:
+          template:
+            metadata:
+              labels:
+                machine.openshift.io/cluster-api-machine-role: worker
+      - apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-infra-a
+          namespace: openshift-machine-api
+        spec:
+          template:
+            metadata:
+              labels:
+                machine.openshift.io/cluster-api-machine-role: infra
+      # Storage nodes: worker role, but storage is off by default, so no check either way.
+      - apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-storage-a
+          namespace: openshift-machine-api
+        spec:
+          template:
+            metadata:
+              labels:
+                machine.openshift.io/cluster-api-machine-role: worker
+            spec:
+              metadata:
+                labels:
+                  cluster.ocs.openshift.io/openshift-storage: ""
+    ```
+
+=== "expected.yaml"
+
+    ```yaml title="stack/machine-health/tests/worker-off/expected.yaml"
+    # worker off deletes the worker MachineSets' checks; infra keeps its own.
+    - complianceType: mustnothave
+      objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineHealthCheck
+        metadata:
+          name: c1-worker-a
+          namespace: openshift-machine-api
+    - complianceType: musthave
+      objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineHealthCheck
+        metadata:
+          name: c1-infra-a
+          namespace: openshift-machine-api
+        spec:
+          selector:
+            matchLabels:
+              machine.openshift.io/cluster-api-machineset: c1-infra-a
+    ```
+
+=== "absent.yaml"
+
+    ```yaml title="stack/machine-health/tests/worker-off/absent.yaml"
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineHealthCheck
+      metadata:
+        name: c1-storage-a
+        namespace: openshift-machine-api
+    ```
+
+The worker MachineSet's check must be `mustnothave`, the infra one keeps its `musthave` check, and
+the storage MachineSet gets no check at all. Run it:
+
+```sh
+make -C tools/validator test-element ELEMENT=machine-health CASE=worker-off
+```
+
+```text
+stack/machine-health/tests/worker-off/
+ok: no findings
+```
+
+`test-element` prints each case directory it runs, then its result. Leave out `CASE` to run every
+case of the element, or both variables to run every case in `stack/`.
+
+### The files in a case
+
+| File | Holds |
+|---|---|
+| `values.yaml` | Optional. The values this case sets, written from `stack:` down like a file in `values/`. The key under `stack` is the element name in camelCase: `machine-health` is `machineHealth` |
+| `cluster.yaml` | Optional. The objects on the managed cluster, which `lookup` finds. One object, or several in a `kind: List`, which is what `oc get <kind> -o yaml` prints. Not a bare YAML list, and not documents separated by `---`, which the repository's pre-commit YAML check rejects. Without it the cluster is empty |
+| `expected.yaml` | A YAML list of objects the element must apply ([expected.yaml](#expected-yaml)) |
+| `absent.yaml` | A YAML list of objects the element must not touch ([absent.yaml](#absent-yaml)) |
+
+A case needs `expected.yaml`, `absent.yaml` or both. A directory with neither is skipped without a
+message, so a misspelt name such as `expected.yml` means the case never runs: check that
+`test-element` prints its directory.
+
+Each case renders like this:
+
+- Only this element is rendered, and its `enabled: true` is set for you. Policies,
+  templates and operators the element ships `enabled: false` stay off unless `values.yaml` turns
+  them on: api-hardening's cases set `policies.kubeadmin.enabled: true`.
+- The values are the element's own `values.yaml`, then the case's `values.yaml`. Nothing from your
+  repository's `values/` is read, so a case gives the same result in every repository. Put every
+  setting the case depends on in its `values.yaml`.
+- The cluster is called `test`.
+- The validator adds the few values every render needs ([baseline](validation.md#baseline)). You
+  can ignore them.
+- ACM templates run as in preview: managed templates on a pretend cluster holding `cluster.yaml`
+  and the CRDs in [`schemas/`](#schemas), hub templates on a hub that never sees `cluster.yaml`.
+
+!!! note "What "applied" means in a test"
+    An object is applied when a rendered ConfigurationPolicy lists it after its ACM templates run,
+    whatever its `complianceType` (`mustnothave` included) and whatever the `remediationAction`.
+    These are not applied:
+
+    - an object `skipObject` drops;
+    - an object whose template stops because `fromSecret`, `fromConfigMap` or `copySecretData`
+      names an object `cluster.yaml` lacks (preview prints these marked
+      `looks up an object the cluster lacks`);
+    - an object whose template fails (POLICY081).
+
+    A `lookup` that finds nothing doesn't stop a template: what the template does with the empty
+    result decides.
+
+### expected.yaml {#expected-yaml}
+
+Each entry is written as in a ConfigurationPolicy's `object-templates`: a `complianceType` and an
+`objectDefinition`. An entry passes when the element applies an object with:
+
+- the same `apiVersion`, `kind` and name;
+- the same namespace, or any namespace if the entry sets none;
+- the same `complianceType`. An entry without one means `musthave`, so write it for an object the
+  converter applies as `mustonlyhave` or `mustnothave`;
+- every field the entry lists. As with ACM's `musthave`, fields the entry leaves out are not
+  checked, so list only the fields this case is about.
+
+Fields compare like this:
+
+- A map matches when every key it lists matches. `data: {a: "1"}` matches
+  `data: {a: "1", b: "2"}`.
+- A list matches when each of its items matches some item in the object's list, in any order.
+  Extra items in the object's list are ignored.
+- Any other value must be equal and of the same type: `"1"` doesn't match `1`. Copy values as
+  preview prints them.
+
+### absent.yaml {#absent-yaml}
+
+Entries are plain objects, not wrapped in `objectDefinition`. Only `apiVersion`, `kind`,
+`metadata.name` and, if set, `metadata.namespace` and [`template`](#matching-one-template) are
+compared; other fields are ignored. An entry
+fails when the element applies an object with the same values, whatever its `complianceType`.
+
+!!! warning "absent.yaml doesn't mean deleted"
+    An `absent.yaml` entry means no ConfigurationPolicy lists the object at all. A `mustnothave`
+    entry, which deletes the object, counts as applied and fails it. To check that the element
+    deletes something, put a `mustnothave` entry in `expected.yaml`, as worker-off does for
+    `c1-worker-a`.
+
+### Matching one template
+
+Two ConfigurationPolicies can list the same object. In api-hardening, `kubeadmin-absent` reports
+Secret `kube-system/kubeadmin` with an inform-only `mustnothave`, and `kubeadmin-removal` deletes
+it once its checks pass. Without a filter, an `expected.yaml` entry passes if any ConfigurationPolicy
+lists a matching object, and an `absent.yaml` entry fails if any lists it.
+
+To check one ConfigurationPolicy only, add `template` to the entry, at the top level in both files.
+Its value is the ConfigurationPolicy name, `<policy>-<template>`: policy `kubeadmin`, template
+`removal` is `kubeadmin-removal`. Preview prints it above each object
+(`# kubeadmin-removal (mustnothave)`), and the element's README lists it under Template. Case
+`kubeadmin-no-idp` checks that, on a cluster without an identity provider, removal leaves the
+Secret while `kubeadmin-absent` still reports it:
+
+=== "expected.yaml"
+
+    ```yaml title="stack/api-hardening/tests/kubeadmin-no-idp/expected.yaml"
+    # kubeadmin-absent reports the Secret on every cluster that is not a hosted control plane guest.
+    - template: kubeadmin-absent
+      complianceType: mustnothave
+      objectDefinition:
+        apiVersion: v1
+        kind: Secret
+        metadata:
+          name: kubeadmin
+          namespace: kube-system
+    ```
+
+=== "absent.yaml"
+
+    ```yaml title="stack/api-hardening/tests/kubeadmin-no-idp/absent.yaml"
+    # No identity provider: removal leaves the Secret, while kubeadmin-absent still reports it.
+    - template: kubeadmin-removal
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: kubeadmin
+        namespace: kube-system
+    ```
+
+### Writing a case
+
+1.  Create `stack/<element>/tests/<case>/`. Write `values.yaml` with the settings the case is
+    about, and `cluster.yaml` with the objects the element's templates read. Save those with
+    `oc get <kind> -o yaml` and cut them down to the fields the templates use.
+2.  Preview with both files:
+
+    ```sh
+    make -C tools/validator preview ELEMENT=machine-health CLUSTER=prod-east-1 \
+      OBJECTS=stack/machine-health/tests/worker-off/cluster.yaml \
+      LAYER=stack/machine-health/tests/worker-off/values.yaml
+    ```
+
+    `CLUSTER` names a fixture upstream, or one of your fleet files in your repository. Preview also
+    reads that fleet file's `values/` layers, which a case doesn't, so a layer that sets the same
+    keys can change the result.
+
+3.  Copy the objects the case is about from the evaluated file into `expected.yaml`. Each object
+    is headed by its ConfigurationPolicy name and `complianceType`:
+
+    ```yaml title="prod-east-1/machine-health.evaluated.yaml"
+    ---
+    # config-checks (musthave)
+    apiVersion: machine.openshift.io/v1beta1
+    kind: MachineHealthCheck
+    metadata:
+      name: c1-infra-a
+      namespace: openshift-machine-api
+    spec:
+      maxUnhealthy: 40%
+      nodeStartupTimeout: 10m
+      selector:
+        matchLabels:
+          machine.openshift.io/cluster-api-machineset: c1-infra-a
+      unhealthyConditions:
+      - status: "False"
+        timeout: 300s
+        type: Ready
+      - status: Unknown
+        timeout: 300s
+        type: Ready
+    ---
+    # config-checks (mustnothave)
+    apiVersion: machine.openshift.io/v1beta1
+    kind: MachineHealthCheck
+    metadata:
+      name: c1-worker-a
+      namespace: openshift-machine-api
+    ```
+
+    Keep only the fields the case decides. worker-off keeps the infra check's `selector` and drops
+    the timeouts, which other settings decide. Objects that must not appear go in `absent.yaml`.
+
+4.  Run `make -C tools/validator test-element ELEMENT=<element> CASE=<case>` until it prints
+    `ok: no findings`.
+
+Keep cases few and small: one per situation the element treats differently, such as an operator
+installed or not, or a setting on or off. A case that copies whole objects breaks on every unrelated
+change. `stack/machine-health/tests/` and `stack/rhoai/tests/` are short examples;
+`stack/api-hardening/tests/` has ten cases for one element.
+
+### When a case fails
+
+`test-element` fails on any finding: a mismatch (POLICY084), a template that fails (POLICY081) or a
+chart that doesn't render (RENDER000). Without `values.yaml`, worker-off keeps the worker checks on,
+and the case fails:
+
+```text
+stack/machine-health/tests/worker-off/
+warning POLICY084 [machine-health] MachineHealthCheck openshift-machine-api/c1-worker-a: applied as musthave, want mustnothave
+    at /path/to/policystack/stack/machine-health/tests/worker-off/expected.yaml:2
+
+0 error(s), 1 warning(s)
+```
+
+The `at` line points to where the entry starts in the case file. The messages:
+
+| Message | Meaning |
+|---|---|
+| `<kind> <namespace>/<name>: applied as musthave, want mustnothave` | The object is applied with another `complianceType` |
+| `<kind> <namespace>/<name> (musthave): .spec.maxUnhealthy: got "40%", want 40` | The first field that differs. `got` is what the element applies, `want` what the entry lists. `<field>: missing` means the applied object lacks the field |
+| `<kind> <namespace>/<name> (musthave): not applied` | No applied object has that `apiVersion`, `kind`, name and namespace (and `template`, if set) |
+| `<kind> <namespace>/<name>: applied as musthave, want absent` | An `absent.yaml` object is applied |
+| `no template config-chekcs in the render` | No ConfigurationPolicy has that name: a typo, or the template is off. Nothing else in the case is compared until you fix it |
+| `line 9: json: unknown field "templte"` | A misspelt key in an `expected.yaml` entry. Nothing in the case is compared until you fix it |
+| `want a YAML list`, `an entry without apiVersion, kind or metadata.name` | The case file itself is malformed |
+| `no test case under stack/machine-health/tests/nope/` | `ELEMENT` or `CASE` matches no case |
+
+If the element changed on purpose, update the case. If not, fix the converter or its default.
+[A failing test case](../reference/rules.md#a-failing-test-case) walks through one.
+
+### test-element and validate
+
+| Command | Runs cases | A mismatch |
+|---|---|---|
+| `make -C tools/validator test-element` | With POLICY084, POLICY081 and RENDER000 | Fails. Run it while you work. Upstream CI runs it, so upstream a mismatch fails the PR |
+| `make -C tools/validator validate` | With POLICY084 only ([What `validate` runs](validation.md#what-validate-runs)) | Warns. Your repository's CI runs `validate`, so an upstream case that no longer fits an element you edited doesn't block your PR |
+
+Because `validate` reports only POLICY084, a template error in a case shows there only as
+`not applied`. A case that can't run at all, for example because `cluster.yaml` is malformed,
+prints `warning: <case directory>: the test case did not run (make -C tools/validator test-element shows why)`.
+For either, run `test-element` on that case to see the cause.
+
+!!! note "Cases in upstream elements"
+    Upstream elements ship their cases, and copier updates them with the element. If you edit an
+    upstream element, its cases may start warning in `validate`: update or delete them. Editing or
+    deleting `tests/` or `schemas/` doesn't make the element yours under the
+    [compatibility contract](../reference/compatibility.md#tiers), so upstream still supports it.
 
 ## Naming
 

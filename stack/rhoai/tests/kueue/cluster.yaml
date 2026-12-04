@@ -1,0 +1,14 @@
+# What the operator creates once it runs.
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: opendatahub.io/v1alpha
+    kind: OdhDashboardConfig
+    metadata:
+      name: odh-dashboard-config
+      namespace: redhat-ods-applications
+  - apiVersion: infrastructure.opendatahub.io/v1
+    kind: HardwareProfile
+    metadata:
+      name: default-profile
+      namespace: redhat-ods-applications

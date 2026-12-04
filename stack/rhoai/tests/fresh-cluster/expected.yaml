@@ -1,0 +1,14 @@
+# Default values on a cluster where the operator has not created the dashboard config or the
+# default hardware profile yet: the DataScienceCluster applies, both skipObject guards hold.
+- complianceType: musthave
+  objectDefinition:
+    apiVersion: datasciencecluster.opendatahub.io/v2
+    kind: DataScienceCluster
+    metadata:
+      name: default-dsc
+    spec:
+      components:
+        dashboard:
+          managementState: Managed
+        kueue:
+          managementState: Removed

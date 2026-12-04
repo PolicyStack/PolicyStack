@@ -18,8 +18,11 @@ number it carries and what upstream promises about it.
 | Preview element | Every other upstream element, `policystk.io/stability: preview` | Same | A framework minor MAY change values keys, Policy names or output, except the Policy names in [Public API](#public-api) item 10. The release notes say how. |
 | Yours | `fleet/`, `values/`, `.github/CODEOWNERS`, `README.md`, `.gitleaksignore`, and every element you modified, ejected or wrote | Yours | None. Upstream never writes these after the first copy, with one exception: `mise run update` applies upstream's [upgrade steps](launcher.md#upgrade-steps) to `values/` and `fleet/`, as a separate commit on the update branch that you review before merging. |
 
-An element counts as unmodified while its files equal the tag in its answers file. Once you edit
-one, it is yours: updates still arrive, and your edits are merged with them
+An element counts as unmodified while its files equal the tag in its answers file. Its `schemas/` and
+`tests/` directories don't count: only the validator reads them, so they never change what reaches a
+cluster, and you can edit them without losing support. `mise run update` still lists those edits
+under `you modified` and merges them like any other file. Once you edit any other file of an element,
+it is yours: updates still arrive, and your edits are merged with them
 ([Resolving conflicts](../guides/upgrading.md#resolving-conflicts)), but upstream supports it only
 if the problem reproduces on the unmodified element. To compare:
 
@@ -27,10 +30,11 @@ if the problem reproduces on the unmodified element. To compare:
 mise x -- uv run --project tools/policystack copier copy -d element=odf \
   --vcs-ref "$(sed -n 's/^_commit: //p' stack/odf/.copier-answers.yml)" \
   https://github.com/PolicyStack/PolicyStack.git /tmp/odf
-diff -r -x .copier-answers.yml -x charts -x Chart.lock /tmp/odf stack/odf # (1)!
+diff -r -x .copier-answers.yml -x charts -x Chart.lock -x schemas -x tests /tmp/odf stack/odf # (1)!
 ```
 
-1.  `charts/` and `Chart.lock` are what `helm dependency update` writes, gitignored.
+1.  `charts/` and `Chart.lock` are what `helm dependency update` writes, gitignored. `schemas/`
+    and `tests/` are skipped because they don't make an element modified (above).
 
 The tiers and paths in your repository: [The repository](../concepts/overview.md#the-repository).
 
@@ -63,7 +67,12 @@ the next major.
     `policy-library.enabled`, `policy-library.clusterSuffix`, the `alias: stack` dependency,
     discovery of `converters/<policy>/<template>.yaml`, `_` partials, `templates.<t>.file`,
     `.Config` and the defaults chain ([How an element is built](../concepts/elements.md)). Every
-    other `policy-library.*` define is internal.
+    other `policy-library.*` define is internal. Also:
+
+    - `schemas/`: one `apiextensions.k8s.io/v1` CustomResourceDefinition per `.yaml` file,
+      declaring a kind the element looks up ([Schemas](../develop/elements.md#schemas)).
+    - `tests/<case>/`: the files `values.yaml`, `cluster.yaml`, `expected.yaml` and `absent.yaml`,
+      their keys (`template` included) and how entries match ([Tests](../develop/elements.md#tests)).
 7.  **Rendered names.** Applications `<element>-<cluster>` and `lifecycle-<cluster>`, Policies
     `<policy>-<release>`, ConfigurationPolicies `<policy>-<template>`, the `install-<operator>`
     templates, Placements, PlacementBindings and PolicySets, the `pstack` namespace, and the
@@ -73,7 +82,7 @@ the next major.
     `validator.policystk.io/allow-destructive`, the `Chart.yaml` annotation
     `policystk.io/stability` and its values `stable` and `preview`, the label `velero.io/exclude-from-backup`, and the
     cluster labels in [Labels](fleet.md#labels).
-9.  **Tooling.** Validator rule IDs, the make targets `validate`, `preview` and `deps`,
+9.  **Tooling.** Validator rule IDs, the make targets `validate`, `preview`, `test-element` and `deps`,
     `tools/create-element.sh`, the required checks `ci` and `pr-title`, the copier question
     `element`, and the tag format `vX.Y.Z`, with each release commit carrying only its own
     `vX.Y.Z` tag. The [launcher](launcher.md): its commands, flags and exit codes, the mise tasks

@@ -14,7 +14,7 @@ INPUTS := tools/validator/testdata/inputs.yaml
 # Every chart that depends on policy-library, TestConformance's fixture included.
 CHARTS := $(patsubst %/Chart.yaml,%,$(wildcard $(ROOT)/stack/*/Chart.yaml)) $(ROOT)/lifecycle $(ROOT)/tools/sample-element internal/chart/testdata/element
 
-.PHONY: build test lint fmt clean run tidy deps crds validate preview ci
+.PHONY: build test lint fmt clean run tidy deps crds validate preview test-element ci
 
 # CRDs POLICY080 validates rendered objects against, at the ACM 2.16 floor (docs/develop/validation.md#crd-schemas),
 # committed in crds/ so validate runs offline. Upstream's Renovate bumps each SHA to its branch head;
@@ -71,14 +71,38 @@ crds:
 	@rm -rf $(CRDS) && mkdir -p $(CRDS) && \
 	for u in $(CRD_URLS); do curl -fsSL --retry 3 -o "$(CRDS)/$${u##*/}" "$$u" || exit 1; done
 
-# Three passes, all run, any failure fails. Passes 1 and 2 render the fixtures, so they run only
+# Prints a values file turning element $(1) on: stack.<its camelCase key>.enabled: true.
+enable_values = printf 'stack:\n  %s:\n    enabled: true\n' "$$(echo "$(1)" | awk -F- '{printf "%s", $$1; for (i = 2; i <= NF; i++) printf "%s", toupper(substr($$i, 1, 1)) substr($$i, 2)}')"
+
+# Runs each element test case, stack/<element>/tests/<case>/ holding expected.yaml or absent.yaml
+# (docs/develop/elements.md#tests), limited by ELEMENT and CASE, from the repository root: one render
+# of the element alone, turned on over the baseline and the case's values.yaml, for a fleet file
+# named test with no values/ layers, on a cluster holding the case's cluster.yaml. POLICY084 compares
+# it with the case. $(1) is the rules and threshold; $(2) runs when a case fails. Sets n, the number
+# of cases run.
+define element_tests
+n=0; empty=$$(mktemp -d) && fleet=$$(mktemp -d) && enable=$$(mktemp) && \
+echo 'revision: main' > "$$fleet/test.yaml" && \
+for c in stack/$(or $(ELEMENT),*)/tests/$(or $(CASE),*)/; do \
+  [ -f "$${c}expected.yaml" ] || [ -f "$${c}absent.yaml" ] || continue; \
+  el=$${c#stack/}; el=$${el%%/*}; n=$$((n + 1)); echo "$$c"; \
+  $(call enable_values,$$el) > "$$enable"; \
+  values=; [ -f "$${c}values.yaml" ] && values=",$${c}values.yaml"; \
+  objects=; [ -f "$${c}cluster.yaml" ] && objects="$${c}cluster.yaml"; \
+  $(abspath $(BINARY)) --repo-root . $(if $(CI),--github) --element "$$el" --values-dir "$$empty" --fixtures-dir "$$fleet" \
+    --extra-values "$(BASELINE),$$enable$$values" $${objects:+--objects "$$objects"} --expect "$$c" $(1) || $(2); \
+done; rm -f "$$fleet/test.yaml" "$$enable"; rmdir "$$empty" "$$fleet"
+endef
+
+# Four passes, all run, any failure fails. Passes 1 and 2 render the fixtures, so they run only
 # where FIXTURES exists (upstream):
 # 1. Fixture clusters plus tools/sample-element. POLICY081 runs in pass 2, where every converter
-#    renders. POLICY071 (install/) runs here, or in pass 3 where FIXTURES doesn't exist.
+#    renders. POLICY071 (install/) runs here, or in pass 4 where FIXTURES doesn't exist.
 # 2. --all-on turns every element and policy on, tools/sample-element too, under INPUTS; then each
 #    testdata/profiles file alone (docs/develop/validation.md#profiles). In CI, sort -u drops the
 #    annotations two runs both report.
-# 3. A copy's real fleet, when it has one. Upstream ships none. POLICY052 (fleet pins), POLICY053
+# 3. Element test cases, POLICY084 only: a mismatch warns here and fails test-element.
+# 4. A copy's real fleet, when it has one. Upstream ships none. POLICY052 (fleet pins), POLICY053
 #    (promoted commits) and POLICY055 (lifecycle changes) run here only: the fixtures' revisions are
 #    not real pins. A copy
 #    with neither renders nothing, which it says, so a silent run is not read as a pass.
@@ -94,6 +118,7 @@ validate: build
 	  done; \
 	  $(if $(CI),sort -u,cat) "$$acm"; rm -f "$$acm"; \
 	fi; \
+	$(call element_tests,--only POLICY084,echo "$(if $(CI),::warning file=$$c::,warning: )$$c: the test case did not run (make -C tools/validator test-element shows why)"); \
 	if [ -n "$$(ls fleet/*.yaml fleet/hubs/*.yaml 2>/dev/null)" ]; then \
 	  $(VALIDATOR) --fixtures-dir fleet --extra-values $(BASELINE) $$skip || failed=1; \
 	elif [ ! -d $(FIXTURES) ]; then \
@@ -103,19 +128,28 @@ validate: build
 
 # Renders ELEMENT, turned on, for CLUSTER (default every fixture, or every fleet file where FIXTURES
 # doesn't exist) into a new directory, or PREVIEW (relative to tools/validator): <fleet file>/<element>.yaml holds the Policies and
-# <element>.evaluated.yaml the objects ACM applies on an empty cluster, ACM templates resolved.
-# Prints both when CLUSTER is set.
+# <element>.evaluated.yaml the objects ACM applies, ACM templates resolved on a cluster holding the
+# objects in OBJECTS (a .yaml file or directory), else an empty one. LAYER is a comma-separated list
+# of values files layered over the element's cascade for this run, the last winning (not lifecycle's). OBJECTS and LAYER
+# are relative to the repository root. Prints both files when CLUSTER is set.
+comma := ,
 preview: build
-	@test -n "$(ELEMENT)" || { echo "usage: make preview ELEMENT=<element> [CLUSTER=<fleet file>]"; exit 2; }
+	@test -n "$(ELEMENT)" || { echo "usage: make preview ELEMENT=<element> [CLUSTER=<fleet file>] [OBJECTS=<file|dir>] [LAYER=<file>[,<file>...]]"; exit 2; }
 	@dir=$${PREVIEW:-$$(mktemp -d)} && mkdir -p "$$dir" && dir=$$(cd "$$dir" && pwd) && \
 	enable=$$(mktemp) && trap 'rm -f "$$enable"' EXIT && \
-	key=$$(echo "$(ELEMENT)" | awk -F- '{printf "%s", $$1; for (i = 2; i <= NF; i++) printf "%s", toupper(substr($$i, 1, 1)) substr($$i, 2)}') && \
-	printf 'stack:\n  %s:\n    enabled: true\n' "$$key" > "$$enable" && \
+	$(call enable_values,$(ELEMENT)) > "$$enable" && \
 	cd $(ROOT) && failed=0; \
-	$(VALIDATOR) --extra-values "$(BASELINE),$$enable" --include-sample-element $(if $(CLUSTER),--cluster $(CLUSTER)) \
+	$(VALIDATOR) --extra-values "$(BASELINE),$$enable$(if $(LAYER),$(comma)$(LAYER))" --include-sample-element $(if $(CLUSTER),--cluster $(CLUSTER)) $(if $(OBJECTS),--objects "$(OBJECTS)") \
 	  $$([ -d $(FIXTURES) ] || echo --fixtures-dir fleet) --only RENDER000,POLICY081 --render-dir "$$dir" --evaluate || failed=1; \
 	find "$$dir" -name '*.yaml' | sort | $(if $(CLUSTER),xargs tail -n +1,cat); \
 	exit $$failed
 
+# Fails on any finding, POLICY084 mismatches included, unlike the validate pass.
+test-element: build
+	@cd $(ROOT) && failed=0; \
+	$(call element_tests,--only RENDER000$(comma)POLICY081$(comma)POLICY084 --severity warning,failed=1); \
+	[ $$n -gt 0 ] || { echo "no test case under stack/$(or $(ELEMENT),*)/tests/$(or $(CASE),*)/"; failed=$(if $(ELEMENT)$(CASE),1,0); }; \
+	exit $$failed
+
 # test reads upstream's test data, which copier leaves out of a copy, so test and ci run upstream only.
-ci: lint validate test
+ci: lint validate test test-element

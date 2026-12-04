@@ -11,26 +11,25 @@ import (
 	"github.com/PolicyStack/PolicyStack/tools/validator/internal/acmtemplates"
 )
 
-// ACMTemplateCheck (POLICY081) resolves the ACM templates converters escape past Helm, hub then
-// managed, as ACM would on an empty cluster (acmtemplates.Evaluate). Findings name the sub-policy
-// without a cluster suffix, carry no cluster and point at the converter, so one broken template is
-// one finding however many clusters render it.
+// ACMTemplateCheck (POLICY081) reports the ACM templates converters escape past Helm that fail to
+// resolve, hub then managed, as ACM would on the fake cluster (Context.Evaluation). Findings name
+// the sub-policy without a cluster suffix, carry no cluster and point at the converter, so one
+// broken template is one finding however many clusters render it.
 type ACMTemplateCheck struct{}
 
 func (ACMTemplateCheck) ID() string   { return "POLICY081" }
 func (ACMTemplateCheck) Phase() Phase { return PhaseCluster }
 
 func (c *ACMTemplateCheck) Run(ctx Context) []Finding {
-	if len(ctx.Rendered) == 0 || ctx.Element == nil {
+	if len(ctx.Rendered) == 0 || ctx.Element == nil || ctx.Evaluation == nil {
 		return nil
 	}
-	failures, err := acmtemplates.Evaluate(ctx.Rendered, clusterName(ctx))
-	if err != nil {
+	if err := ctx.Evaluation.Err; err != nil {
 		return []Finding{{RuleID: c.ID(), Severity: SevError, Element: ctx.Element.ChartName,
 			Message: "rendered output: " + err.Error(), File: ctx.Element.ValuesFile}}
 	}
-	out := make([]Finding, 0, len(failures))
-	for _, f := range failures {
+	out := make([]Finding, 0, len(ctx.Evaluation.Failures))
+	for _, f := range ctx.Evaluation.Failures {
 		pass := "managed"
 		if f.Hub {
 			pass = "hub"

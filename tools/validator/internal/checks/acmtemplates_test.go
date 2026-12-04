@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/PolicyStack/PolicyStack/tools/validator/internal/acmtemplates"
 	"github.com/PolicyStack/PolicyStack/tools/validator/internal/cascade"
 	"github.com/PolicyStack/PolicyStack/tools/validator/internal/chart"
 )
@@ -65,10 +66,12 @@ spec:
                 data:
                   v: '{{ lookpu }}'
 `
+	objects, failures, err := acmtemplates.Resolve([]byte(rendered), "spoke")
 	got := (&ACMTemplateCheck{}).Run(Context{
-		Element:  el,
-		Cluster:  &cascade.Resolved{ClusterName: "spoke", ReleaseName: "lifecycle-spoke"},
-		Rendered: []byte(rendered),
+		Element:    el,
+		Cluster:    &cascade.Resolved{ClusterName: "spoke", ReleaseName: "lifecycle-spoke"},
+		Rendered:   []byte(rendered),
+		Evaluation: &Evaluation{objects, failures, err},
 	})
 	want := Finding{
 		RuleID:   "POLICY081",

@@ -10,7 +10,8 @@ element and cluster: fix it first.
 
 An `error` fails the run (exit 1) and with it the `ci` check, which blocks the merge
 once your repository requires it ([Required checks](ci.md#required-checks)). A `warning` is reported
-but passes. Rows marked `error/warning` say which case is which.
+but passes. Rows marked `error/warning` say which case is which. One exception: `make test-element`
+fails on a POLICY084 warning, while `validate`, and so `ci`, only reports it.
 
 A finding points at the file and line to change. A rule that reads the render points at
 the values layer that set the field, so a mistake in `values/` is reported there, not in the
@@ -39,7 +40,9 @@ one opt-out in the repo is POLICY037's: make the template `InformOnly`
     | `object-templates-raw` | A ConfigurationPolicy's objects as one templated string, used when a converter's output starts with an ACM template or a list ([Converter shapes](../develop/elements.md#converter-shapes)) |
     | Fixture | A made-up fleet file in `tools/validator/testdata/clusters` the validator renders ([Fixtures](../develop/validation.md#fixtures)) |
     | Dry run | `global.remediationAction: inform` in a layer: every Policy reports instead of changing ([Dry run](../guides/rollout.md#dry-run)) |
-    | Discovery | The API kinds the validator's fake cluster serves ([ACM templates](../develop/validation.md#acm-templates)) |
+    | Discovery | The API kinds the validator's fake cluster serves: Kubernetes and OpenShift built-ins, the operator kinds upstream elements look up, and the CRDs in the element's `schemas/` ([ACM templates](../develop/validation.md#acm-templates), [Schemas](../develop/elements.md#schemas)) |
+    | Applied object | An object a ConfigurationPolicy would create, update or delete once its ACM templates resolve. An object `skipObject` drops, or one whose template looks up an object the cluster lacks, is not applied |
+    | Test case | A directory `stack/<element>/tests/<case>/` holding a values layer, the objects on the cluster, and the objects the element must or must not apply ([Tests](../develop/elements.md#tests)) |
     | Framework add-on | The part of ACM's governance add-on on the managed cluster that reads each Policy's templates ([ACM policies in brief](../concepts/acm.md)) |
     | Engine, component | A lifecycle builder (`hypershift`, `hive`, `siteconfig`), one `stack.<engine>` block in `lifecycle/values.yaml` ([Cluster lifecycle](../concepts/lifecycle.md)) |
 
@@ -77,7 +80,40 @@ one opt-out in the repo is POLICY037's: make the template `InformOnly`
 | POLICY061 | A hand-run `copier copy` or `copier update` from a branch or commit instead of a release tag, into the wrong directory, or past the framework; or an element left on an older major than the framework | Delete the element and `mise run ps -- add` it again, or `mise run update`, which takes elements at the framework's tag and moves every element on a major. Never edit an answers file by hand ([Answers files](../guides/upgrading.md#answers-files)) |
 | POLICY070 | `helm lint` failed on the element with only its own `values.yaml`, where it is off | A chart structure error; render problems are RENDER000 |
 | POLICY080 | A misspelled field or enum value in a rendered object | Fix the field the message names |
-| POLICY081 | An ACM template that fails on an empty cluster | [ACM templates](../develop/validation.md#acm-templates) |
+| POLICY081 | An ACM template that fails on an empty cluster, or a `lookup` of a kind the validator doesn't know (`one or more API resources are not installed`) | For an unknown kind, add its CRD to the element's `schemas/` ([Schemas](../develop/elements.md#schemas)). Otherwise see [ACM templates](../develop/validation.md#acm-templates) |
 | POLICY082 | An optional piece turned on with an empty input map, so its Policy checks nothing | Give it its `config` input ([Profiles](../develop/validation.md#profiles)) |
+| POLICY084 | An element test case fails: an `expected.yaml` object the element doesn't apply, or applies with another `complianceType` or other field values; or an `absent.yaml` object it does apply, even as `mustnothave`. Usually a converter or default changed. In your copy, usually your own edit to an upstream element | The message names the object and the field that differs. Fix the converter, or update the case if the new output is intended. If you edited an upstream element, update or delete its cases. A message about the file itself (`want a YAML list`, an entry without `apiVersion`, `kind` or `metadata.name`, an unknown key, `no template <name> in the render`) means the case file is malformed ([Tests](../develop/elements.md#tests)) |
 | POLICY090 | `values.yaml` has no single `stack.<key>` matching the chart name in camelCase (`user-monitoring` → `userMonitoring`), so policy-library reads a different key and renders nothing | Rename the key. The engine part applies only to `lifecycle/` |
 | POLICY092 | A layer turns on an element marked `deprecated: true` | Move to the element that replaces it, then remove `enabled: true` from the file the finding names |
+
+### A failing test case
+
+Say someone adds `maxUnhealthy: 30%` under `spec` of the `c1-infra-a` entry in
+`stack/machine-health/tests/worker-off/expected.yaml`, while the element applies `40%`:
+
+```sh
+make -C tools/validator test-element ELEMENT=machine-health CASE=worker-off
+```
+
+```text
+stack/machine-health/tests/worker-off/
+warning POLICY084 [machine-health] MachineHealthCheck openshift-machine-api/c1-infra-a (musthave): .spec.maxUnhealthy: got "40%", want "30%"
+    at /path/to/policystack/stack/machine-health/tests/worker-off/expected.yaml:9
+
+0 error(s), 1 warning(s)
+```
+
+`got` is what the element applies, `want` is what the case lists, and the line is the start of the
+entry. If `40%` is right, fix the case; if `30%` is, fix the converter or its default.
+
+To see every object the element applies with the case's inputs, preview it with the case's files:
+
+```sh
+make -C tools/validator preview ELEMENT=machine-health CLUSTER=prod-east-1 \
+  OBJECTS=stack/machine-health/tests/worker-off/cluster.yaml \
+  LAYER=stack/machine-health/tests/worker-off/values.yaml
+```
+
+`CLUSTER` names any fixture, or one of your fleet files in your copy. The preview also reads that
+fleet file's `values/` layers, which the case leaves out, so a layer that sets the same keys can
+change the result ([Preview](../develop/validation.md#preview)).

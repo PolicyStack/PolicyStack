@@ -1,0 +1,6 @@
+# Default config (zones, instanceType, volumeSize empty) with the AWS policy on.
+stack:
+  infraNodes:
+    policies:
+      aws:
+        enabled: true

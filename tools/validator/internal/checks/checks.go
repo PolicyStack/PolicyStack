@@ -5,6 +5,7 @@ package checks
 import (
 	"log/slog"
 
+	"github.com/PolicyStack/PolicyStack/tools/validator/internal/acmtemplates"
 	"github.com/PolicyStack/PolicyStack/tools/validator/internal/cascade"
 	"github.com/PolicyStack/PolicyStack/tools/validator/internal/chart"
 	"github.com/PolicyStack/PolicyStack/tools/validator/internal/fixtures"
@@ -56,6 +57,9 @@ type Context struct {
 	Element  *chart.Element
 	Cluster  *cascade.Resolved
 	Rendered []byte // helm template stdout, only populated for PhaseCluster
+	// Evaluation is Rendered's ACM templates resolved (acmtemplates.Resolve), set for PhaseCluster
+	// when POLICY081 runs or --evaluate writes it.
+	Evaluation *Evaluation
 	// AllElements is set for PhaseRepo only.
 	AllElements []*chart.Element
 	// Layers is every values layer file, the root values.yaml first. Set for PhaseRepo only.
@@ -71,6 +75,13 @@ type Context struct {
 	// AllRendered is not populated. Cross-element POLICY002 runs in run.Run.
 	AllRendered map[string][]byte
 	Logger      *slog.Logger
+}
+
+// Evaluation is acmtemplates.Resolve's result.
+type Evaluation struct {
+	Objects  []acmtemplates.Object
+	Failures []acmtemplates.Failure
+	Err      error
 }
 
 // FleetFile is a cluster a hub builds, with the files its lifecycle release merges, lowest first.
@@ -123,6 +134,7 @@ func All() []Check {
 		&CRDSchemaCheck{},       // POLICY080 (CRDs set by run.buildRegistry)
 		&ACMTemplateCheck{},     // POLICY081
 		&EmptyPolicyCheck{},     // POLICY082
+		&ExpectCheck{},          // POLICY084 (Case set by run.buildRegistry)
 		&CamelCaseCheck{},       // POLICY090
 		&ElementNameCheck{},     // POLICY091
 		&DeprecationCheck{},     // POLICY092

@@ -56,7 +56,9 @@ func realMain() error {
 		defaultBranch = flag.String("default-branch", os.Getenv("DEFAULT_BRANCH"), "branch Argo CD reads fleet files from (default --base-branch); POLICY053 validates the pins that differ from it")
 		element       = flag.String("element", "", "check and render only this chart; repo-wide rules still read every element but report only this one")
 		cluster       = flag.String("cluster", "", "render only the fleet file of this name")
-		evaluate      = flag.Bool("evaluate", false, "with --render-dir, also write <chart>.evaluated.yaml beside each render: the objects ACM applies, templates resolved on an empty cluster")
+		evaluate      = flag.Bool("evaluate", false, "with --render-dir, also write <chart>.evaluated.yaml beside each render: the objects ACM applies, templates resolved on an empty cluster or on --objects")
+		expect        = flag.String("expect", "", "an element test case directory (expected.yaml, absent.yaml) POLICY084 compares the render with")
+		objects       = flag.String("objects", "", "a .yaml file or directory of objects the managed cluster holds for POLICY081 and --evaluate, a kind: List included")
 		verbose       = flag.Bool("v", false, "verbose logging")
 	)
 	flag.Parse()
@@ -105,6 +107,14 @@ func realMain() error {
 	if err != nil {
 		return err
 	}
+	if *expect != "" {
+		if *element == "" {
+			return fmt.Errorf("--expect needs --element")
+		}
+		if *expect, err = filepath.Abs(*expect); err != nil {
+			return err
+		}
+	}
 
 	opts := run.Options{
 		RepoRoot:      root,
@@ -123,6 +133,8 @@ func realMain() error {
 		Element:       *element,
 		Cluster:       *cluster,
 		Evaluate:      *evaluate,
+		Objects:       *objects,
+		Expect:        *expect,
 		Skip:          splitCSV(*skipFlag),
 		Only:          splitCSV(*onlyFlag),
 		IncludeSample: *includeSample,

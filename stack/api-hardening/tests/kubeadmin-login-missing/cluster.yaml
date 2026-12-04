@@ -1,0 +1,65 @@
+# Healthy authentication, but neither user proves a cluster-admin login: alice's identity is from
+# htpasswd-old, no longer listed, and bob logged in through htpasswd but is only cluster-reader.
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: config.openshift.io/v1
+    kind: OAuth
+    metadata:
+      name: cluster
+    spec:
+      identityProviders:
+        - name: htpasswd
+          mappingMethod: claim
+          type: HTPasswd
+          htpasswd:
+            fileData:
+              name: htpass-secret
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: alice-cluster-admin
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: cluster-admin
+    subjects:
+      - apiGroup: rbac.authorization.k8s.io
+        kind: User
+        name: alice
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: bob-cluster-reader
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: cluster-reader
+    subjects:
+      - apiGroup: rbac.authorization.k8s.io
+        kind: User
+        name: bob
+  - apiVersion: user.openshift.io/v1
+    kind: User
+    metadata:
+      name: alice
+    identities:
+      - htpasswd-old:alice
+  - apiVersion: user.openshift.io/v1
+    kind: User
+    metadata:
+      name: bob
+    identities:
+      - htpasswd:bob
+  - apiVersion: config.openshift.io/v1
+    kind: ClusterOperator
+    metadata:
+      name: authentication
+    status:
+      conditions:
+        - type: Available
+          status: "True"
+        - type: Progressing
+          status: "False"
+        - type: Degraded
+          status: "False"

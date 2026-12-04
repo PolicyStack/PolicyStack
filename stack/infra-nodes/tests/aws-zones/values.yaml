@@ -1,0 +1,13 @@
+# Explicit zones and sizing override what the worker MachineSet would give.
+stack:
+  infraNodes:
+    config:
+      replicas: 1
+      zones:
+        - us-east-1b
+        - us-east-1c
+      instanceType: m6i.2xlarge
+      volumeSize: 200
+    policies:
+      aws:
+        enabled: true

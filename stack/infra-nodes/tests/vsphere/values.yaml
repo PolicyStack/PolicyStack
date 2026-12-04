@@ -1,0 +1,8 @@
+# The vSphere policy on, memory overridden, CPU sizing inherited.
+stack:
+  infraNodes:
+    config:
+      memoryMiB: 32768
+    policies:
+      vmware:
+        enabled: true

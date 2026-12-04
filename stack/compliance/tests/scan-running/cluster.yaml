@@ -1,0 +1,31 @@
+# The platform scan is DONE, the worker node scan still running.
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceScan
+    metadata:
+      name: ocp4-stig
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+    status:
+      phase: DONE
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceScan
+    metadata:
+      name: rhcos4-stig-worker
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+    status:
+      phase: RUNNING
+  - apiVersion: compliance.openshift.io/v1alpha1
+    kind: ComplianceRemediation
+    metadata:
+      name: ocp4-stig-api-server-encryption-provider-cipher
+      namespace: openshift-compliance
+      labels:
+        compliance.openshift.io/suite: stig
+    status:
+      applicationState: NotApplied

@@ -1,0 +1,9 @@
+# worker-9 is not on the cluster, and worker-1 is not named, so neither is labelled.
+- apiVersion: v1
+  kind: Node
+  metadata:
+    name: worker-9
+- apiVersion: v1
+  kind: Node
+  metadata:
+    name: worker-1

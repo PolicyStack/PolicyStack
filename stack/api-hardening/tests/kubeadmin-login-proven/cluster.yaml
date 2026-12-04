@@ -1,0 +1,53 @@
+# carol, a member of cluster-admin Group platform-admins, logged in through htpasswd, and
+# authentication is Available, not Progressing and not Degraded.
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: config.openshift.io/v1
+    kind: OAuth
+    metadata:
+      name: cluster
+    spec:
+      identityProviders:
+        - name: htpasswd
+          mappingMethod: claim
+          type: HTPasswd
+          htpasswd:
+            fileData:
+              name: htpass-secret
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: platform-admins-cluster-admin
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: cluster-admin
+    subjects:
+      - apiGroup: rbac.authorization.k8s.io
+        kind: Group
+        name: platform-admins
+  - apiVersion: user.openshift.io/v1
+    kind: Group
+    metadata:
+      name: platform-admins
+    users:
+      - carol
+  - apiVersion: user.openshift.io/v1
+    kind: User
+    metadata:
+      name: carol
+    identities:
+      - htpasswd:carol
+  - apiVersion: config.openshift.io/v1
+    kind: ClusterOperator
+    metadata:
+      name: authentication
+    status:
+      conditions:
+        - type: Available
+          status: "True"
+        - type: Progressing
+          status: "False"
+        - type: Degraded
+          status: "False"

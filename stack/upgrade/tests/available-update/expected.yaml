@@ -1,0 +1,14 @@
+# 4.20.8 is recommended: desiredUpdate gets its version with image and force cleared, though
+# conditionalUpdates also lists it with an accepted risk. The signature check passes (no fail).
+- template: upgrade-trigger
+  complianceType: musthave
+  objectDefinition:
+    apiVersion: config.openshift.io/v1
+    kind: ClusterVersion
+    metadata:
+      name: version
+    spec:
+      desiredUpdate:
+        version: 4.20.8
+        image: ""
+        force: false

@@ -1,0 +1,9 @@
+# AWS with zones listed and a root volume size: one storage MachineSet per listed zone.
+stack:
+  storageNodes:
+    config:
+      zones: [us-east-1b, us-east-1c]
+      volumeSize: 512
+    policies:
+      aws:
+        enabled: true

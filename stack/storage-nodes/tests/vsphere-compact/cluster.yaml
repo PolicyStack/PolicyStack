@@ -1,0 +1,122 @@
+# A compact cluster: two worker MachineSets at 0 replicas (one per failure domain), a storage
+# MachineSet from an earlier evaluation, and three nodes that are all master and worker.
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: config.openshift.io/v1
+    kind: Infrastructure
+    metadata:
+      name: cluster
+    status:
+      infrastructureName: c1-x7k2p
+  - apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c1-x7k2p-worker-0
+      namespace: openshift-machine-api
+    spec:
+      replicas: 0
+      template:
+        spec:
+          providerSpec:
+            value:
+              numCPUs: 4
+              numCoresPerSocket: 1
+              memoryMiB: 16384
+              diskGiB: 120
+              template: c1-x7k2p-rhcos-dc1-cl1
+              workspace:
+                datacenter: dc1
+                datastore: /dc1/datastore/ds1
+                folder: /dc1/vm/c1-x7k2p
+                resourcePool: /dc1/host/cl1/Resources
+                server: vcenter.example.com
+              network:
+                devices:
+                  - networkName: vm-network-1
+              credentialsSecret:
+                name: vsphere-cloud-credentials
+              userDataSecret:
+                name: worker-user-data
+  - apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c1-x7k2p-worker-1
+      namespace: openshift-machine-api
+    spec:
+      replicas: 0
+      template:
+        spec:
+          providerSpec:
+            value:
+              numCPUs: 4
+              numCoresPerSocket: 4
+              memoryMiB: 16384
+              diskGiB: 120
+              template: c1-x7k2p-rhcos-dc1-cl2
+              workspace:
+                datacenter: dc1
+                datastore: /dc1/datastore/ds2
+                folder: /dc1/vm/c1-x7k2p
+                resourcePool: /dc1/host/cl2/Resources
+                server: vcenter.example.com
+              network:
+                devices:
+                  - networkName: vm-network-2
+              credentialsSecret:
+                name: vsphere-cloud-credentials
+              userDataSecret:
+                name: worker-user-data
+  - apiVersion: machine.openshift.io/v1beta1
+    kind: MachineSet
+    metadata:
+      name: c1-x7k2p-storage-0
+      namespace: openshift-machine-api
+    spec:
+      replicas: 2
+      template:
+        spec:
+          providerSpec:
+            value:
+              numCPUs: 16
+              numCoresPerSocket: 1
+              memoryMiB: 65536
+              diskGiB: 120
+              template: c1-x7k2p-rhcos-dc1-cl1
+              workspace:
+                datacenter: dc1
+                datastore: /dc1/datastore/ds1
+                folder: /dc1/vm/c1-x7k2p
+                resourcePool: /dc1/host/cl1/Resources
+                server: vcenter.example.com
+              network:
+                devices:
+                  - networkName: vm-network-1
+              credentialsSecret:
+                name: vsphere-cloud-credentials
+              userDataSecret:
+                name: worker-user-data
+  - apiVersion: v1
+    kind: Node
+    metadata:
+      name: master-0
+      labels:
+        node-role.kubernetes.io/control-plane: ""
+        node-role.kubernetes.io/master: ""
+        node-role.kubernetes.io/worker: ""
+  - apiVersion: v1
+    kind: Node
+    metadata:
+      name: master-1
+      labels:
+        node-role.kubernetes.io/control-plane: ""
+        node-role.kubernetes.io/master: ""
+        node-role.kubernetes.io/worker: ""
+  - apiVersion: v1
+    kind: Node
+    metadata:
+      name: master-2
+      labels:
+        node-role.kubernetes.io/control-plane: ""
+        node-role.kubernetes.io/master: ""
+        node-role.kubernetes.io/worker: ""

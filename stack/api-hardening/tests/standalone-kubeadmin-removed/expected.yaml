@@ -1,0 +1,57 @@
+# The objects hosted skips, applied with the values set, and the kubeadmin Secret deleted: both
+# removal prerequisites hold through a User binding.
+- objectDefinition:
+    apiVersion: config.openshift.io/v1
+    kind: APIServer
+    metadata:
+      name: cluster
+    spec:
+      encryption:
+        type: aesgcm
+- objectDefinition:
+    apiVersion: config.openshift.io/v1
+    kind: APIServer
+    metadata:
+      name: cluster
+    spec:
+      audit:
+        profile: WriteRequestBodies
+- objectDefinition:
+    apiVersion: config.openshift.io/v1
+    kind: APIServer
+    metadata:
+      name: cluster
+    spec:
+      tlsSecurityProfile:
+        type: Intermediate
+- objectDefinition:
+    apiVersion: operator.openshift.io/v1
+    kind: IngressController
+    metadata:
+      name: default
+      namespace: openshift-ingress-operator
+    spec:
+      tlsSecurityProfile:
+        type: Intermediate
+- complianceType: mustonlyhave
+  objectDefinition:
+    apiVersion: console.openshift.io/v1
+    kind: ConsoleNotification
+    metadata:
+      name: classification
+    spec:
+      location: BannerTop
+- complianceType: mustnothave
+  objectDefinition:
+    apiVersion: console.openshift.io/v1
+    kind: ConsoleNotification
+    metadata:
+      name: maintenance
+- template: kubeadmin-removal
+  complianceType: mustnothave
+  objectDefinition:
+    apiVersion: v1
+    kind: Secret
+    metadata:
+      name: kubeadmin
+      namespace: kube-system

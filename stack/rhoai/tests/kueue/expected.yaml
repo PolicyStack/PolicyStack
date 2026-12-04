@@ -1,0 +1,30 @@
+# With kueue on, the dashboard enables Kueue and the default profile is hidden, once both exist.
+- complianceType: musthave
+  objectDefinition:
+    apiVersion: opendatahub.io/v1alpha
+    kind: OdhDashboardConfig
+    metadata:
+      name: odh-dashboard-config
+      namespace: redhat-ods-applications
+    spec:
+      dashboardConfig:
+        disableKueue: false
+- complianceType: musthave
+  objectDefinition:
+    apiVersion: infrastructure.opendatahub.io/v1
+    kind: HardwareProfile
+    metadata:
+      name: default-profile
+      namespace: redhat-ods-applications
+      annotations:
+        opendatahub.io/disabled: "true"
+- complianceType: musthave
+  objectDefinition:
+    apiVersion: datasciencecluster.opendatahub.io/v2
+    kind: DataScienceCluster
+    metadata:
+      name: default-dsc
+    spec:
+      components:
+        kueue:
+          managementState: Unmanaged

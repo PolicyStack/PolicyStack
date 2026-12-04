@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/PolicyStack/PolicyStack/compare/v2.0.1...v2.1.0) (2026-12-04)
+
+
+### Features
+
+* **tests:** Added yaml tests and schema declarations inside each element ([#131](https://github.com/PolicyStack/PolicyStack/issues/131)) ([c2a0c38](https://github.com/PolicyStack/PolicyStack/commit/c2a0c38f6c1f69edc0f60a72085da9b14f119cb1))
+
 ## [2.0.1](https://github.com/PolicyStack/PolicyStack/compare/v2.0.0...v2.0.1) (2026-12-02)
 
 

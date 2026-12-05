@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Compares every stable element, and install/, between two commits and writes a comment body
-# listing what a maintainer must sign off on (docs/reference/ci.md#stable). Run from a trusted
+# listing what a maintainer must sign off on (docs/contributing.md#stable). Run from a trusted
 # checkout with the validator built: the commits are only read and rendered, never executed.
 #
 # Usage: stable-gate.sh <base> <head>

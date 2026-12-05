@@ -3,7 +3,7 @@ name: Upstream
 # Checks of PolicyStack itself (policy-library, the validator, the launcher, the docs site), then
 # its docs publish and releases. copier leaves this file out of a copy, so an adopter's repository
 # runs only ci.yml, render-diff.yml and pr-title.yml. Upstream's main ruleset requires upstream, the
-# check job here, next to ci and pr-title (docs/reference/ci.md#upstream). No paths filter, for the
+# check job here, next to ci and pr-title (docs/contributing.md#upstream). No paths filter, for the
 # reason in ci.yml.
 on:
   pull_request:
@@ -89,7 +89,7 @@ jobs:
 
       - run: make -C tools/validator test
 
-      # .github/scripts/stable-gate.sh against one edited clone per case (docs/reference/ci.md#stable).
+      # .github/scripts/stable-gate.sh against one edited clone per case (docs/contributing.md#stable).
       - name: Stable gate
         if: ${{ !cancelled() }}
         run: make -C tools/validator build && .github/scripts/stable-gate-test.sh

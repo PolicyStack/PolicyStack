@@ -186,7 +186,6 @@ def _next(tag: str, dst: Path, hub: str) -> str:
         f"cd {dst} && mise trust && mise install",
         *([] if hub else [fleet]),
         f"git remote add origin {url} && git push -u origin main",
-        f"protect the repository: {page}install/#protect-the-repository",
         f"unless the hub already runs ACM, install the operators: {page}install/#install-the-operators",
         f"private repository only, give Argo CD its secret: {page}install/#install-policystack",
         (
@@ -196,6 +195,7 @@ def _next(tag: str, dst: Path, hub: str) -> str:
             f"--set-string hubName={hub or '<hub>'} --set-string gitRepo={url} | oc apply -f -"
         ),
         f"enroll a cluster: {page}first-cluster/",
+        f"once it works, protect the repository: {page}install/#protect-the-repository",
     ]
     return "Next:\n" + "\n".join(f"  {i}. {step}" for i, step in enumerate(steps, 1))
 

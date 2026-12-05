@@ -1,12 +1,7 @@
 # PolicyStack
-PolicyStack manages OpenShift cluster configuration as ACM policies. Each directory under `stack/` is an element: a Helm chart that renders `Policy` objects through the [policy-library](https://github.com/PolicyStack/PolicyStack/tree/main/lib/policy-library) chart in `lib/`. On the ACM hub, an Argo CD ApplicationSet creates one Application per element for every managed cluster with a fleet file in Git, at the revision that file pins. Argo CD syncs the policies to the hub and ACM enforces them on each cluster.
+PolicyStack configures OpenShift clusters from Git through ACM governance policies. Each directory under `stack/` is an element: a Helm chart that renders ACM `Policy` objects for one product through the [policy-library](lib/policy-library) chart. On the ACM hub, an Argo CD ApplicationSet creates one Application per element for every managed cluster with a fleet file, at the revision that file pins; ACM then enforces the Policies on each cluster and reports compliance on the hub.
 
-Documentation: https://policystk.io/ (source in [`docs/`](docs/)). Each element's settings are listed in `stack/<element>/README.md`.
-The diagram in [How it works](docs/index.md#how-it-works) shows how a commit reaches a cluster.
-
-## Quick start
-
-You need git 2.43 or later, make, [mise](https://mise.jdx.dev) and `oc` ([Your workstation](https://policystk.io/start/install/#your-workstation)). Create your own repository from a release with the launcher, which asks for the release and the elements:
+Create your own repository from a release with the launcher (needs git 2.43 or later, make, [mise](https://mise.jdx.dev) and `oc`; [Your workstation](https://policystk.io/start/install/#your-workstation)):
 
 <!-- x-release-please-start-version -->
 
@@ -18,4 +13,6 @@ mise x uv@0.13 -- uvx --python 3.14 \
 
 <!-- x-release-please-end -->
 
-Then push it and install PolicyStack on the hub: [Installation](https://policystk.io/start/install/).
+- Documentation: https://policystk.io/ (source in [`docs/`](docs/))
+- Installation: https://policystk.io/start/install/
+- Element settings: `stack/<element>/README.md`

@@ -249,14 +249,14 @@ def test_install(installed, up):
         "  2. write fleet/hubs/<hub>.yaml and values/clusters/<hub>.yaml, and commit them: "
         f"{DOCS}install/#add-the-hubs-fleet-file\n"
         "  3. git remote add origin <your repository URL> && git push -u origin main\n"
-        f"  4. protect the repository: {DOCS}install/#protect-the-repository\n"
-        f"  5. unless the hub already runs ACM, install the operators: {DOCS}install/#install-the-operators\n"
-        f"  6. private repository only, give Argo CD its secret: {DOCS}install/#install-policystack\n"
-        "  7. oc delete applicationset policystack-install -n openshift-gitops "
+        f"  4. unless the hub already runs ACM, install the operators: {DOCS}install/#install-the-operators\n"
+        f"  5. private repository only, give Argo CD its secret: {DOCS}install/#install-policystack\n"
+        "  6. oc delete applicationset policystack-install -n openshift-gitops "
         "--cascade=foreground --ignore-not-found && helm template policystack ./install "
         "--show-only templates/install.yaml --set-string hubName=<hub> "
         "--set-string gitRepo=<your repository URL> | oc apply -f -\n"
-        f"  8. enroll a cluster: {DOCS}first-cluster/\n"
+        f"  7. enroll a cluster: {DOCS}first-cluster/\n"
+        f"  8. once it works, protect the repository: {DOCS}install/#protect-the-repository\n"
     )
     # the copied cluster file applies once its fleet file exists, unlisted; with no fleet file
     # validate runs nothing, so no POLICY052 either
@@ -291,11 +291,12 @@ def test_install_hub(up, tmp_path, capsys):
         "  hub values file: values/clusters/hub-east.yaml (gitops instance and link off)\n" in out
     )
     assert out.endswith(
-        "  6. oc delete applicationset policystack-install -n openshift-gitops "
+        "  5. oc delete applicationset policystack-install -n openshift-gitops "
         "--cascade=foreground --ignore-not-found && helm template policystack ./install "
         "--show-only templates/install.yaml --set-string hubName=hub-east "
         "--set-string gitRepo=<your repository URL> | oc apply -f -\n"
-        f"  7. enroll a cluster: {DOCS}first-cluster/\n"
+        f"  6. enroll a cluster: {DOCS}first-cluster/\n"
+        f"  7. once it works, protect the repository: {DOCS}install/#protect-the-repository\n"
     )
     assert sh(ad, "git", "show", "HEAD:fleet/hubs/hub-east.yaml") == "revision: main\n"
     assert [p.name for p in (ad / "fleet").rglob("*")] == ["hubs", "hub-east.yaml"]
@@ -391,7 +392,7 @@ def test_install_and_update_a_prerelease(up, tmp_path, monkeypatch, capsys):
     argv = ["install", "--src", src, "--to", "v2.0.1-rc.1", "--elements", "", str(ad)]
     rc, out = ps(capsys, *argv)
     assert rc == 0 and commit_of(ad) == "v2.0.1-rc.1"
-    assert "  8. enroll a cluster: https://policystk.io/dev/start/first-cluster/\n" in out
+    assert "  7. enroll a cluster: https://policystk.io/dev/start/first-cluster/\n" in out
     monkeypatch.chdir(ad)
     assert ps(capsys, "update", "--to", "v2.0.1")[0] == 0
     assert commit_of(ad) == commit_of(ad, "stack/acm") == "v2.0.1"

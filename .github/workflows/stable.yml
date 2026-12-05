@@ -1,7 +1,7 @@
 name: Stable
 
 # Hands the PR number to stable-review.yml, which compares stable elements from the default branch's
-# copy of the gate, so a PR can't change what checks it (docs/reference/ci.md#stable). This job runs
+# copy of the gate, so a PR can't change what checks it (docs/contributing.md#stable). This job runs
 # no PR code, and a PR that edits it gains nothing: stable-review.yml checks the number against the
 # commit, and a missing run leaves the required stable status unset. copier leaves both files out of
 # a copy.

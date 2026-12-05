@@ -10,7 +10,7 @@
 #     than once. Nothing pauses the MachineConfigPools, and each scan after a round of fixes can
 #     find more: remediations that depend on others (usbguard, kubelet protect-kernel-defaults)
 #     apply only after a later scan sees their dependency pass. The schedule is daily; rescan to
-#     go faster (docs/elements/compliance.md#timing).
+#     go faster (docs/elements/compliance.md#reading-governance).
 #   - KubeletConfig remediations, such as the eviction thresholds, are not undone by apply: false.
 #   - FIPS is set at install and can't be fixed on a running cluster. It stays a finding until you
 #     waive it with the reason you reviewed. Separate partitions are MANUAL checks

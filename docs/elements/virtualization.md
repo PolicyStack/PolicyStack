@@ -1,17 +1,14 @@
 # OpenShift Virtualization
 
-The [`virtualization`](https://github.com/PolicyStack/PolicyStack/tree/main/stack/virtualization) element installs OpenShift Virtualization and creates its `HyperConverged` resource, `kubevirt-hyperconverged` in `openshift-cnv`. HyperConverged is the one object you configure: the operator reads it and deploys KubeVirt, the storage importer (CDI), networking add-ons and the console plugin from it. Every key on this page sets a field of it.
-
-Without any keys the element applies a fixed HyperConverged that matches the CRD defaults: no overcommit beyond the default CPU ratio, no node placement, 5 migrations at a time.
+The [`virtualization`](https://github.com/PolicyStack/PolicyStack/tree/main/stack/virtualization) element installs OpenShift Virtualization and creates its `HyperConverged` `kubevirt-hyperconverged` in `openshift-cnv`. The operator deploys KubeVirt, the storage importer (CDI), networking add-ons and the console plugin from it, and every key of this element sets one of its fields. Without keys it matches the CRD defaults. The element [README](https://github.com/PolicyStack/PolicyStack/blob/main/stack/virtualization/README.md#settings) lists every key, its allowed values and the field it sets.
 
 ## Before you turn it on
 
 | Need | Without it |
 |---|---|
-| Bare-metal workers: on-premise servers or a supported cloud's bare-metal instances | VMs don't start. The operator installs, but nodes have no `devices.kubevirt.io/kvm` |
-| Storage with `ReadWriteMany` access mode for VM disks | VMs run but can't live migrate, so a node drain shuts them down or blocks (see [Eviction](#eviction-and-updates)) |
-| OpenShift Virtualization's minor equal to OpenShift's minor | Channel `stable` follows the cluster. Red Hat supports only matching minors |
-| For `memoryOvercommitPercentage` over 100: swap on the workers ([Overcommit](#overcommit)) | VM pods request less memory than the VMs use, and nodes run out of memory |
+| Bare-metal workers (on-premise or a supported cloud's bare-metal instances) | VMs don't start: nodes have no `devices.kubevirt.io/kvm` |
+| `ReadWriteMany` storage for VM disks | VMs can't live migrate, so a drain shuts them down or blocks ([Eviction](#eviction-and-updates)) |
+| For memory overcommit: swap on the workers ([Overcommit](#overcommit)) | Nodes run out of memory |
 
 ## Turn it on
 
@@ -20,14 +17,7 @@ Without any keys the element applies a fixed HyperConverged that matches the CRD
 stack:
   virtualization:
     enabled: true
-```
-
-Then set only what you need to change:
-
-```yaml
-stack:
-  virtualization:
-    config:
+    config: # (1)!
       liveMigration:
         parallelOutboundMigrationsPerNode: 1
         network: migration-net
@@ -37,55 +27,26 @@ stack:
           node-role.kubernetes.io/infra: ""
 ```
 
-| Key under `stack.virtualization.config` | Default | Allowed | Sets |
-|---|---|---|---|
-| `liveMigration.parallelMigrationsPerCluster` | `5` | Whole number, 1 or more | Migrations at once in the cluster |
-| `liveMigration.parallelOutboundMigrationsPerNode` | `2` | Whole number, 1 or more | Migrations leaving one node at once |
-| `liveMigration.completionTimeoutPerGiB` | `150` | Whole number, 1 or more | Seconds per GiB of VM memory before a migration is cancelled, or switches to post-copy |
-| `liveMigration.progressTimeout` | `150` | Whole number, 1 or more | Seconds without progress before a migration is cancelled |
-| `liveMigration.allowPostCopy` | `false` | `true`, `false` | Post-copy for migrations that run out of time |
-| `liveMigration.bandwidthPerMigration` | `""` | A quoted quantity, such as `"2048Mi"` | Bytes per second per migration. Empty is unlimited |
-| `liveMigration.network` | `""` | A NetworkAttachmentDefinition name in `openshift-cnv` | The dedicated migration network ([Live migration](#live-migration)) |
-| `memoryOvercommitPercentage` | `100` | Whole number, 10 or more | Memory overcommit ([Overcommit](#overcommit)) |
-| `cpuAllocationRatio` | `10` | Whole number, 1 or more | vCPUs per requested CPU ([Overcommit](#overcommit)) |
-| `evictionStrategy` | `""` | `LiveMigrate`, `LiveMigrateIfPossible`, `None` | What a node drain does to VMs ([Eviction](#eviction-and-updates)) |
-| `workloadUpdate.methods` | `[LiveMigrate]` | `LiveMigrate`, `Evict` or both | How VMs move to new images after an operator update |
-| `workloadUpdate.batchEvictionSize` | `10` | Whole number, 1 or more | VMs evicted per batch (`Evict` only) |
-| `workloadUpdate.batchEvictionInterval` | `1m0s` | A duration, such as `30s` | Time between eviction batches (`Evict` only) |
-| `infra.nodeSelector`, `infra.tolerations` | empty | Label map; list of tolerations | Where the control-plane pods run ([Placement](#placement)) |
-| `workloads.nodeSelector`, `workloads.tolerations` | empty | Label map; list of tolerations | Where VMs run ([Placement](#placement)) |
+1.  Set only what you need to change. Any key the element doesn't read, such as `liveMigration.allowAutoConverge` or `infra.affinity`, fails the render. An unknown key directly under `config` renders but fails CI with [POLICY035](../reference/rules.md#rules).
 
-Anything else fails the render, including keys this element doesn't read, such as `liveMigration.allowAutoConverge` or `infra.affinity`. An unknown key directly under `config` renders but fails CI with POLICY035. The [element README](https://github.com/PolicyStack/PolicyStack/tree/main/stack/virtualization#settings) lists the HyperConverged field each key sets.
+Channel `stable` keeps OpenShift Virtualization on the cluster's minor, the only combination Red Hat supports. HyperConverged is applied once the operator's CSV has succeeded.
 
 !!! warning "Clearing a key leaves the live value"
-    The HyperConverged template uses `musthave`: the fields it lists are enforced, and the operator keeps the rest. `musthave` adds but never removes. Clearing `bandwidthPerMigration`, `network` or `evictionStrategy`, dropping a label from a `nodeSelector` or removing a toleration leaves the old value on the cluster. Remove it by hand:
+    The template uses `musthave`, which adds but never removes. Clearing `bandwidthPerMigration`, `network` or `evictionStrategy`, or dropping a `nodeSelector` label or toleration, leaves the old value. Remove it by hand with the full resource name (on 4.22 a plain `oc edit hco` opens the `v1` API, which Red Hat says isn't production-ready):
 
     ```sh
     oc edit hyperconvergeds.v1beta1.hco.kubevirt.io kubevirt-hyperconverged -n openshift-cnv
     ```
 
-    Use the full resource name. On OpenShift Virtualization 4.22 a plain `oc edit hco` opens the `v1` API, which Red Hat says is not ready for production use.
-
-## What it creates
-
-| Policy | Templates | Creates |
-|---|---|---|
-| `install-virtualization-<cluster>` | `install-virt-ns`, `install-virt`, `install-virt-status` | Namespace `openshift-cnv` with the cluster-monitoring label, OperatorGroup `kubevirt-hyperconverged-group` targeting that namespace, and Subscription `kubevirt-hyperconverged` on channel `stable` |
-| `config-virtualization-<cluster>` | `config-hyperconverged` | HyperConverged `kubevirt-hyperconverged`, once the operator's CSV has succeeded |
-
 ## Live migration
 
-Live migration moves a running VM to another node, which is how a node drain or an OpenShift update keeps VMs running. The `liveMigration` keys are cluster-wide limits, and all of them are safe to change while VMs run.
-
-Size the cluster for drains first. Red Hat gives the spare memory request capacity a drain needs as:
+Live migration moves a running VM to another node, which keeps VMs running through drains and updates. The `liveMigration` keys are cluster-wide and safe to change while VMs run. Size for drains first:
 
 ```
 spare memory = (nodes that can drain in parallel) x (highest total VM memory requests on any one node)
 ```
 
-With a MachineConfigPool `maxUnavailable` of 1 and workers holding up to 200 GiB of VM memory requests each, keep 200 GiB of requests free across the other workers.
-
-A VM running a heavy workload, such as a database, can dirty memory faster than a migration copies it, so the migration never finishes. Red Hat's settings for heavy workloads:
+With a MachineConfigPool `maxUnavailable` of 1 and up to 200 GiB of VM memory requests per worker, keep 200 GiB free across the other workers. A heavy workload such as a database can dirty memory faster than a migration copies it; Red Hat's settings for those:
 
 ```yaml
 stack:
@@ -98,32 +59,17 @@ stack:
         allowPostCopy: true # (4)!
 ```
 
-1.  One VM leaves each node at a time. Red Hat also keeps `parallelMigrationsPerCluster` low.
-2.  With post copy on, this is when post copy starts: lower starts it earlier, higher later.
-3.  Raise it for VMs with large memory.
-4.  Read the post-copy risk below first. `bandwidthPerMigration` stays empty, which is unlimited: a busy VM needs the bandwidth.
+1.  One VM leaves each node at a time. Keep `parallelMigrationsPerCluster` low too.
+2.  Seconds per GiB before the migration is cancelled, or with post-copy, switches to it.
+3.  Seconds without progress before cancelling. Raise it for VMs with large memory.
+4.  Leave `bandwidthPerMigration` unset (unlimited) for these VMs. Elsewhere it caps each migration, such as `"2048Mi"` (quoted), so concurrent migrations don't take a node's network.
 
-`bandwidthPerMigration` caps each migration, for example `"2048Mi"` (quote it), so several VMs migrating at once don't take a node's whole network. Don't cap it for heavy workloads.
+!!! danger "Post copy"
+    The VM resumes on the target and pulls the rest of its memory over the network. If the network fails mid-copy the VM is lost. Red Hat: not "for critical data, or with unstable networks".
 
-`allowPostCopy: true` lets a migration that runs out of `completionTimeoutPerGiB` finish in post-copy mode: the VM resumes on the target and pulls the remaining memory over the network. Red Hat: post copy "should not be used for critical data, or with unstable networks". If the network fails mid-copy, the VM is lost.
+**Dedicated migration network.** Red Hat highly recommends one, so migrations don't saturate the pod network. `network` names a NetworkAttachmentDefinition in `openshift-cnv` that you create first. It needs a second NIC per node dedicated to migration, on one VLAN, with a Linux bridge (`stack/nmstate` can configure it). Setting it restarts `virt-handler`; VMs keep running.
 
-### Dedicated migration network
-
-Red Hat highly recommends a dedicated Multus network for migrations, so migration traffic doesn't saturate the pod network. `network` names a NetworkAttachmentDefinition in `openshift-cnv`; this element doesn't create it. Red Hat's prerequisites: at least two NICs per node, one dedicated to migration, on the same VLAN, with a Linux bridge configured on that NIC (`stack/nmstate` can configure the bridge).
-
-```yaml
-stack:
-  virtualization:
-    config:
-      liveMigration:
-        network: migration-net # (1)!
-```
-
-1.  Create the NetworkAttachmentDefinition first. Setting the network restarts the `virt-handler` pods; running VMs keep running.
-
-### Who can migrate
-
-From OpenShift Virtualization 4.19, only users bound to the `kubevirt.io:migrate` cluster role can start a migration. Namespace admins no longer can. Node drains and workload updates are not affected; they run as the operator. Grant it per namespace or cluster with `oc create rolebinding ... --clusterrole=kubevirt.io:migrate`, or give it back to every namespace admin:
+**Who can migrate.** From 4.19 only users bound to cluster role `kubevirt.io:migrate` can start a migration; drains and workload updates aren't affected. Bind it per namespace, or give it back to every namespace admin:
 
 ```sh
 oc label --overwrite clusterrole kubevirt.io:migrate rbac.authorization.k8s.io/aggregate-to-admin=true
@@ -131,63 +77,41 @@ oc label --overwrite clusterrole kubevirt.io:migrate rbac.authorization.k8s.io/a
 
 ## Overcommit
 
-The two overcommit keys change what a VM's pod requests from the scheduler, not what the VM gets.
+Both keys change what a VM's pod requests from the scheduler, not what the VM gets, for VMs started or migrated afterwards.
 
 | Key | VM pod requests | Example |
 |---|---|---|
-| `cpuAllocationRatio` | vCPUs / ratio CPUs | Default 10: a 4-vCPU VM requests 400m. `1` requests a full CPU per vCPU. VMs with dedicated CPUs always request full CPUs |
+| `cpuAllocationRatio` | vCPUs / ratio CPUs | Default 10: a 4-vCPU VM requests 400m. `1` requests a full CPU per vCPU. Dedicated-CPU VMs always do |
 | `memoryOvercommitPercentage` | guest memory x 100 / percentage | `150`: a 16 GiB VM requests about 10.7 GiB |
 
-Both apply to VMs started after the change. Running VMs keep their requests until they restart or migrate.
+Memory overcommit over 100 needs swap on the workers. Follow Red Hat's [Configuring higher VM workload density](https://docs.redhat.com/en/documentation/openshift_container_platform/4.21/html/virtualization/postinstallation-configuration) (section 5.7) in this order:
 
-Memory overcommit over 100 is safe only with swap on the workers, which Red Hat provisions with a MachineConfig, not with HyperConverged. Follow Red Hat's [Configuring higher VM workload density](https://docs.redhat.com/en/documentation/openshift_container_platform/4.21/html/virtualization/postinstallation-configuration) (section 5.7) in this order:
+1.  Create the `90-worker-swap` MachineConfig with swap of at least `node RAM x (percentage / 100 - 1)`: 8 GB for a 16 GB node at 150. Every worker reboots; wait for `oc wait mcp worker --for condition=Updated=True --timeout=-1s`.
+2.  Set `memoryOvercommitPercentage`. HCO deploys the privileged `wasp-agent` DaemonSet, which gives swap to VM pods: `oc rollout status ds wasp-agent -n openshift-cnv`.
 
-1.  Create the `90-worker-swap` MachineConfig from the procedure, with swap of at least `node RAM x (percentage / 100 - 1)`: 8 GB for a 16 GB node at 150. It reboots every worker. Wait for `oc wait mcp worker --for condition=Updated=True --timeout=-1s`.
-2.  Set `memoryOvercommitPercentage`. HCO deploys the privileged `wasp-agent` DaemonSet in `openshift-cnv`, which gives the swap to VM pods. Check it with `oc rollout status ds wasp-agent -n openshift-cnv`.
-
-To stop overcommitting, set `memoryOvercommitPercentage: 100` back, then delete the MachineConfig. Red Hat's removal procedure deletes `spec.higherWorkloadDensity`; the element would re-add it as 100, which is the default and means the same.
+To stop, set it back to `100` (the same as Red Hat's removal of the field), then delete the MachineConfig.
 
 !!! danger "Overcommit before swap"
-    Without swap, VMs that use their full memory push nodes into memory pressure, and the kubelet evicts pods, VMs included. Roll the MachineConfig out before raising the percentage.
+    Without swap, VMs using their full memory push nodes into memory pressure and the kubelet evicts pods, VMs included.
 
 !!! warning "Upgrading from 4.20 with wasp-agent"
-    The 4.21 and 4.22 release notes list a manual step for clusters that use wasp-agent: during the OpenShift update, remove `failSwapOn: false` from the KubeletConfig at a set point. The pool to wait for differs: infra nodes for 4.21 (CNV-75837), control-plane nodes for 4.22 (CNV-89504). Read the release notes for your target before updating.
+    The 4.21 and 4.22 release notes require removing `failSwapOn: false` from the KubeletConfig at a set point during the OpenShift update: after the infra nodes for 4.21 (CNV-75837), the control-plane nodes for 4.22 (CNV-89504). Read the notes for your target first.
 
 ## Placement
 
-`infra` and `workloads` choose nodes with a `nodeSelector` (labels the node must have) and `tolerations` (taints the pods accept). Both empty, which is the default, renders no placement, and the pods run on any schedulable worker.
+`infra` and `workloads` take a `nodeSelector` and `tolerations`. Empty renders no placement and pods run on any schedulable worker. Label values are strings: quote `"true"` and `""`; an unquoted value fails the render.
 
 | Key | Moves | Change while VMs run |
 |---|---|---|
-| `infra` | The OpenShift Virtualization control plane: `virt-api`, `virt-controller`, `virt-exportproxy`, `virt-template-validator`, the CDI pods, `kubemacpool` and others | Yes |
-| `workloads` | Where VMs can run: the per-node components VMs need, such as `virt-handler`, so VMs schedule only on these nodes | No |
+| `infra` | The control plane: `virt-api`, `virt-controller`, `virt-exportproxy`, `virt-template-validator`, CDI, `kubemacpool` and others | Yes |
+| `workloads` | Per-node components such as `virt-handler`, so VMs schedule only on these nodes. A hostpath provisioner must run on the same nodes | No |
 
-```yaml
-stack:
-  virtualization:
-    config:
-      workloads:
-        nodeSelector:
-          node-role.kubernetes.io/virt: "" # (1)!
-        tolerations:
-          - key: virt
-            operator: Equal
-            value: "true"
-            effect: NoSchedule
-```
+Operator pods are placed through the Subscription, which this element doesn't expose.
 
-1.  Label values are strings: quote `"true"` or `""`. An unquoted value fails the render.
+!!! danger "Set workloads before the first VM"
+    Red Hat: "virtual machines cannot be present if you want to configure node placement rules for workloads." The operator accepts the change anyway and leaves VMs on nodes they may no longer use. Decide placement when you turn the element on; changing it later means a full VM outage.
 
-The operator pods themselves are placed through the Subscription, which this element doesn't expose. If you use the hostpath provisioner, it must run on the same nodes as `workloads`.
-
-### The workloads guard
-
-Red Hat: "virtual machines cannot be present if you want to configure node placement rules for workloads." Neither the operator nor KubeVirt enforces this; they accept the change and leave VMs on nodes they may no longer be allowed on. The element enforces it. With `workloads` set, before applying HyperConverged on the managed cluster, the template:
-
-1.  Looks up the live HyperConverged. If there is none, this is the first apply: it applies.
-2.  Compares the live `spec.workloads.nodePlacement` with the one from Git, both as JSON. If they match, nothing changes: it applies.
-3.  Counts VirtualMachineInstances (running VMs) in all namespaces. If there are none, it applies the new placement.
-4.  Otherwise it fails. `config-hyperconverged` is NonCompliant with a template error, and nothing in HyperConverged is applied, other keys included, until the placements match or the VMs are gone:
+The element enforces the rule. With `workloads` set, HyperConverged applies only on first install, when the live `spec.workloads.nodePlacement` equals Git's, or when no VirtualMachineInstance runs. Otherwise `config-hyperconverged` is NonCompliant and nothing applies, other keys included:
 
 ```
 stack.virtualization.config.workloads: 3 VirtualMachineInstances run and the live workloads placement
@@ -195,47 +119,44 @@ stack.virtualization.config.workloads: 3 VirtualMachineInstances run and the liv
 changing it only while no virtual machines exist: stop them first, or set workloads to the live placement
 ```
 
-To change it on a cluster with VMs: stop every VM (`virtctl stop`, or migrate them to another cluster), let the policy apply, then start them again. To back out instead, set `workloads` in Git to the live placement the message shows.
+Stop every VM (`virtctl stop`), let the policy apply, then start them on the new nodes. To back out, set `workloads` in Git to the live placement the message shows.
 
-!!! danger "Set workloads before the first VM"
-    Decide VM node placement when you turn the element on. Later it means a full VM outage. Stopped VMs (a VirtualMachine with no VirtualMachineInstance) don't block the guard; they start on the new nodes.
-
-!!! warning "Exact match"
-    The guard compares the whole placement, toleration order included, while the policy itself ignores list order. Reordering tolerations in Git changes nothing on the cluster, but once VMs run the guard fails: keep the Git order equal to the live order, which `oc get hyperconvergeds.v1beta1.hco.kubevirt.io kubevirt-hyperconverged -n openshift-cnv -o jsonpath='{.spec.workloads.nodePlacement}'` shows. Because `musthave` never removes anything, a label or toleration you drop from Git while no VMs run stays on the cluster, and once VMs run the live placement no longer matches Git, so the guard fails although Git didn't change. Remove the dropped field by hand with `oc edit` (see [Turn it on](#turn-it-on)) in the same window.
+??? failure "The guard fails although Git didn't change"
+    The guard compares toleration order; the policy ignores it. Reordering tolerations in Git changes nothing on the cluster, but once VMs run the guard fails: keep Git in the live order (`oc get hyperconvergeds.v1beta1.hco.kubevirt.io kubevirt-hyperconverged -n openshift-cnv -o jsonpath='{.spec.workloads.nodePlacement}'`). And since `musthave` never removes, a label or toleration dropped from Git while no VMs ran stays live, so the guard fails once VMs run. Remove it by hand with `oc edit` in the same window.
 
 ## Eviction and updates
 
-`evictionStrategy` sets what a node drain does to a VM. A VM's own `spec.template.spec.evictionStrategy` overrides it.
+`evictionStrategy` sets what a drain does to VMs; a VM's own `spec.template.spec.evictionStrategy` wins. Empty keeps the operator default: `LiveMigrate` on multi-node clusters, `None` on single-node OpenShift.
 
-| Value | Drain | Workload | OpenShift updates |
-|---|---|---|---|
-| `LiveMigrate` | Migrates VMs off the node | Not interrupted | A VM that can't migrate blocks the drain until you shut it down |
-| `LiveMigrateIfPossible` | Migrates VMs that can, shuts down the rest | Interrupted when it can't migrate | Not blocked |
-| `None` | Shuts VMs down | Interrupted | Not blocked |
+| Value | Drain | OpenShift updates |
+|---|---|---|
+| `LiveMigrate` | Migrates VMs, no interruption | A VM that can't migrate blocks the drain until you shut it down |
+| `LiveMigrateIfPossible` | Migrates what it can, shuts down the rest | Not blocked |
+| `None` | Shuts VMs down | Not blocked |
 
-Empty leaves the operator's default: `LiveMigrate` on multi-node clusters, `None` on single-node OpenShift. VMs on hostpath-provisioner storage can't migrate; Red Hat sets those VMs to `evictionStrategy: None` with `runStrategy: Always` so they restart elsewhere instead of blocking updates.
+VMs on hostpath-provisioner storage can't migrate; Red Hat sets them to `evictionStrategy: None` with `runStrategy: Always` so they restart elsewhere.
 
-`workloadUpdate` decides how running VMs get the new `virt-launcher` image after an OpenShift Virtualization update. With `LiveMigrate` alone, a VM that can't migrate keeps the old image and the `OutdatedVirtualMachineInstanceWorkloads` alert fires. Add `Evict` to restart those VMs, `batchEvictionSize` at a time every `batchEvictionInterval`.
+`workloadUpdate.methods` decides how running VMs get a new `virt-launcher` image after an update. With `LiveMigrate` alone, a VM that can't migrate keeps the old image and alert `OutdatedVirtualMachineInstanceWorkloads` fires; add `Evict` to restart those in batches.
 
-!!! note "Pausing workload updates"
-    Red Hat's EUS-to-EUS update sets `workloadUpdateMethods: []` for the duration of the update. `musthave` can't empty a list, so `methods: []` fails the render, and under `enforce` the policy re-adds the methods to a list you empty by hand. For the update, set the cluster's layer to `stack.virtualization.policies.config.remediationAction: inform`, then patch:
+??? note "Pausing workload updates for an EUS-to-EUS update"
+    Red Hat's procedure sets `workloadUpdateMethods: []`. `musthave` can't empty a list, so `methods: []` fails the render, and under `enforce` the policy re-adds methods you empty by hand. Set the cluster's layer to `stack.virtualization.policies.config.remediationAction: inform`, then:
 
     ```sh
     oc patch hyperconvergeds.v1beta1.hco.kubevirt.io kubevirt-hyperconverged -n openshift-cnv --type json \
       -p '[{"op":"replace","path":"/spec/workloadUpdateStrategy/workloadUpdateMethods","value":[]}]'
     ```
 
-    After the update, remove the override. The policy enforces again and restores the methods from Git.
+    After the update, remove the override; the policy restores the methods from Git.
 
 ## Turning it off
 
-Turning off the element deletes its Policies but nothing they created: no template sets `pruneObjectBehavior` ([Removal and pruning](../concepts/removal.md#what-happens-on-the-managed-cluster)). The operator, HyperConverged and the VMs stay. HyperConverged sets `uninstallStrategy: BlockUninstallIfWorkloadsExist`, so deleting it is refused while VMs and other virtualization workloads exist. To remove OpenShift Virtualization, follow Red Hat's [Uninstalling OpenShift Virtualization](https://docs.redhat.com/en/documentation/openshift_container_platform/4.21/html/virtualization/installing). Its commands name the Subscription `hco-operatorhub`; this element's is `kubevirt-hyperconverged`.
+Turning the element off deletes its Policies and nothing else ([Removal](../concepts/removal.md#what-happens-on-the-managed-cluster)). HyperConverged sets `uninstallStrategy: BlockUninstallIfWorkloadsExist`, so deleting it is refused while VMs exist. Follow Red Hat's [Uninstalling OpenShift Virtualization](https://docs.redhat.com/en/documentation/openshift_container_platform/4.21/html/virtualization/installing); where its commands name Subscription `hco-operatorhub`, this element's is `kubevirt-hyperconverged`.
 
 ## References
 
-- [Live migration](https://docs.redhat.com/en/documentation/openshift_container_platform/4.21/html/virtualization/live-migration), Red Hat: requirements, the spare-memory formula, `kubevirt.io:migrate`, tuning and post copy
+- [Live migration](https://docs.redhat.com/en/documentation/openshift_container_platform/4.21/html/virtualization/live-migration), Red Hat
 - [Using a dedicated network for live migration](https://docs.redhat.com/en/documentation/openshift_container_platform/4.21/html/virtualization/networking), Red Hat
-- [Postinstallation configuration](https://docs.redhat.com/en/documentation/openshift_container_platform/4.21/html/virtualization/postinstallation-configuration), Red Hat: node placement (5.2) and higher VM workload density with swap (5.7)
+- [Postinstallation configuration](https://docs.redhat.com/en/documentation/openshift_container_platform/4.21/html/virtualization/postinstallation-configuration), Red Hat: node placement (5.2), swap (5.7)
 - [Configure eviction and run strategies](https://docs.redhat.com/en/documentation/openshift_container_platform/4.21/html/virtualization/nodes), Red Hat
-- [Updating OpenShift Virtualization](https://docs.redhat.com/en/documentation/openshift_container_platform/4.21/html/virtualization/updating), Red Hat: workload update methods and EUS-to-EUS updates
-- [OpenShift Virtualization 4.22 release notes](https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/virtualization/release-notes), Red Hat: the `v1` HyperConverged API and the wasp-agent upgrade step
+- [Updating OpenShift Virtualization](https://docs.redhat.com/en/documentation/openshift_container_platform/4.21/html/virtualization/updating), Red Hat
+- [OpenShift Virtualization 4.22 release notes](https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/virtualization/release-notes), Red Hat

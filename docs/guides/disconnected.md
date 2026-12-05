@@ -28,7 +28,7 @@ Order of work: set up your workstation, mirror, set up Git, write the site layer
 
 ## Workstation
 
-The workstation you run the launcher and `validate` from needs what [Installation](../start/install.md) downloads: upstream's Git repository, the tools mise installs, the launcher's Python packages, and the Go modules `validate` builds the validator from. Collect them into one folder on a connected machine with the same OS and CPU architecture, because most of them are binaries. Carry it across, and every command in Installation and [Upgrading PolicyStack](upgrading.md) works unchanged.
+The workstation you run the launcher and `validate` from needs what [Installation](../start/install.md) downloads: upstream's Git repository, the tools mise installs, the launcher's Python packages, and the Go modules `validate` builds the validator from. Collect them into one folder on a connected machine with the same OS and CPU architecture, because most of them are binaries. Carry it across, and every command in Installation and [Upgrading PolicyStack](upgrading.md) works unchanged, except the launcher's first run, which runs from the folder (below).
 
 On the connected machine, after [Your workstation](../start/install.md#your-workstation) steps 1 and 2:
 
@@ -44,13 +44,13 @@ export MISE_DATA_DIR=$PWD/mise-data UV_CACHE_DIR=$PWD/uv-cache GOMODCACHE=$PWD/g
 ./mise trust mise.toml && ./mise install
 ./mise x -- uv sync --project tools/policystack
 ./mise x -- go -C tools/validator mod download
-rm -rf mise.toml tools # (2)!
+rm -rf tools/validator # (2)!
 curl -fsSL https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/stable-4.20/openshift-client-linux.tar.gz \
   | tar -xz oc # (3)!
 ```
 
 1.  The files that name what to download, from the release you will install or a [release candidate](../reference/launcher.md#release-candidates).
-2.  The folder ends up at about 1.3 GB: the tools mise installed, about 800 MB, and the Go modules, about 300 MB.
+2.  Keeps `mise.toml` and the launcher, `tools/policystack`, for the first run on the site. The folder ends up at about 1.3 GB: the tools mise installed, about 800 MB, and the Go modules, about 300 MB.
 3.  `oc` for Linux on x86_64, for a 4.20 hub: use your hub's version, as in [Your workstation](../start/install.md#your-workstation) step 3.
 
 <!-- x-release-please-end -->
@@ -73,6 +73,14 @@ oc login https://api.<hub-domain>:6443
 1.  An empty repository on your Git server, which now holds upstream's releases. Argo CD never reads it; only the launcher does.
 2.  Sends every fetch of upstream to your mirror. It must be `--global`: the launcher and copier fetch outside your repository, where a repository's own config doesn't apply. Keep passing the GitHub URL, never the mirror, as `--src`, so your answers files record the GitHub URL.
 3.  Every new shell finds `mise` and `oc` in `~/ps-offline`, and mise, uv and Go read everything from the folder and never reach the network. The `eval` line activates mise, as [Your workstation](../start/install.md#your-workstation) step 2 does, and `exec bash` loads all of it into this shell.
+
+[Create your repository](../start/install.md#create-your-repository) fetches the launcher with uvx, which needs the network. On the site, run the launcher you carried in, from the folder, in place of that command:
+
+```sh
+cd ~/ps-offline && mise trust && mise run ps -- install ~/<repo> # (1)!
+```
+
+1.  An absolute path outside `~/ps-offline`: mise runs the task from `~/ps-offline`. Every flag of [install](../reference/launcher.md#install) works here too.
 
 For each new release you take, repeat the connected steps into a fresh folder and both site steps: the mirror brings the new tags, and the folder brings any tool or package the new release pins. The rest of this page covers the site itself: operator images, catalogs, the hub.
 
@@ -135,7 +143,7 @@ Three things the render cannot see. Add them before you mirror:
 - **Architectures.** oc-mirror mirrors `amd64` unless `platform.architectures` says otherwise.
 - **The old minor, during a minor upgrade.** The tag follows the fleet file's `version`, the release it targets. Once the bump to 4.21 merges, the output has only `v4.21`, while the clusters still use the `v4.20` catalog until you switch them ([Changing the site data](#changing-the-site-data)). Keep the previous run's `v4.20` block until every cluster has moved.
 
-The output for a hub on the shipped hub layer, which enables no element, and spokes that enable `metallb`, run without `--package`, after adding `architectures` by hand:
+The output for a hub whose layers enable no element, and spokes that enable `metallb`, run without `--package`, after adding `architectures` by hand:
 
 ```yaml
 # imageset-config.yaml
@@ -173,7 +181,7 @@ mirror:
 1.  The graph needs both ends of an upgrade: the CVO finds no update from a release that is not in it. Before a `version` bump merges, the clusters still run the old release, so lower `minVersion` to the oldest release a cluster runs. A target outside the range is not in your OSUS graph either, so its bump waits at the guard ([Update Service](#update-service)).
 2.  Mirrors the graph data your OSUS serves, and makes oc-mirror write an `updateService.yaml` for it, whose two values go in `stack.updateService.config` ([Update Service](#update-service)).
 3.  Added by hand. The payload architecture your clusters run (`amd64` in oc-mirror is the `x86_64` release tag). Clusters the hub builds with `hypershift` or `hive` run `multi`, `siteconfig` clusters run `amd64` ([Clusters the hub builds](#clusters-the-hub-builds)). Imported clusters keep the payload they were installed with. List both when you have both.
-4.  With `openshift-gitops-operator`, from the hub's second render: the hub layer leaves `acm` and `gitops` off, but the bootstrap installs both.
+4.  With `openshift-gitops-operator`, from the hub's second render: the hub's layers leave `acm` and `gitops` off, but the bootstrap installs both.
 5.  Derived from `release-2.17`: the MultiClusterHub operator of ACM 2.17 subscribes MCE to `stable-2.17`.
 
 ### PolicyStack releases
@@ -184,7 +192,7 @@ CI runners in your site need the same tools and Go modules: the same folder and 
 
 ### Git and the hub's Argo CD
 
-Argo CD on the hub reads your repository before any Policy exists, and PolicyStack never manages that Argo CD instance (the hub layer turns off the `gitops` element's `instance` policy, [Hand the operators to PolicyStack](operators.md#hand-the-operators-to-policystack)). So `trustedCA` below never reaches it. If your Git server uses a private CA, add it to Argo CD by hand, as a [repository TLS certificate](https://argo-cd.readthedocs.io/en/stable/user-guide/private-repositories/).
+Argo CD on the hub reads your repository before any Policy exists, and PolicyStack never manages that Argo CD instance (the hub's own layer turns off the `gitops` element's `instance` policy, [Hub file](../reference/fleet.md#hub-file)). So `trustedCA` below never reaches it. If your Git server uses a private CA, add it to Argo CD by hand, as a [repository TLS certificate](https://argo-cd.readthedocs.io/en/stable/user-guide/private-repositories/).
 
 ## Site layer
 
@@ -331,7 +339,7 @@ The hub needs the mirrored catalog before PolicyStack exists to apply it, becaus
     for f in $(ls | grep -v updateService); do oc apply -f "$f"; done
     ```
 
-3. [Install the operators](../start/install.md#install-the-operators), adding the site layer with `-f values/datacenters/dc2.yaml`. Its `global.catalogSources` points the ACM and GitOps Subscriptions at the mirrored catalog.
+3. [Install the operators](../start/install.md#install-the-operators), adding the site layer with `-f values/datacenters/dc2.yaml` before the hub's own layer. Its `global.catalogSources` points the ACM and GitOps Subscriptions at the mirrored catalog.
 4. [Install PolicyStack](../start/install.md#install-policystack) with `--set-string gitRepo=<your internal Git URL>`, once Argo CD can reach Git ([Before you start](#before-you-start)).
 5. List `datacenters/dc2.yaml` in the hub's fleet file, `fleet/hubs/<hubName>.yaml` (`hubName` is the name you installed the hub with, [Hub file](../reference/fleet.md#hub-file)), with the `version` or `channel` you mirrored for ([What to mirror](#what-to-mirror)). The `disconnected` element then enforces the same objects by name, so ACM manages the ones you applied instead of creating copies. If they differ from `clusterResources`, the Policy changes them to match.
 
@@ -342,7 +350,6 @@ The hub needs the mirrored catalog before PolicyStack exists to apply it, becaus
     valueFiles:
       - datacenters/dc2.yaml
       - topologies/single-node.yaml
-      - topologies/hub.yaml
     ```
 
 ## What the element applies

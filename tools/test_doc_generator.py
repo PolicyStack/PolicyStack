@@ -1,4 +1,6 @@
-"""Tests for doc-generator.py. Run: python -m unittest tools/test_doc_generator.py"""
+"""Tests for doc-generator.py. Run:
+uv run --with-requirements tools/doc-generator.py python -m unittest tools/test_doc_generator.py
+"""
 
 import contextlib
 import importlib.util

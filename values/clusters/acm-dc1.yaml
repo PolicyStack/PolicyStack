@@ -1,16 +1,16 @@
-# Per-cluster values for the ACM hub in dc1.
+# Per-cluster values for the ACM hub in dc1, and its only hub-only layer.
 #
 # The hub's ManagedCluster carries local-cluster="true", so the ApplicationSet names it by the
 # install chart's hubName instead of its ManagedCluster name. This file is
-# values/clusters/<hubName>.yaml, and the Helm release becomes <element>-acm-dc1.
+# values/clusters/<hubName>.yaml, read last without being listed, and the Helm release becomes
+# <element>-acm-dc1. Hub file order: docs/reference/fleet.md#hub-file.
 #
-# Fleet file on the default branch, fleet/hubs/<hubName>.yaml:
+# Fleet file on the default branch, fleet/hubs/<hubName>.yaml, listing shared layers only:
 #   revision: main             # required; branch, tag or SHA
 #   valueFiles:
 #     - environments/prod.yaml
 #     - datacenters/dc1.yaml
 #     - platforms/baremetal.yaml
-#     - acm/acm-dc1.yaml
 #
 # On top of the prod baseline in values/environments/prod.yaml, this cluster runs:
 stack:
@@ -34,6 +34,24 @@ stack:
   # element, which needs ODF object storage - see "deliberately off" below.
   logging:
     enabled: true
+
+  # Handover: uncomment both enabled lines once the rest of the stack is proven, and PolicyStack
+  # manages the hub's ACM and Argo CD (docs/guides/operators.md#hand-the-operators-to-policystack).
+  # They are what deploy PolicyStack, so a bad value in either can break the delivery path that
+  # would otherwise fix it. availabilityConfig and compatibility fixes go in these two blocks too.
+  #acm:
+  #  enabled: true
+
+  # instance and link stay off for good: PolicyStack never reconciles the Argo CD instance that
+  # delivers it, since a bad value there would break the path that delivers the fix. link is the
+  # console link to that instance and would stay Pending. Changes nothing while gitops is off.
+  gitops:
+    #enabled: true
+    policies:
+      instance:
+        enabled: false
+      link:
+        enabled: false
 
 # Deliberately off on this cluster, and why. Each is a one-line `enabled: true` when the blocker
 # clears, so this doubles as the backlog.
@@ -61,7 +79,7 @@ stack:
 #   machineHealth - generates one check per MachineSet, and bare metal has none.
 #   upgrade - acts only on version and channel in fleet/hubs/acm-dc1.yaml, which sets neither.
 #
-# Hub self-management (see values/acm/acm-dc1.yaml):
+# Hub self-management (see Handover above):
 #   acm, gitops.
 #
 # No siteconfig clusters yet:

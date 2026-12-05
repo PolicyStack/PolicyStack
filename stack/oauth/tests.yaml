@@ -1,0 +1,140 @@
+# One HTPasswd provider and one cluster admin, so the oauth template renders every object it can.
+- name: hosted
+  values: &one-admin
+    stack:
+      oauth:
+        config:
+          identityProviders:
+            local:
+              type: HTPasswd
+              secret: htpasswd
+          clusterAdmins:
+            - alice
+  # A hosted control plane guest: HyperShift reports the control plane as External.
+  cluster:
+    - &hosted-infrastructure
+      apiVersion: config.openshift.io/v1
+      kind: Infrastructure
+      metadata:
+        name: cluster
+      status:
+        controlPlaneTopology: External
+  # Hosted control plane guests take OAuth from the HostedCluster: every object oauth renders and the
+  # authentication ClusterOperator check skip.
+  absent:
+    - objectDefinition:
+        apiVersion: v1
+        kind: Secret
+        metadata:
+          name: oauth-local
+          namespace: openshift-config
+    - objectDefinition:
+        apiVersion: config.openshift.io/v1
+        kind: OAuth
+        metadata:
+          name: cluster
+    - objectDefinition:
+        apiVersion: user.openshift.io/v1
+        kind: Group
+        metadata:
+          name: oauth-cluster-admins
+    - objectDefinition:
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: ClusterRoleBinding
+        metadata:
+          name: oauth-cluster-admins
+    - objectDefinition:
+        apiVersion: config.openshift.io/v1
+        kind: ClusterOperator
+        metadata:
+          name: authentication
+
+# One HTPasswd provider and no cluster admins, so oauth-admins-absent renders its deletes.
+- name: hosted-no-admins
+  values:
+    stack:
+      oauth:
+        config:
+          identityProviders:
+            local:
+              type: HTPasswd
+              secret: htpasswd
+  # A hosted control plane guest: HyperShift reports the control plane as External.
+  cluster:
+    - *hosted-infrastructure
+  # Empty clusterAdmins deletes Group and ClusterRoleBinding oauth-cluster-admins, except on hosted
+  # control plane guests, which skip oauth-admins-absent as they skip the oauth template.
+  absent:
+    - objectDefinition:
+        apiVersion: user.openshift.io/v1
+        kind: Group
+        metadata:
+          name: oauth-cluster-admins
+    - objectDefinition:
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: ClusterRoleBinding
+        metadata:
+          name: oauth-cluster-admins
+
+# The same values on a standalone cluster.
+- name: standalone
+  values: *one-admin
+  # A standalone cluster: the control plane runs on the cluster's own nodes.
+  cluster:
+    - apiVersion: config.openshift.io/v1
+      kind: Infrastructure
+      metadata:
+        name: cluster
+      status:
+        controlPlaneTopology: HighlyAvailable
+  # Standalone clusters get every object: mappingMethod defaults to claim, the htpasswd file is the
+  # copied Secret oauth-<name>, clusterAdmins binds the Group to cluster-admin, and the readiness check runs.
+  expected:
+    - complianceType: mustonlyhave
+      objectDefinition:
+        apiVersion: v1
+        kind: Secret
+        metadata:
+          name: oauth-local
+          namespace: openshift-config
+        type: Opaque
+    - complianceType: mustonlyhave
+      objectDefinition:
+        apiVersion: config.openshift.io/v1
+        kind: OAuth
+        metadata:
+          name: cluster
+        spec:
+          identityProviders:
+            - name: local
+              mappingMethod: claim
+              type: HTPasswd
+              htpasswd:
+                fileData:
+                  name: oauth-local
+    - complianceType: mustonlyhave
+      objectDefinition:
+        apiVersion: user.openshift.io/v1
+        kind: Group
+        metadata:
+          name: oauth-cluster-admins
+        users:
+          - alice
+    - complianceType: mustonlyhave
+      objectDefinition:
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: ClusterRoleBinding
+        metadata:
+          name: oauth-cluster-admins
+        roleRef:
+          name: cluster-admin
+    - complianceType: musthave
+      objectDefinition:
+        apiVersion: config.openshift.io/v1
+        kind: ClusterOperator
+        metadata:
+          name: authentication
+        status:
+          conditions:
+            - type: Available
+              status: "True"

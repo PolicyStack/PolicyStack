@@ -57,7 +57,7 @@ metadata:
 
 ## Layout
 
-Install PolicyStack on the global hub and on every managed hub, all with the same `gitRepo` and each with its own `hubName` ([Install PolicyStack](../start/install.md#install-policystack)). All hubs read the same `fleet/`. Enable the `global-hub` element in the global hub's layer only.
+Install PolicyStack on the global hub and on every managed hub, all with the same `gitRepo` and each with its own `hubName` ([Install PolicyStack](../start/install.md#install-policystack)). All hubs read the same `fleet/`. Enable the `global-hub` element in the global hub's own layer only, `values/clusters/<hubName>.yaml` ([Hub file](../reference/fleet.md#hub-file)).
 
 ```text
 fleet/
@@ -82,10 +82,10 @@ fleet/
     For hub-a:
 
     1. Install PolicyStack on hub-a and commit `fleet/hubs/hub-a.yaml`, as for any hub. An existing PolicyStack hub has both. hub-a's PolicyStack applies step 2 and keeps rendering Day-2 for hub-a's managed clusters.
-    2. Turn off self-management in hub-a's layer. The `acm` element must be on, which means [handing the operators to PolicyStack](operators.md#hand-the-operators-to-policystack) first:
+    2. Turn off self-management in hub-a's own layer, `values/clusters/hub-a.yaml` ([Hub file](../reference/fleet.md#hub-file)). The `acm` element must be on, which means [handing the operators to PolicyStack](operators.md#hand-the-operators-to-policystack) first:
 
         ```yaml
-        # values/acm/hub-a.yaml, listed in fleet/hubs/hub-a.yaml
+        # values/clusters/hub-a.yaml
         stack:
           acm:
             enabled: true

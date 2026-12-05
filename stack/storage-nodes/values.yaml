@@ -2,6 +2,9 @@ stack:
   storageNodes:
     enabled: false
 
+    # On a compact cluster (three control-plane nodes that run workloads, no worker pool) the
+    # baremetal policy finds no dedicated workers and labels the control-plane nodes, so ODF runs on
+    # them. The aws and vmware policies add machines instead, and the cluster is no longer compact.
     config:
       # Node role: names the MachineSets
       role: storage

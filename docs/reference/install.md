@@ -1,6 +1,6 @@
 # Install chart
 
-The [install chart](https://github.com/PolicyStack/PolicyStack/tree/main/install) is the only part of PolicyStack applied by hand, once per hub, and only one file of it: the pointer, `templates/install.yaml`, applied by the bootstrap command ([Install PolicyStack](../start/install.md#install-policystack)). The pointer is ApplicationSet `policystack-install`. It generates Application `policystack`, which syncs the rest of `install/` from your repository: the two ApplicationSets that turn fleet files into Applications, the `pstack` namespace the Policies live in, the objects that give the ApplicationSets their list of clusters, and the RBAC Argo CD needs to write ACM policy objects. It installs no elements. Everything after the command comes from Git.
+The [install chart](https://github.com/PolicyStack/PolicyStack/tree/main/install) is the only part of PolicyStack applied by hand, once per hub, and only one file of it, `templates/install.yaml`, applied by the bootstrap command ([Install PolicyStack](../start/install.md#install-policystack)). That file is ApplicationSet `policystack-install`. It generates Application `policystack`, which syncs the rest of `install/` from your repository: the two ApplicationSets that turn fleet files into Applications, the `pstack` namespace the Policies live in, the objects that give the ApplicationSets their list of clusters, and the RBAC Argo CD needs to write ACM policy objects. It installs no elements. Everything after the command comes from Git.
 
 ```sh
 oc delete applicationset policystack-install -n openshift-gitops --cascade=foreground --ignore-not-found
@@ -8,7 +8,7 @@ helm template policystack ./install --show-only templates/install.yaml \
   --set-string hubName=<hub> --set-string gitRepo=<url> | oc apply -f -
 ```
 
-There is no Helm release: `helm template` only renders the pointer. [ApplicationSets](../concepts/architecture.md) explains how the objects work together. [Hub sizing](sizing.md) covers the Argo CD settings a hub with many clusters needs.
+There is no Helm release: `helm template` only renders `policystack-install`. [ApplicationSets](../concepts/architecture.md) explains how the objects work together. [Hub sizing](sizing.md) covers the Argo CD settings a hub with many clusters needs.
 
 !!! note "Two charts under `install/`"
     `install/operators` is a separate chart, rendered once to install ACM and OpenShift GitOps on a new hub ([Install the operators](../start/install.md#install-the-operators)). Application `policystack` doesn't sync it: `install/.helmignore` leaves it out of the chart.
@@ -17,13 +17,13 @@ There is no Helm release: `helm template` only renders the pointer. [Application
 
 | Value | Required | Set with | What it does | Changing it later |
 |---|---|---|---|---|
-| `gitRepo` | Yes | `--set-string` on the bootstrap command | Clone URL of your repository, such as `https://github.com/<org>/<repo>.git`. The `repoURL` of the pointer, of all three ApplicationSets' git generators and of every Application. For a private repository it must equal the `url` of the Argo CD repository Secret that holds its credentials ([Private repository](../start/install.md#install-policystack)). | Create the new repository's Secret first, if it is private, then rerun the bootstrap command with the new `gitRepo`. It re-points the pointer and every Application at once, so the new repository needs `fleet/hubs/<hubName>.yaml`, the commit its `installRevision` names, the same fleet files and every pinned revision. |
+| `gitRepo` | Yes | `--set-string` on the bootstrap command | Clone URL of your repository, such as `https://github.com/<org>/<repo>.git`. The `repoURL` of `policystack-install`, of all three ApplicationSets' git generators and of every Application. For a private repository it must equal the `url` of the Argo CD repository Secret that holds its credentials ([Private repository](../start/install.md#install-policystack)). | Create the new repository's Secret first, if it is private, then rerun the bootstrap command with the new `gitRepo`. It re-points `policystack-install` and every Application at once, so the new repository needs `fleet/hubs/<hubName>.yaml`, the commit its `installRevision` names, the same fleet files and every pinned revision. |
 | `hubName` | Yes | `--set-string` on the bootstrap command | This hub's name in PolicyStack: picks `fleet/hubs/<hubName>.yaml` and `values/clusters/<hubName>.yaml`, names the hub's Applications `<element>-<hubName>`, and selects the fleet files whose `hub` key names this hub as the builder ([Fleet keys](../concepts/lifecycle.md#fleet-keys), [The hub](../concepts/architecture.md#the-hub)). Use a lowercase DNS label of at most 30 characters, because it ends up in Policy names ([Naming limits](../concepts/policies.md#naming-limits)). Unique per active hub reading the repo; a DR hub takes over the old hub's name. | Rerun the bootstrap command with the new `hubName`. It renames and recreates every hub Application and its Policies, and drops lifecycle Applications for `hub: <old>` ([Changing `hubName`](../concepts/architecture.md#several-hubs-one-repo)). |
 | `policyNamespace` | Default `pstack` | `install/values.yaml` | Namespace the chart creates and binds the `global` set into. Elements read their own copy from the root `values.yaml`. | Leave at `pstack`. Changing it, even in both files, renames every Policy, so all are deleted and recreated ([Removal and pruning](../concepts/removal.md)). If `install/values.yaml` and the root `values.yaml` differ, elements render into a namespace this chart did not create or bind: their Applications fail to sync or their Placements select nothing. CI rule [POLICY071](rules.md) compares the two files. |
 
 The chart only checks that `gitRepo` and `hubName` are set. A `hubName` with uppercase letters or `_` passes, but the hub's Applications are never created: if a hub file of that name exists, `policystack` shows an `ErrorOccurred` condition with the API server's invalid-name message. Fix it by rerunning the bootstrap command with a valid `hubName`, and name the hub's files to match.
 
-The pointer stores both values, and passes only these two to Application `policystack`: every other value, `policyNamespace` included, comes from `install/values.yaml` at the hub file's `installRevision`. Read them back with `oc get applications.argoproj.io policystack -n openshift-gitops -o jsonpath='{.spec.source.helm.valuesObject}'`.
+`policystack-install` stores both values, and passes only these two to Application `policystack`: every other value, `policyNamespace` included, comes from `install/values.yaml` at the hub file's `installRevision`. Read them back with `oc get applications.argoproj.io policystack -n openshift-gitops -o jsonpath='{.spec.source.helm.valuesObject}'`.
 
 ## Objects
 
@@ -31,7 +31,7 @@ Three different objects are called `global`: ACM's built-in ManagedClusterSet th
 
 | Object | Name | Namespace | Why it exists |
 |---|---|---|---|
-| ApplicationSet | `policystack-install` | `openshift-gitops` | The pointer. Reads `fleet/hubs/<hubName>.yaml` at HEAD of the default branch and generates Application `policystack`. The bootstrap command applies it; after that, Application `policystack` manages it. Sets `preserveResourcesOnDeletion: true`, so deleting it deletes only that Application. |
+| ApplicationSet | `policystack-install` | `openshift-gitops` | Reads `fleet/hubs/<hubName>.yaml` at HEAD of the default branch and generates Application `policystack`. The bootstrap command applies it; after that, Application `policystack` manages it. Sets `preserveResourcesOnDeletion: true`, so deleting it deletes only that Application. |
 | Application | `policystack` | `openshift-gitops` | Syncs `install/` at the hub file's `installRevision` (HEAD without one), with self-heal on, prune off and no resources finalizer. Client-side apply: never add `ServerSideApply=true`, whose server-side dry run sends the ManagedClusterSetBindings to ACM's bind check before the ClusterRole below exists. |
 | ApplicationSet | `policystack` | `openshift-gitops` | One Application per element per cluster that has a fleet file and a `clusterID` label ([`policystack`](../concepts/architecture.md#policystack)). |
 | ApplicationSet | `policystack-lifecycle` | `openshift-gitops` | One Application per cluster this hub builds, from fleet files with `hub: <hubName>` ([Lifecycle generator](../concepts/architecture.md#lifecycle-generator)). |
@@ -55,29 +55,29 @@ The namespace, bindings and RBAC are not excluded and are harmless if restored. 
 
 ### What Argo CD never deletes
 
-Every object in `install/` carries `argocd.argoproj.io/sync-options: Prune=false,Delete=false`, and Application `policystack` has no resources finalizer. So deleting the pointer or Application `policystack`, or an `install/` change that drops an object, deletes nothing on the hub. An object a later `install/` drops shows OutOfSync (requires pruning) on `policystack`; delete it by hand once nothing uses it.
+Every object in `install/` carries `argocd.argoproj.io/sync-options: Prune=false,Delete=false`, and Application `policystack` has no resources finalizer. So deleting `policystack-install` or Application `policystack`, or an `install/` change that drops an object, deletes nothing on the hub. An object a later `install/` drops shows OutOfSync (requires pruning) on `policystack`; delete it by hand once nothing uses it.
 
-Self-heal restores the rest. While Application `policystack` exists, it puts back an `install/` object you delete or edit by hand, the ApplicationSets included. A deleted `policystack` or `policystack-lifecycle` comes back only after its Applications and their Policies are already gone. Removing PolicyStack is a deliberate `oc delete`, pointer first ([Teardown](#teardown)).
+Self-heal restores the rest. While Application `policystack` exists, it puts back an `install/` object you delete or edit by hand, the ApplicationSets included. A deleted `policystack` or `policystack-lifecycle` comes back only after its Applications and their Policies are already gone. Removing PolicyStack is a deliberate `oc delete`, `policystack-install` first ([Teardown](#teardown)).
 
-### Recover the pointer
+### Recover `policystack-install`
 
-Application `policystack` applies the pointer from Git too, so a bad `install/` commit can break the pointer itself: a hand-applied fix is reverted by self-heal within seconds, and a pointer whose generator no longer finds the hub file deletes Application `policystack`, leaving nothing that syncs. CI fails both cases (POLICY071), but if one reaches a hub:
+Application `policystack` applies `policystack-install` from Git too, so a bad `install/` commit can break it: a hand-applied fix is reverted by self-heal within seconds, and a `policystack-install` whose generator no longer finds the hub file deletes Application `policystack`, leaving nothing that syncs. CI fails both cases (POLICY071), but if one reaches a hub:
 
 1.  Fix Git: revert the commit, or set `installRevision` in `fleet/hubs/<hubName>.yaml` to a commit that worked ([Hub file](fleet.md#hub-file)).
-2.  Rerun the bootstrap command from a clone at that fixed commit. Its first line removes the broken pointer and Application `policystack` before the second applies the good one.
+2.  Rerun the bootstrap command from a clone at that fixed commit. Its first line removes the broken `policystack-install` and Application `policystack` before the second applies the good one.
 
-A failed sync retries five times, about 3 minutes in all, then stops until the next commit, so a fix in Git is picked up without the bootstrap whenever the pointer itself still works.
+A failed sync retries five times, about 3 minutes in all, then stops until the next commit, so a fix in Git is picked up without the bootstrap whenever `policystack-install` itself still works.
 
 ### Teardown
 
-To remove PolicyStack from a hub, delete the pointer first, or Application `policystack` recreates the other two ApplicationSets:
+To remove PolicyStack from a hub, delete `policystack-install` first, or Application `policystack` recreates the other two ApplicationSets:
 
 ```sh
 oc delete applicationset policystack-install -n openshift-gitops --cascade=foreground
 oc delete applicationset policystack policystack-lifecycle -n openshift-gitops
 ```
 
-The first command deletes only the pointer and Application `policystack`: the pointer preserves the Application's resources, and the Application has no finalizer. `--cascade=foreground` waits until both are gone. Without it, self-heal can recreate the pointer before Argo CD removes the Application.
+The first command deletes only `policystack-install` and Application `policystack`: `policystack-install` preserves the Application's resources, and the Application has no finalizer. `--cascade=foreground` waits until both are gone. Without it, self-heal can recreate `policystack-install` before Argo CD removes the Application.
 
 The second deletes every element and lifecycle Application, and each Application deletes the Policies it rendered. ACM then stops applying them, but what they created on the clusters stays, operators included ([What happens on the managed cluster](../concepts/removal.md#what-happens-on-the-managed-cluster)). Clusters this hub built keep running, unmanaged ([Abandon](../guides/lifecycle.md#abandon), [Destroy and abandon](../concepts/lifecycle.md#destroy-and-abandon)).
 
@@ -94,7 +94,7 @@ oc delete namespace pstack
 1.  ACM then removes the cluster secrets it created, unless another GitOpsCluster selects the same clusters.
 
 !!! note "`--cascade=orphan` is not a way to stop"
-    It deletes only the ApplicationSets. The Applications keep syncing from Git, so PolicyStack keeps managing every cluster. Once the pointer is gone, use it to recreate `policystack` or `policystack-lifecycle` without touching the Policies. While the pointer exists, self-heal recreates them anyway.
+    It deletes only the ApplicationSets. The Applications keep syncing from Git, so PolicyStack keeps managing every cluster. Once `policystack-install` is gone, use it to recreate `policystack` or `policystack-lifecycle` without touching the Policies. While `policystack-install` exists, self-heal recreates them anyway.
 
 ## Preview
 
@@ -102,4 +102,4 @@ oc delete namespace pstack
 helm template policystack ./install --set-string hubName=acm-dc1 --set-string gitRepo=https://github.com/<org>/<repo>.git
 ```
 
-Run from the root of your repository. It renders what Application `policystack` syncs; add `--show-only templates/install.yaml` to see the pointer alone. A merged change under `install/`, which only a framework update brings, reaches a hub when its hub file's `installRevision` includes it: at the merge on a hub without `installRevision`, or when you move it. It then reaches every cluster on that hub at once, because the ApplicationSets are not pinned to any fleet file's `revision`. Render Diff shows it on the PR ([Install chart](../guides/upgrading.md#install-chart), [Hub file](fleet.md#hub-file)).
+Run from the root of your repository. It renders what Application `policystack` syncs; add `--show-only templates/install.yaml` to see `policystack-install` alone. A merged change under `install/`, which only a framework update brings, reaches a hub when its hub file's `installRevision` includes it: at the merge on a hub without `installRevision`, or when you move it. It then reaches every cluster on that hub at once, because the ApplicationSets are not pinned to any fleet file's `revision`. Render Diff shows it on the PR ([Install chart](../guides/upgrading.md#install-chart), [Hub file](fleet.md#hub-file)).

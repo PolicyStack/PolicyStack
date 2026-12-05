@@ -10,8 +10,6 @@ import (
 	"github.com/PolicyStack/PolicyStack/tools/validator/internal/sourceloc"
 )
 
-const legacyOperatorPolicies = "operatorPolicies is a list; policy-library 3.x requires a map keyed by entry name. Move each entry under its name and drop `name:`"
-
 // LayerOperatorCheck (POLICY032) checks stack.<key>.operatorPolicies in each values layer of the
 // cascade. Maps merge, so a layer sets only the fields it changes, and policy-library fails on an
 // entry the element does not define. Findings carry no cluster, so run.Run reports each once.
@@ -50,10 +48,6 @@ func (c *LayerOperatorCheck) Run(ctx Context) []Finding {
 				Element: el.ChartName, Message: msg,
 				File: file, Line: n.Line, Col: n.Column,
 			})
-		}
-		if chart.IsLegacyOperatorPolicies(n) {
-			add(legacyOperatorPolicies)
-			continue
 		}
 		var ops chart.OperatorPolicies
 		if err := n.Decode(&ops); err != nil {

@@ -17,10 +17,10 @@ The element does not import managed hubs. What Global Hub does, and how importin
 
 ## Turn it on
 
-Enable it in the global hub's layer only:
+Enable it in the global hub's own layer only, `values/clusters/<hubName>.yaml` ([Hub file](../reference/fleet.md#hub-file)):
 
 ```yaml
-# values/global-hub/gh.yaml, listed in fleet/hubs/gh.yaml
+# values/clusters/gh.yaml
 stack:
   globalHub:
     enabled: true

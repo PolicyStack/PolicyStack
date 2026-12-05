@@ -112,14 +112,11 @@ func TestOAuthQuoting(t *testing.T) {
 	wantYAML(t, nested(find(t, objs, "Group", "oauth-cluster-admins"), "users"), `["o'brien"]`)
 }
 
-// TestOAuthReady: the authentication ClusterOperator must be Available and not Degraded, except on a
-// hosted guest.
+// TestOAuthReady: the authentication ClusterOperator must be Available and not Degraded.
+// stack/oauth/tests.yaml covers hosted guests.
 func TestOAuthReady(t *testing.T) {
 	co := find(t, oauth(t, "{}", "config-oauth-ready"), "ClusterOperator", "authentication")
 	wantYAML(t, nested(co, "status", "conditions"), "[{type: Available, status: 'True'}, {type: Degraded, status: 'False'}]")
-	if got := oauth(t, "{}", "config-oauth-ready", hostedGuest); len(got) != 0 {
-		t.Errorf("hosted guest: %v, want nothing", names(got))
-	}
 }
 
 // TestOAuthRejected: invalid config fails the render.

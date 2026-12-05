@@ -1,9 +1,0 @@
-# One declared remediation, written only once every scan of the binding is DONE.
-stack:
-  compliance:
-    policies:
-      remediate:
-        enabled: true
-    config:
-      remediations:
-        ocp4-stig-api-server-encryption-provider-cipher: true

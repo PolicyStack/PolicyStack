@@ -1,9 +1,9 @@
 {{- /*
 Renders the objects the acm and gitops elements adopt, with the same names and spec: the
 OperatorPolicy looks up the Subscription by namespace and package name, and an OperatorGroup of
-another name is NonCompliant. Pass stack/acm/values.yaml and stack/gitops/values.yaml with -f, and
-the layer that sets global.catalogSources on a disconnected hub. Omitted keys take policy-library's
-operator defaults.
+another name is NonCompliant. Pass stack/acm/values.yaml and stack/gitops/values.yaml with -f, then
+the layer that sets global.catalogSources on a disconnected hub, then values/clusters/<hubName>.yaml,
+the hub's own layer that handover reads too. Omitted keys take policy-library's operator defaults.
 */ -}}
 {{- range $el := list "gitops" "acm" }}
 {{- with index $.Values.stack $el "operatorPolicies" $el }}

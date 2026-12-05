@@ -39,7 +39,7 @@ flowchart LR
   rep -.->|"status"| root
 ```
 
-Names in this example: the Helm release is `metallb-c1` (`<element>-<cluster>`), Policies are `<policy>-<release>` and templates `<policy>-<template>`, so template names don't carry the cluster ([Rendered names](elements.md#rendered-names)).
+Names in this example: the Application is `metallb-c1` (`<element>-<cluster>`), Policies are `<policy>-<element>-<cluster>` and templates `<policy>-<template>`, so template names don't carry the cluster ([Rendered names](elements.md#rendered-names)).
 
 1. Argo CD syncs the root Policy (the one from Git; ACM's per-cluster copies are *replicated* Policies) into `pstack` on the hub, with its Placement and PlacementBinding. Look with `oc get policies.policy.open-cluster-management.io -n pstack` (the full resource name, because `policies` can resolve to another policy engine's kind); the compliance column there sums up every cluster the Policy reaches.
 2. For each cluster the Placement selects, ACM's policy propagator on the hub copies the Policy into the hub namespace named after the cluster (ACM creates one per managed cluster at import; `local-cluster` for the hub itself), as `<namespace>.<name>`: `pstack.config-metallb-c1` in namespace `c1`. Hub templates are resolved in this step ([Hub and managed-cluster templates](#hub-and-managed-cluster-templates)). Per-cluster compliance is read from this copy. The name doubles as a label value, so it is capped at 63 characters ([Naming limits](policies.md#naming-limits)).
@@ -47,7 +47,7 @@ Names in this example: the Helm release is `metallb-c1` (`<element>-<cluster>`),
 4. `config-policy-controller` compares every ConfigurationPolicy and OperatorPolicy with the live cluster, changes the cluster under `enforce`, and writes compliance into the template's status. The framework sends it back up to the replicated Policy, and the propagator rolls it up into the root Policy.
 
 !!! warning "Template names are per cluster, not per Policy"
-    Every template of every Policy placed on a cluster lands in the same namespace there, so two Policies can't ship a template with the same name. The second one reports `Template name must be unique. Policy template with kind: ConfigurationPolicy name: <name> already exists in policy <policy>`. CI catches this before merge (POLICY002 within an element, POLICY003 across elements; [Validator rules](../reference/rules.md)).
+    Every template of every Policy placed on a cluster lands in the same namespace there, so two Policies can't ship a template with the same name. The second one reports `Template name must be unique. Policy template with kind: ConfigurationPolicy name: <name> already exists in policy <policy>`. CI catches this before merge (POLICY002, within an element and across elements; [Validator rules](../reference/rules.md)).
 
 This is the `config` Policy of the metallb element as Argo CD syncs it for cluster `c1` (render it with the `helm template` command in [Placement](policies.md#placement), release `metallb-c1`, plus `--set stack.metallb.enabled=true`; without `selector`, the cluster selector the ApplicationSet passes into every Application, the render fails):
 
@@ -134,7 +134,7 @@ An OperatorPolicy manages one OLM operator: it creates and maintains the operato
 - `upgradeApproval` (required): `None` approves the first install only; `Automatic` also approves later upgrades.
 - `versions` lists the CSV names it may approve, for the first install and for upgrades. Empty allows any.
 
-The OperatorPolicy owns approval: ACM rejects an OperatorPolicy whose `subscription` sets `installPlanApproval`, and CI fails it first (POLICY030). Under `inform` it approves nothing: a fresh cluster gets no operator, and the Policy reports NonCompliant. Pinning, bumping and uninstalling are on [Operator versions](../guides/operators.md).
+The OperatorPolicy owns approval: ACM rejects an OperatorPolicy whose `subscription` sets `installPlanApproval`, and the chart's schema fails the render first (RENDER000). Under `inform` it approves nothing: a fresh cluster gets no operator, and the Policy reports NonCompliant. Pinning, bumping and uninstalling are on [Operator versions](../guides/operators.md).
 
 ## inform, enforce and InformOnly
 

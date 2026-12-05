@@ -1,7 +1,0 @@
-# Authentication's Degraded condition is Unknown, not False, so kubeadmin is kept until it settles.
-- template: kubeadmin-removal
-  apiVersion: v1
-  kind: Secret
-  metadata:
-    name: kubeadmin
-    namespace: kube-system

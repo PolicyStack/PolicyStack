@@ -167,8 +167,8 @@ func (c *FleetPinCheck) installs(ctx context.Context, clusters []*fixtures.Clust
 			case err != nil:
 				report(cl.SourceFile, cl.Name, SevError, fmt.Sprintf("installRevision %q is not a tag, branch or commit SHA of this repository", cl.InstallRevision))
 			case !revision.Has(ctx, c.Root, at, pointerFile):
-				report(cl.SourceFile, cl.Name, SevError, fmt.Sprintf("installRevision %q has no %s: it predates the install pointer, "+
-					"so the hub would sync an install/ without the pointer or the RBAC it needs. Pin framework 2.0.0 or later", cl.InstallRevision, pointerFile))
+				report(cl.SourceFile, cl.Name, SevError, fmt.Sprintf("installRevision %q has no %s: it predates ApplicationSet policystack-install, "+
+					"so the hub would sync an install/ without that ApplicationSet or the RBAC it needs. Pin framework 2.0.0 or later", cl.InstallRevision, pointerFile))
 			case copied:
 				if data, err := revision.Show(ctx, c.Root, at, answersFile); err == nil {
 					i.tag, i.v, _ = frameworkRelease(data)

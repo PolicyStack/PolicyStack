@@ -2,7 +2,7 @@
 
 PolicyStack configures OpenShift clusters from Git through Red Hat Advanced Cluster Management (ACM) governance policies. It is for admins who run an ACM hub and want every cluster's operators and settings reviewed in Git, rolled out cluster by cluster, and reported as compliant or not. It adds no controller of its own: a Helm chart points the hub's OpenShift GitOps (Argo CD) at your repository, and ACM does the rest.
 
-You create your own repository from PolicyStack's releases with the launcher (`mise run ps`), describe each cluster in it, and turn on the elements you want. An element is a Helm chart under `stack/` that configures one product, such as cert-manager, MetalLB or the Compliance Operator.
+You create your own repository from PolicyStack's releases with the launcher ([Create your repository](start/install.md#create-your-repository)), describe each cluster in it, and turn on the elements you want. An element is a Helm chart under `stack/` that configures one product, such as cert-manager, MetalLB or the Compliance Operator.
 
 ## How it works
 
@@ -55,7 +55,7 @@ The install chart also creates a second ApplicationSet, `policystack-lifecycle`,
 - Argo CD writes Policies to the hub only and never deploys to managed clusters. Each cluster's governance add-on pulls its own Policies, the same way ACM delivers every policy.
 
 !!! tip "New here?"
-    Skim [How PolicyStack works](concepts/overview.md) before installing. It maps the repository, what lives on the hub, how a commit reaches a cluster, and the terms the rest of the docs use. Installation and First cluster link the other concept pages where they need them.
+    Follow [Installation](start/install.md) and [First cluster](start/first-cluster.md) first. They link the concept pages where they need them. Then read [How PolicyStack works](concepts/overview.md): it maps the repository, what lives on the hub, how a commit reaches a cluster, and the terms the rest of the docs use.
 
 ## Documentation
 

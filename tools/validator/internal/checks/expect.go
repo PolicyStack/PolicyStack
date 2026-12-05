@@ -7,11 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"maps"
 	"os"
-	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 
 	"gopkg.in/yaml.v3"
@@ -20,20 +19,19 @@ import (
 	"github.com/PolicyStack/PolicyStack/tools/validator/internal/acmtemplates"
 )
 
-// ExpectCheck (POLICY084) compares an element test case (docs/develop/elements.md#tests) with the
-// objects its render applies (Context.Evaluation). Each expected.yaml entry must match an applied
-// object of the same complianceType, apiVersion, kind, name and namespace, its fields a subset of
-// the object's. No object in absent.yaml may be applied. An entry's optional template limits it to
-// the objects of the ConfigurationPolicy of that name. Case is the case directory, from --expect.
-type ExpectCheck struct {
-	Case string
+// TestCase is one case of an element's tests.yaml (docs/develop/elements.md#tests): the element
+// alone, turned on, rendered over Values on a cluster holding Cluster. Compare checks the objects
+// the render applies against Expected and Absent.
+type TestCase struct {
+	Name, File       string
+	Line             int
+	Values           map[string]any
+	Cluster          []any
+	Expected, Absent []expectEntry
 }
 
-func (ExpectCheck) ID() string   { return "POLICY084" }
-func (ExpectCheck) Phase() Phase { return PhaseCluster }
-
-// expectEntry is one list item of expected.yaml or absent.yaml, with its line, or an applied object.
-// template is a ConfigurationPolicy name.
+// expectEntry is one expected or absent entry, with its line, or an applied object. template is a
+// ConfigurationPolicy name.
 type expectEntry struct {
 	line           int
 	template       string
@@ -41,46 +39,152 @@ type expectEntry struct {
 	object         map[string]any
 }
 
-func (c *ExpectCheck) Run(ctx Context) []Finding {
-	if c.Case == "" || ctx.Element == nil {
-		return nil
-	}
-	finding := func(file string, line int, format string, args ...any) Finding {
-		return Finding{RuleID: c.ID(), Severity: SevWarning, Element: ctx.Element.ChartName,
-			Message: fmt.Sprintf(format, args...), File: file, Line: line}
-	}
-	expectedFile, absentFile := filepath.Join(c.Case, "expected.yaml"), filepath.Join(c.Case, "absent.yaml")
-	expected, err := readEntries(expectedFile, true)
+// caseName is a DNS label: a case name is printed as <element>/<name> and passed as --case.
+var caseName = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
+
+// LoadTestCases reads tests.yaml at path: one YAML list of cases. Anchors and aliases are resolved
+// first, then each case decodes as Helm decodes values (sigs.k8s.io/yaml), so 2026-01-01 stays a
+// string and the values reach Helm unchanged.
+func LoadTestCases(path string) ([]TestCase, error) {
+	data, err := os.ReadFile(path)
 	if err != nil {
-		return []Finding{finding(expectedFile, 0, "%v", err)}
+		return nil, err
 	}
-	absent, err := readEntries(absentFile, false)
-	if err != nil {
-		return []Finding{finding(absentFile, 0, "%v", err)}
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	var doc, next yaml.Node
+	if err := dec.Decode(&doc); err != nil && err != io.EOF {
+		return nil, err
+	}
+	if err := dec.Decode(&next); err != io.EOF {
+		return nil, errors.New("want one YAML document")
+	}
+	if len(doc.Content) == 0 || doc.Content[0].Kind != yaml.SequenceNode {
+		return nil, errors.New("want a YAML list of cases")
+	}
+	var out []TestCase
+	for _, n := range expand(doc.Content[0]).Content {
+		text, err := yaml.Marshal(n)
+		if err != nil {
+			return nil, err
+		}
+		var c struct {
+			Name     string            `json:"name"`
+			Values   map[string]any    `json:"values"`
+			Cluster  []any             `json:"cluster"`
+			Expected []json.RawMessage `json:"expected"`
+			Absent   []json.RawMessage `json:"absent"`
+		}
+		// Strict, so a misspelt key such as expect is an error, not a dropped list.
+		if err := sigsyaml.UnmarshalStrict(text, &c); err != nil {
+			return nil, fmt.Errorf("line %d: %w", n.Line, err)
+		}
+		switch {
+		case !caseName.MatchString(c.Name):
+			return nil, fmt.Errorf("line %d: name %q: want lowercase letters, digits and -", n.Line, c.Name)
+		case slices.ContainsFunc(out, func(o TestCase) bool { return o.Name == c.Name }):
+			return nil, fmt.Errorf("line %d: case %s twice", n.Line, c.Name)
+		}
+		tc := TestCase{Name: c.Name, File: path, Line: n.Line, Values: c.Values, Cluster: c.Cluster}
+		if tc.Expected, err = readEntries(c.Expected, value(n, "expected"), n.Line, true); err == nil {
+			tc.Absent, err = readEntries(c.Absent, value(n, "absent"), n.Line, false)
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, tc)
+	}
+	return out, nil
+}
+
+// expand returns a copy of n with every alias replaced by a copy of its anchor's node, at the
+// alias's line, and no anchors, so it marshals to plain YAML.
+func expand(n *yaml.Node) *yaml.Node {
+	if n.Kind == yaml.AliasNode {
+		c := expand(n.Alias)
+		c.Line = n.Line
+		return c
+	}
+	c := *n
+	c.Anchor, c.Content = "", make([]*yaml.Node, len(n.Content))
+	for i, m := range n.Content {
+		c.Content[i] = expand(m)
+	}
+	return &c
+}
+
+// value returns the node of key in mapping n, or nil.
+func value(n *yaml.Node, key string) *yaml.Node {
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Value == key {
+			return n.Content[i+1]
+		}
+	}
+	return nil
+}
+
+// readEntries decodes expected (or absent) entries, each {template, complianceType,
+// objectDefinition}, at the lines of list's items. An absent entry has no complianceType: any
+// complianceType fails it. A list merged in with << has no node in the case: its entries take the
+// case's line.
+func readEntries(raw []json.RawMessage, list *yaml.Node, caseLine int, expected bool) ([]expectEntry, error) {
+	var out []expectEntry
+	for i, r := range raw {
+		line := caseLine
+		if list != nil && i < len(list.Content) {
+			line = list.Content[i].Line
+		}
+		var e struct {
+			Template         string         `json:"template"`
+			ComplianceType   string         `json:"complianceType"`
+			ObjectDefinition map[string]any `json:"objectDefinition"`
+		}
+		// Strict, so a misspelt key such as templte is an error, not a dropped filter.
+		dec := json.NewDecoder(bytes.NewReader(r))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&e); err != nil {
+			return nil, fmt.Errorf("line %d: %w", line, err)
+		}
+		switch o := e.ObjectDefinition; {
+		case o["apiVersion"] == nil || o["kind"] == nil || name(o) == "":
+			return nil, fmt.Errorf("line %d: an entry without objectDefinition apiVersion, kind or metadata.name", line)
+		case !expected && e.ComplianceType != "":
+			return nil, fmt.Errorf("line %d: an absent entry with a complianceType: absent fails on any", line)
+		}
+		out = append(out, expectEntry{line: line, template: e.Template, complianceType: cmp.Or(e.ComplianceType, "musthave"), object: e.ObjectDefinition})
+	}
+	return out, nil
+}
+
+// Compare checks tc against the objects ctx's render applies (Context.Evaluation). Each expected
+// entry must match an applied object of the same complianceType, apiVersion, kind, name and
+// namespace, its fields a subset of the object's. No absent entry's object may be applied. An
+// entry's template limits it to the objects of the ConfigurationPolicy of that name. A render that
+// failed has no Evaluation and is RENDER000's to report.
+func (tc *TestCase) Compare(ctx Context) []Finding {
+	finding := func(line int, format string, args ...any) Finding {
+		return Finding{RuleID: "TEST", Severity: SevError, Element: ctx.Element.ChartName,
+			Message: fmt.Sprintf(format, args...), File: tc.File, Line: line}
 	}
 	switch ev := ctx.Evaluation; {
-	case len(expected)+len(absent) == 0:
-		return []Finding{finding(c.Case, 0, "test case without expected.yaml or absent.yaml")}
+	case len(tc.Expected)+len(tc.Absent) == 0:
+		return []Finding{finding(tc.Line, "a case without expected or absent")}
 	case ev == nil:
-		return []Finding{finding(c.Case, 0, "test case did not render")}
+		return nil
 	case ev.Err != nil:
-		return []Finding{finding(c.Case, 0, "test case: %v", ev.Err)}
+		return []Finding{finding(tc.Line, "%v", ev.Err)}
 	}
-	// A misspelt template would otherwise let an absent.yaml entry pass whatever the render holds.
+	// A misspelt template would otherwise let an absent entry pass whatever the render holds.
 	templates, err := acmtemplates.ConfigPolicies(ctx.Rendered)
 	if err != nil {
-		return []Finding{finding(c.Case, 0, "test case: %v", err)}
+		return []Finding{finding(tc.Line, "%v", err)}
 	}
 	var out []Finding
-	for file, entries := range map[string][]expectEntry{expectedFile: expected, absentFile: absent} {
-		for _, e := range entries {
-			if e.template != "" && !slices.Contains(templates, e.template) {
-				out = append(out, finding(file, e.line, "no template %s in the render", e.template))
-			}
+	for _, e := range slices.Concat(tc.Expected, tc.Absent) {
+		if e.template != "" && !slices.Contains(templates, e.template) {
+			out = append(out, finding(e.line, "no template %s in the render", e.template))
 		}
 	}
 	if out != nil {
-		slices.SortFunc(out, func(a, b Finding) int { return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line)) })
 		return out
 	}
 
@@ -92,7 +196,7 @@ func (c *ExpectCheck) Run(ctx Context) []Finding {
 		}
 		applied = append(applied, expectEntry{template: o.ConfigPolicy, complianceType: o.ComplianceType, object: obj})
 	}
-	for _, e := range expected {
+	for _, e := range tc.Expected {
 		var diff, other string
 		found := false
 		for _, a := range applied {
@@ -111,87 +215,22 @@ func (c *ExpectCheck) Run(ctx Context) []Finding {
 		switch {
 		case found:
 		case diff != "":
-			out = append(out, finding(expectedFile, e.line, "%s (%s): %s", identity(e), e.complianceType, diff))
+			out = append(out, finding(e.line, "%s (%s): %s", identity(e), e.complianceType, diff))
 		case other != "":
-			out = append(out, finding(expectedFile, e.line, "%s: applied as %s, want %s", identity(e), other, e.complianceType))
+			out = append(out, finding(e.line, "%s: applied as %s, want %s", identity(e), other, e.complianceType))
 		default:
-			out = append(out, finding(expectedFile, e.line, "%s (%s): not applied", identity(e), e.complianceType))
+			out = append(out, finding(e.line, "%s (%s): not applied", identity(e), e.complianceType))
 		}
 	}
-	for _, e := range absent {
+	for _, e := range tc.Absent {
 		for _, a := range applied {
 			if sameObject(e, a) {
-				out = append(out, finding(absentFile, e.line, "%s: applied as %s, want absent", identity(e), a.complianceType))
+				out = append(out, finding(e.line, "%s: applied as %s, want absent", identity(e), a.complianceType))
 				break
 			}
 		}
 	}
 	return out
-}
-
-// readEntries reads a YAML list: of {template, complianceType, objectDefinition} when templates, else
-// of objects, each with an optional template. A missing file holds none.
-func readEntries(path string, templates bool) ([]expectEntry, error) {
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	} else if err != nil {
-		return nil, err
-	}
-	dec := yaml.NewDecoder(bytes.NewReader(data))
-	var doc, next yaml.Node
-	if err := dec.Decode(&doc); err != nil && err != io.EOF {
-		return nil, err
-	}
-	if err := dec.Decode(&next); err != io.EOF {
-		return nil, errors.New("want one YAML document")
-	}
-	if len(doc.Content) == 0 || doc.Content[0].Kind != yaml.SequenceNode {
-		return nil, errors.New("want a YAML list")
-	}
-	var out []expectEntry
-	for _, n := range doc.Content[0].Content {
-		// Through sigs.k8s.io/yaml, so values decode as the rendered objects do: 2026-01-01 stays a
-		// string.
-		text, err := yaml.Marshal(n)
-		if err != nil {
-			return nil, err
-		}
-		raw, err := sigsyaml.YAMLToJSON(text)
-		if err != nil {
-			return nil, fmt.Errorf("line %d: %w", n.Line, err)
-		}
-		e := expectEntry{line: n.Line}
-		if templates {
-			var t struct {
-				Template         string         `json:"template"`
-				ComplianceType   string         `json:"complianceType"`
-				ObjectDefinition map[string]any `json:"objectDefinition"`
-			}
-			// Strict, so a misspelt key such as templte is an error, not a dropped filter.
-			dec := json.NewDecoder(bytes.NewReader(raw))
-			dec.DisallowUnknownFields()
-			if err := dec.Decode(&t); err != nil {
-				return nil, fmt.Errorf("line %d: %w", n.Line, err)
-			}
-			e.template, e.complianceType, e.object = t.Template, cmp.Or(t.ComplianceType, "musthave"), t.ObjectDefinition
-		} else {
-			// An absent.yaml entry is the object itself, a string template beside its fields. Any
-			// other template is the object's own field, as in a PodTemplate.
-			if err := json.Unmarshal(raw, &e.object); err != nil {
-				return nil, fmt.Errorf("line %d: %w", n.Line, err)
-			}
-			if s, ok := e.object["template"].(string); ok {
-				e.template = s
-				delete(e.object, "template")
-			}
-		}
-		if e.object["apiVersion"] == nil || e.object["kind"] == nil || name(e.object) == "" {
-			return nil, fmt.Errorf("line %d: an entry without apiVersion, kind or metadata.name", n.Line)
-		}
-		out = append(out, e)
-	}
-	return out, nil
 }
 
 // sameObject reports whether got is want's object: same apiVersion, kind and name, and namespace and

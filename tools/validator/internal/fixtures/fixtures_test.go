@@ -248,8 +248,6 @@ func TestLoadDir_testdata(t *testing.T) {
 		{name: "profile-platform"},
 		{name: "sno-edge", hub: "acm-dc1"},
 		{name: "sno-retired", hub: "acm-dc1", state: "absent"},
-		{name: "topo-compact"},
-		{name: "topo-standard"},
 		{name: "acm-dc1", isHub: true},
 		{name: "hub-sno", install: "main", isHub: true},
 	}

@@ -57,72 +57,31 @@ func TestAPIHardeningSettings(t *testing.T) {
 	}
 }
 
-// TestAPIHardeningKubeadmin: removal deletes the Secret only with an identity provider and a
-// cluster-admin binding to a User or Group outside system: and kube:admin, never on a hosted
-// guest; absent reports the Secret everywhere but a hosted guest.
+// TestAPIHardeningKubeadmin: a cluster-admin binding to a Group outside system: passes removal.
+// stack/api-hardening/tests.yaml covers the other bindings, a missing identity provider and hosted
+// guests.
 func TestAPIHardeningKubeadmin(t *testing.T) {
-	const (
-		idp = `{apiVersion: config.openshift.io/v1, kind: OAuth, metadata: {name: cluster},
-  spec: {identityProviders: [{name: ldap, type: LDAP}]}}`
-		noIDP = `{apiVersion: config.openshift.io/v1, kind: OAuth, metadata: {name: cluster}, spec: {}}`
-	)
-	crb := func(role, kind, name string) string {
-		return `{apiVersion: rbac.authorization.k8s.io/v1, kind: ClusterRoleBinding, metadata: {name: b-` + strings.ToLower(strings.NewReplacer(":", "-").Replace(name)) + `},
-  roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: ` + role + `},
-  subjects: [{kind: ` + kind + `, name: "` + name + `"}]}`
-	}
-	// Every cluster carries this binding; it never counts.
-	installed := crb("cluster-admin", "Group", "system:masters")
-	for _, tt := range []struct {
-		name   string
-		live   []string
-		remove bool
-	}{
-		{"nothing", nil, false},
-		{"identity provider only", []string{idp, installed}, false},
-		{"admin user only", []string{noIDP, crb("cluster-admin", "User", "alice")}, false},
-		{"admin user", []string{idp, installed, crb("cluster-admin", "User", "alice")}, true},
-		{"admin group", []string{idp, crb("cluster-admin", "Group", "ocp-admins")}, true},
-		{"system group", []string{idp, crb("cluster-admin", "Group", "system:cluster-admins")}, false},
-		{"kubeadmin user", []string{idp, crb("cluster-admin", "User", "kube:admin")}, false},
-		{"service account", []string{idp, crb("cluster-admin", "ServiceAccount", "robot")}, false},
-		{"other role", []string{idp, crb("admin", "User", "alice")}, false},
-		{"hosted guest", []string{idp, crb("cluster-admin", "User", "alice"), hostedGuest}, false},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			got := apiHardening(t, "", "kubeadmin-removal", tt.live...)
-			if !tt.remove {
-				if len(got) != 0 {
-					t.Fatalf("removal rendered %+v, want nothing", got)
-				}
-				return
-			}
-			if o := find(t, got, "Secret", "kubeadmin"); o.ComplianceType != "mustnothave" || field(o, "metadata", "namespace") != "kube-system" {
-				t.Errorf("removal %+v, want mustnothave kube-system/kubeadmin", o)
-			}
-		})
-	}
-	if o := find(t, apiHardening(t, "", "kubeadmin-absent"), "Secret", "kubeadmin"); o.ComplianceType != "mustnothave" {
-		t.Errorf("absent complianceType %q, want mustnothave", o.ComplianceType)
-	}
-	if got := apiHardening(t, "", "kubeadmin-absent", hostedGuest); len(got) != 0 {
-		t.Errorf("absent on hosted guest: %+v, want nothing", got)
+	idp := `{apiVersion: config.openshift.io/v1, kind: OAuth, metadata: {name: cluster}, spec: {identityProviders: [{name: ldap, type: LDAP}]}}`
+	group := `{apiVersion: rbac.authorization.k8s.io/v1, kind: ClusterRoleBinding, metadata: {name: b-ocp-admins},
+  roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cluster-admin}, subjects: [{kind: Group, name: ocp-admins}]}`
+	if o := find(t, apiHardening(t, "", "kubeadmin-removal", idp, group), "Secret", "kubeadmin"); o.ComplianceType != "mustnothave" || field(o, "metadata", "namespace") != "kube-system" {
+		t.Errorf("removal %+v, want mustnothave kube-system/kubeadmin", o)
 	}
 }
 
 // TestAPIHardeningKubeadminRequireLogin: with kubeadminRequireLogin, removal also needs a
 // cluster-admin User, or a member of a cluster-admin Group, with an identity from a provider OAuth
 // lists now, and the authentication ClusterOperator Available and not Degraded.
+// stack/api-hardening/tests.yaml covers an unsettled authentication ClusterOperator, identities from
+// another provider and hosted guests.
 func TestAPIHardeningKubeadminRequireLogin(t *testing.T) {
 	const (
-		idp       = `{apiVersion: config.openshift.io/v1, kind: OAuth, metadata: {name: cluster}, spec: {identityProviders: [{name: local, type: HTPasswd}]}}`
-		userCRB   = `{apiVersion: rbac.authorization.k8s.io/v1, kind: ClusterRoleBinding, metadata: {name: u}, roleRef: {kind: ClusterRole, name: cluster-admin}, subjects: [{kind: User, name: alice}]}`
-		groupCRB  = `{apiVersion: rbac.authorization.k8s.io/v1, kind: ClusterRoleBinding, metadata: {name: g}, roleRef: {kind: ClusterRole, name: cluster-admin}, subjects: [{kind: Group, name: oauth-cluster-admins}]}`
-		group     = `{apiVersion: user.openshift.io/v1, kind: Group, metadata: {name: oauth-cluster-admins}, users: [bob, alice]}`
-		empty     = `{apiVersion: user.openshift.io/v1, kind: Group, metadata: {name: oauth-cluster-admins}, users: null}`
-		loggedIn  = `{apiVersion: user.openshift.io/v1, kind: User, metadata: {name: alice}, identities: ["local:alice"]}`
-		otherIdP  = `{apiVersion: user.openshift.io/v1, kind: User, metadata: {name: alice}, identities: ["removed:alice"]}`
-		lookalike = `{apiVersion: user.openshift.io/v1, kind: User, metadata: {name: alice}, identities: ["local-old:alice"]}`
+		idp      = `{apiVersion: config.openshift.io/v1, kind: OAuth, metadata: {name: cluster}, spec: {identityProviders: [{name: local, type: HTPasswd}]}}`
+		userCRB  = `{apiVersion: rbac.authorization.k8s.io/v1, kind: ClusterRoleBinding, metadata: {name: u}, roleRef: {kind: ClusterRole, name: cluster-admin}, subjects: [{kind: User, name: alice}]}`
+		groupCRB = `{apiVersion: rbac.authorization.k8s.io/v1, kind: ClusterRoleBinding, metadata: {name: g}, roleRef: {kind: ClusterRole, name: cluster-admin}, subjects: [{kind: Group, name: oauth-cluster-admins}]}`
+		group    = `{apiVersion: user.openshift.io/v1, kind: Group, metadata: {name: oauth-cluster-admins}, users: [bob, alice]}`
+		empty    = `{apiVersion: user.openshift.io/v1, kind: Group, metadata: {name: oauth-cluster-admins}, users: null}`
+		loggedIn = `{apiVersion: user.openshift.io/v1, kind: User, metadata: {name: alice}, identities: ["local:alice"]}`
 	)
 	co := func(available, progressing, degraded string) string {
 		return `{apiVersion: config.openshift.io/v1, kind: ClusterOperator, metadata: {name: authentication},
@@ -140,14 +99,8 @@ func TestAPIHardeningKubeadminRequireLogin(t *testing.T) {
 		{"user never logged in", []string{idp, userCRB, healthy}, false},
 		{"empty group", []string{idp, groupCRB, empty, loggedIn, healthy}, false},
 		{"group missing", []string{idp, groupCRB, loggedIn, healthy}, false},
-		{"identity from removed provider", []string{idp, userCRB, otherIdP, healthy}, false},
-		{"provider name prefix", []string{idp, userCRB, lookalike, healthy}, false},
-		{"authentication degraded", []string{idp, userCRB, loggedIn, co("True", "False", "True")}, false},
-		{"authentication unavailable", []string{idp, userCRB, loggedIn, co("False", "False", "False")}, false},
-		{"authentication progressing", []string{idp, userCRB, loggedIn, co("True", "True", "False")}, false},
 		{"no identity provider", []string{noIDP, userCRB, loggedIn, healthy}, false},
 		{"authentication missing", []string{idp, userCRB, loggedIn}, false},
-		{"hosted guest", []string{idp, userCRB, loggedIn, healthy, hostedGuest}, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got := apiHardening(t, "stack: {apiHardening: {config: {kubeadminRequireLogin: true}}}\n", "kubeadmin-removal", tt.live...)

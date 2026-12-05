@@ -1,0 +1,565 @@
+# AWS with zones listed and a root volume size: one storage MachineSet per listed zone.
+- name: aws-listed-zones
+  values:
+    stack:
+      storageNodes:
+        config:
+          zones: [us-east-1b, us-east-1c]
+          volumeSize: 512
+        policies:
+          aws:
+            enabled: true
+  # A worker MachineSet from an older installer: subnets tagged <infra>-private-<zone>, a KMS key, and
+  # a security group added by ID (install-config additionalSecurityGroupIDs).
+  cluster:
+    - &infrastructure
+      apiVersion: config.openshift.io/v1
+      kind: Infrastructure
+      metadata:
+        name: cluster
+      status:
+        infrastructureName: c1-x7k2p
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c1-x7k2p-worker-us-east-1a
+        namespace: openshift-machine-api
+      spec:
+        template:
+          spec:
+            providerSpec:
+              value:
+                ami:
+                  id: ami-0a1b2c3d4e5f60718
+                instanceType: m6i.xlarge
+                blockDevices:
+                  - ebs:
+                      encrypted: true
+                      iops: 0
+                      kmsKey:
+                        arn: arn:aws:kms:us-east-1:123456789012:key/1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+                      volumeSize: 120
+                      volumeType: gp3
+                credentialsSecret:
+                  name: aws-cloud-credentials
+                userDataSecret:
+                  name: worker-user-data
+                placement:
+                  availabilityZone: us-east-1a
+                  region: us-east-1
+                securityGroups:
+                  - filters:
+                      - name: tag:Name
+                        values:
+                          - c1-x7k2p-worker-sg
+                  - id: sg-0a1b2c3d4e5f60718
+                subnet:
+                  filters:
+                    - name: tag:Name
+                      values:
+                        - c1-x7k2p-private-us-east-1a
+                tags:
+                  - name: kubernetes.io/cluster/c1-x7k2p
+                    value: owned
+  # Name, zone and subnet follow each listed zone in the worker's subnet naming; volume size from
+  # values; instance type, KMS key and security groups, by tag and by ID, cloned.
+  expected:
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-storage-us-east-1b
+          namespace: openshift-machine-api
+        spec:
+          template:
+            spec:
+              providerSpec:
+                value:
+                  instanceType: m6i.xlarge
+                  placement:
+                    availabilityZone: us-east-1b
+                  blockDevices:
+                    - ebs:
+                        volumeSize: 512
+                        kmsKey:
+                          arn: arn:aws:kms:us-east-1:123456789012:key/1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+                  securityGroups:
+                    - filters:
+                        - name: tag:Name
+                          values:
+                            - c1-x7k2p-worker-sg
+                    - id: sg-0a1b2c3d4e5f60718
+                  subnet:
+                    filters:
+                      - values:
+                          - c1-x7k2p-private-us-east-1b
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-storage-us-east-1c
+          namespace: openshift-machine-api
+        spec:
+          template:
+            spec:
+              providerSpec:
+                value:
+                  placement:
+                    availabilityZone: us-east-1c
+                  subnet:
+                    filters:
+                      - values:
+                          - c1-x7k2p-private-us-east-1c
+  # Listed zones replace the worker's zone.
+  absent:
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-storage-us-east-1a
+          namespace: openshift-machine-api
+
+# AWS with no zones and the instance type overridden; the baremetal policy names two nodes.
+- name: aws-worker-zone-named-nodes
+  values:
+    stack:
+      storageNodes:
+        config:
+          instanceType: m6i.4xlarge
+          nodes: [worker-0, worker-9]
+        policies:
+          aws:
+            enabled: true
+          baremetal:
+            enabled: true
+  # The Infrastructure, the installer's worker MachineSet with the fields the converter clones, and
+  # two worker Nodes.
+  cluster:
+    - *infrastructure
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c1-x7k2p-worker-us-east-1a
+        namespace: openshift-machine-api
+      spec:
+        template:
+          spec:
+            providerSpec:
+              value:
+                ami:
+                  id: ami-0a1b2c3d4e5f60718
+                instanceType: m6i.xlarge
+                blockDevices:
+                  - ebs:
+                      encrypted: true
+                      iops: 0
+                      kmsKey:
+                        arn: ""
+                      volumeSize: 120
+                      volumeType: gp3
+                credentialsSecret:
+                  name: aws-cloud-credentials
+                userDataSecret:
+                  name: worker-user-data
+                placement:
+                  availabilityZone: us-east-1a
+                  region: us-east-1
+                securityGroups:
+                  - filters:
+                      - name: tag:Name
+                        values:
+                          - c1-x7k2p-node
+                  - filters:
+                      - name: tag:Name
+                        values:
+                          - c1-x7k2p-lb
+                subnet:
+                  filters:
+                    - name: tag:Name
+                      values:
+                        - c1-x7k2p-subnet-private-us-east-1a
+                tags:
+                  - name: kubernetes.io/cluster/c1-x7k2p
+                    value: owned
+    - &worker-0
+      apiVersion: v1
+      kind: Node
+      metadata:
+        name: worker-0
+        labels:
+          node-role.kubernetes.io/worker: ""
+    - &worker-1
+      apiVersion: v1
+      kind: Node
+      metadata:
+        name: worker-1
+        labels:
+          node-role.kubernetes.io/worker: ""
+  # Name, zone and subnet follow the worker's zone; instance type from values, the rest, both security
+  # groups included, cloned.
+  expected:
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-storage-us-east-1a
+          namespace: openshift-machine-api
+        spec:
+          replicas: 3
+          template:
+            metadata:
+              labels:
+                machine.openshift.io/cluster-api-machine-role: storage
+                machine.openshift.io/cluster-api-machineset: c1-x7k2p-storage-us-east-1a
+            spec:
+              metadata:
+                labels:
+                  cluster.ocs.openshift.io/openshift-storage: ""
+              taints:
+                - key: node.ocs.openshift.io/storage
+                  value: "true"
+                  effect: NoSchedule
+              providerSpec:
+                value:
+                  instanceType: m6i.4xlarge
+                  ami:
+                    id: ami-0a1b2c3d4e5f60718
+                  userDataSecret:
+                    name: worker-user-data
+                  credentialsSecret:
+                    name: aws-cloud-credentials
+                  placement:
+                    availabilityZone: us-east-1a
+                    region: us-east-1
+                  blockDevices:
+                    - ebs:
+                        volumeSize: 120
+                        volumeType: gp3
+                  securityGroups:
+                    - filters:
+                        - name: tag:Name
+                          values:
+                            - c1-x7k2p-node
+                    - filters:
+                        - name: tag:Name
+                          values:
+                            - c1-x7k2p-lb
+                  subnet:
+                    filters:
+                      - name: tag:Name
+                        values:
+                          - c1-x7k2p-subnet-private-us-east-1a
+                  tags:
+                    - name: kubernetes.io/cluster/c1-x7k2p
+                      value: owned
+    # config.nodes names worker-0 and worker-9: worker-0 exists and is labelled.
+    - objectDefinition:
+        apiVersion: v1
+        kind: Node
+        metadata:
+          name: worker-0
+          labels:
+            cluster.ocs.openshift.io/openshift-storage: ""
+  # worker-9 is not on the cluster, and worker-1 is not named, so neither is labelled.
+  absent:
+    - objectDefinition:
+        apiVersion: v1
+        kind: Node
+        metadata:
+          name: worker-9
+    - objectDefinition:
+        apiVersion: v1
+        kind: Node
+        metadata:
+          name: worker-1
+
+# No named nodes on a cluster with dedicated workers: the first config.replicas workers are labelled.
+- name: dedicated-workers
+  values:
+    stack:
+      storageNodes:
+        policies:
+          baremetal:
+            enabled: true
+  # Schedulable masters carry the worker role too and sort first; four workers for three replicas.
+  cluster:
+    - &master-0
+      apiVersion: v1
+      kind: Node
+      metadata:
+        name: master-0
+        labels:
+          node-role.kubernetes.io/control-plane: ""
+          node-role.kubernetes.io/master: ""
+          node-role.kubernetes.io/worker: ""
+    - &master-1
+      apiVersion: v1
+      kind: Node
+      metadata:
+        name: master-1
+        labels:
+          node-role.kubernetes.io/control-plane: ""
+          node-role.kubernetes.io/master: ""
+          node-role.kubernetes.io/worker: ""
+    - &master-2
+      apiVersion: v1
+      kind: Node
+      metadata:
+        name: master-2
+        labels:
+          node-role.kubernetes.io/control-plane: ""
+          node-role.kubernetes.io/master: ""
+          node-role.kubernetes.io/worker: ""
+    - *worker-0
+    - *worker-1
+    - apiVersion: v1
+      kind: Node
+      metadata:
+        name: worker-2
+        labels:
+          node-role.kubernetes.io/worker: ""
+    - apiVersion: v1
+      kind: Node
+      metadata:
+        name: worker-3
+        labels:
+          node-role.kubernetes.io/worker: ""
+  # The first three workers by name are labelled.
+  expected:
+    - objectDefinition:
+        apiVersion: v1
+        kind: Node
+        metadata:
+          name: worker-0
+          labels:
+            cluster.ocs.openshift.io/openshift-storage: ""
+    - objectDefinition:
+        apiVersion: v1
+        kind: Node
+        metadata:
+          name: worker-1
+          labels:
+            cluster.ocs.openshift.io/openshift-storage: ""
+    - objectDefinition:
+        apiVersion: v1
+        kind: Node
+        metadata:
+          name: worker-2
+          labels:
+            cluster.ocs.openshift.io/openshift-storage: ""
+  # Masters are never taken while dedicated workers exist, and replicas caps the workers at three.
+  absent:
+    - objectDefinition:
+        apiVersion: v1
+        kind: Node
+        metadata:
+          name: master-0
+    - objectDefinition:
+        apiVersion: v1
+        kind: Node
+        metadata:
+          name: master-1
+    - objectDefinition:
+        apiVersion: v1
+        kind: Node
+        metadata:
+          name: master-2
+    - objectDefinition:
+        apiVersion: v1
+        kind: Node
+        metadata:
+          name: worker-3
+
+# vSphere: one storage MachineSet per worker MachineSet, CPU and memory overridden. The baremetal
+# policy labels nodes on the same compact cluster. replicas 2 caps both.
+- name: vsphere-compact
+  values:
+    stack:
+      storageNodes:
+        config:
+          replicas: 2
+          numCPUs: 16
+          memoryMiB: 65536
+        policies:
+          vmware:
+            enabled: true
+          baremetal:
+            enabled: true
+  # A compact cluster: two worker MachineSets at 0 replicas (one per failure domain), a storage
+  # MachineSet from an earlier evaluation, and three nodes that are all master and worker.
+  cluster:
+    - *infrastructure
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c1-x7k2p-worker-0
+        namespace: openshift-machine-api
+      spec:
+        replicas: 0
+        template:
+          spec:
+            providerSpec:
+              value:
+                numCPUs: 4
+                numCoresPerSocket: 1
+                memoryMiB: 16384
+                diskGiB: 120
+                template: c1-x7k2p-rhcos-dc1-cl1
+                workspace:
+                  datacenter: dc1
+                  datastore: /dc1/datastore/ds1
+                  folder: /dc1/vm/c1-x7k2p
+                  resourcePool: /dc1/host/cl1/Resources
+                  server: vcenter.example.com
+                network:
+                  devices:
+                    - networkName: vm-network-1
+                credentialsSecret:
+                  name: vsphere-cloud-credentials
+                userDataSecret:
+                  name: worker-user-data
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c1-x7k2p-worker-1
+        namespace: openshift-machine-api
+      spec:
+        replicas: 0
+        template:
+          spec:
+            providerSpec:
+              value:
+                numCPUs: 4
+                numCoresPerSocket: 4
+                memoryMiB: 16384
+                diskGiB: 120
+                template: c1-x7k2p-rhcos-dc1-cl2
+                workspace:
+                  datacenter: dc1
+                  datastore: /dc1/datastore/ds2
+                  folder: /dc1/vm/c1-x7k2p
+                  resourcePool: /dc1/host/cl2/Resources
+                  server: vcenter.example.com
+                network:
+                  devices:
+                    - networkName: vm-network-2
+                credentialsSecret:
+                  name: vsphere-cloud-credentials
+                userDataSecret:
+                  name: worker-user-data
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c1-x7k2p-storage-0
+        namespace: openshift-machine-api
+      spec:
+        replicas: 2
+        template:
+          spec:
+            providerSpec:
+              value:
+                numCPUs: 16
+                numCoresPerSocket: 1
+                memoryMiB: 65536
+                diskGiB: 120
+                template: c1-x7k2p-rhcos-dc1-cl1
+                workspace:
+                  datacenter: dc1
+                  datastore: /dc1/datastore/ds1
+                  folder: /dc1/vm/c1-x7k2p
+                  resourcePool: /dc1/host/cl1/Resources
+                  server: vcenter.example.com
+                network:
+                  devices:
+                    - networkName: vm-network-1
+                credentialsSecret:
+                  name: vsphere-cloud-credentials
+                userDataSecret:
+                  name: worker-user-data
+    - *master-0
+    - *master-1
+    - *master-2
+  # Each worker MachineSet is cloned under the storage role; CPU and memory from values, cores, disk,
+  # template, workspace and network from the cloned worker.
+  expected:
+    - template: vmware-storage-machinesets
+      objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-storage-0
+          namespace: openshift-machine-api
+        spec:
+          replicas: 2
+          template:
+            metadata:
+              labels:
+                machine.openshift.io/cluster-api-machine-role: storage
+                machine.openshift.io/cluster-api-machineset: c1-x7k2p-storage-0
+            spec:
+              metadata:
+                labels:
+                  cluster.ocs.openshift.io/openshift-storage: ""
+              taints:
+                - key: node.ocs.openshift.io/storage
+                  value: "true"
+                  effect: NoSchedule
+              providerSpec:
+                value:
+                  numCPUs: 16
+                  numCoresPerSocket: 1
+                  memoryMiB: 65536
+                  diskGiB: 120
+                  template: c1-x7k2p-rhcos-dc1-cl1
+                  workspace:
+                    datastore: /dc1/datastore/ds1
+                    resourcePool: /dc1/host/cl1/Resources
+                  network:
+                    devices:
+                      - networkName: vm-network-1
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-storage-1
+          namespace: openshift-machine-api
+        spec:
+          template:
+            spec:
+              providerSpec:
+                value:
+                  template: c1-x7k2p-rhcos-dc1-cl2
+                  workspace:
+                    datastore: /dc1/datastore/ds2
+                  network:
+                    devices:
+                      - networkName: vm-network-2
+    # With no dedicated workers every node is a candidate, capped at replicas.
+    - objectDefinition:
+        apiVersion: v1
+        kind: Node
+        metadata:
+          name: master-0
+          labels:
+            cluster.ocs.openshift.io/openshift-storage: ""
+    - objectDefinition:
+        apiVersion: v1
+        kind: Node
+        metadata:
+          name: master-1
+          labels:
+            cluster.ocs.openshift.io/openshift-storage: ""
+  # Only worker MachineSets are cloned: the existing storage MachineSet is not cloned again.
+  absent:
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-storage-c1-x7k2p-storage-0
+          namespace: openshift-machine-api
+    # The third node is beyond replicas.
+    - objectDefinition:
+        apiVersion: v1
+        kind: Node
+        metadata:
+          name: master-2

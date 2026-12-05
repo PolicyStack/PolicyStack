@@ -9,7 +9,7 @@ Onboard an imported cluster and turn on one element. Onboarding is four hand-off
 
 More: [How a change reaches a cluster](../concepts/overview.md#how-a-change-reaches-a-cluster).
 
-PolicyStack must be [installed](install.md) on the hub. The hub doesn't need its own fleet file for this. The examples use `prod-east-1`; replace it with your cluster's name.
+PolicyStack must be [installed](install.md) on the hub, which includes the hub's own fleet file, `fleet/hubs/<hub>.yaml`: without it nothing is installed. The examples use `prod-east-1`; replace it with your cluster's name.
 
 ## Onboard the cluster
 
@@ -185,6 +185,7 @@ oc --context prod-east-1 get argocd -n openshift-gitops         # the instance
 
 ## Next steps
 
+- [How PolicyStack works](../concepts/overview.md): the whole model, now that you have seen it run.
 - [How an element is built](../concepts/elements.md): where Policies and their names come from.
 - [Rolling out changes](../guides/rollout.md): promote, roll back, remove an element.
 - [Fleet recipes](../guides/fleet-recipes.md): onboard many clusters, or promote a group of them, in one PR.

@@ -99,15 +99,12 @@ done
 # which is what an adopter using the element gets, then everything on, then each profile.
 passes=(defaults all-on)
 for p in "$data"/profiles/*.yaml; do [ ! -f "$p" ] || passes+=("$(basename "$p" .yaml)"); done
-for el in "${render[@]}"; do
-  printf 'stack:\n  %s:\n    enabled: true\n' "$(yq '.stack | keys | .[0]' "$work/base/stack/$el/values.yaml")" > "$work/on-$el.yaml"
-done
 # flags <pass> <element>
 flags() {
   case $1 in
-    defaults) echo "--extra-values $data/baseline.yaml,$work/on-$2.yaml" ;;
-    all-on) echo "--all-on --extra-values $data/baseline.yaml,$data/inputs.yaml" ;;
-    *) echo "--extra-values $data/baseline.yaml,$work/on-$2.yaml,$data/profiles/$1.yaml" ;;
+    defaults) echo "--enable $2" ;;
+    all-on) echo "--all-on --extra-values $data/inputs.yaml" ;;
+    *) echo "--enable $2 --extra-values $data/profiles/$1.yaml" ;;
   esac
 }
 for side in base head; do
@@ -228,10 +225,12 @@ for el in "${render[@]}"; do
 done
 
 # install/ reaches every hub whose installRevision follows the default branch. The release version
-# line in install/Chart.yaml is left out.
+# line in install/Chart.yaml is left out. --name-status ignores -I, so a file is listed only when
+# --numstat, which honours it, has the file too.
 iflags=(--no-renames -I x-release-please-version "$base" "$head" -- install)
+touched=$(git -C "$work/head" diff --numstat "${iflags[@]}" | cut -f3)
 while read -r s f; do
-  [ -z "$f" ] || install+=("$(row "$(md <<< "$f")" "$s")")
+  [ -z "$f" ] || ! grep -qxF -- "$f" <<< "$touched" || install+=("$(row "$(md <<< "$f")" "$s")")
 done < <(git -C "$work/head" diff --name-status "${iflags[@]}")
 if [ ${#install[@]} -gt 0 ]; then
   git -C "$work/head" diff "${iflags[@]}" | tee -a "$work/stable-gate.patch" |

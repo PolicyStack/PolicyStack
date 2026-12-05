@@ -22,20 +22,26 @@ each cluster (`<element>-<cluster>`), and a PolicyStack GitHub release.
 
 ## Setup
 
-Tool versions live in `mise.toml`. [mise](https://mise.jdx.dev) installs each at the version CI
-uses: Go, Helm, Python, uv, prek (the hook runner) and the linters.
+Tool versions live in `mise.toml`, which adopters' repositories get too, and `mise.upstream.toml`,
+which copier leaves out: golangci-lint and helm-unittest (`untt`), which only upstream's checks
+use. [mise](https://mise.jdx.dev) loads the second on top of the first when `MISE_ENV=upstream`, and
+installs each tool at the version CI uses: Go, Helm, Python, uv, prek (the hook runner) and the
+linters.
 
 ```sh
 git clone https://github.com/<you>/PolicyStack.git && cd PolicyStack
+export MISE_ENV=upstream   # put this in your shell rc too, or golangci-lint and untt are missing
 mise install    # run `mise trust` first if mise says the config is not trusted
 eval "$(mise activate bash)"   # put this in your shell rc; see `mise activate --help` for others
-pip install -r tools/requirements.txt -r tools/requirements-docs.txt
+pip install -r tools/requirements-docs.txt
 prek install    # optional: run the hooks on each commit
 ```
 
 `mise install` only downloads the tools. Until `mise activate` puts them on `PATH`, `prek` and `go`
 are missing, and `make` silently uses whatever `helm` your system has, which may not render the way
-the hub does. The hooks call the mise tools directly, so they need the same `PATH`.
+the hub does. The hooks call the mise tools directly, so they need the same `PATH`. The
+`element-readmes` hook and `tools/create-element.sh` run `tools/doc-generator.py` with `uv run`,
+which installs the PyYAML its script header pins.
 
 Before opening a PR, run what each job of [CI](reference/ci.md#ci) and
 [Upstream](reference/ci.md#upstream) runs:
@@ -47,7 +53,7 @@ make -C tools/validator validate           # validate (Helm floor leg)
 make -C tools/validator lint test          # validator
 helm dependency update --skip-refresh lib/tests/fixtures/policy-stack-test && untt --strict lib/tests/fixtures/policy-stack-test   # library
 uv run --frozen --group dev --project tools/policystack pytest -q tools/policystack/tests   # launcher
-python -m unittest tools/test_doc_generator.py && zensical build --strict   # docs
+uv run --with-requirements tools/doc-generator.py python -m unittest tools/test_doc_generator.py && zensical build --strict   # docs
 ```
 
 The `library` job also runs `ct lint` (the `version` bump check, [Library changes](#library-changes)).
@@ -80,10 +86,13 @@ CI also runs `validate` with Helm 4.2.1; that leg is advisory
   maintainer other than its author signs off. The PR comment lists what changed, breaks apart from
   other output changes ([Stable](reference/ci.md#stable)).
 - Update `docs/` in the same PR.
-- A fix for a bad render or policy that reached a cluster adds a test that would have caught it:
-  extend the validator rule that covers it, or add a rule. Check files are named by topic, not rule
-  ID: `grep -l POLICY033 tools/validator/internal/checks/*.go` finds `prune.go`, tests in
-  `prune_test.go`. ACM template evaluation is in `internal/acmtemplates/`.
+- A fix for a bad render or policy that reached a cluster adds a test that would have caught it.
+  What an element applies is tested by a case in `stack/<element>/tests.yaml`
+  ([Tests](develop/elements.md#tests)). Go tests are for validator rules, the ACM template evaluator
+  (`internal/acmtemplates/`), lifecycle engines and `customMessage` evaluation; a mistake every
+  element could make is a rule. Check files are named by topic, not rule ID:
+  `grep -l POLICY033 tools/validator/internal/checks/*.go` finds `prune.go`, tests in
+  `prune_test.go`.
 - A new rule needs a row in the rules table of `tools/validator/README.md`
   ([Validator rules](reference/rules.md) includes it; `make test` fails without it) and in the phase
   table of [What it checks](develop/validation.md#what-it-checks), which nothing tests.
@@ -297,8 +306,9 @@ Rendered for fixture `hcp-kubevirt`, Policy `present-lifecycle-hcp-kubevirt` hol
       makes each wait for the one before. `TestOwnership`
       (`tools/validator/internal/acmtemplates/ownership_test.go`) finds the guard and skips `ready`
       and `manifests` by name.
-    - `default.remediationAction: enforce` with every gate `InformOnly`, which ACM keeps inform under
-      a Policy-level `enforce`. No `pruneObjectBehavior`: it lets a Policy delete a cluster.
+    - `default.remediationAction: enforce`, and gates named `guard`, `ready`, `detached` and
+      `destroyed`: `templates/policy.yaml` makes exactly those `InformOnly`, which ACM keeps inform
+      under a Policy-level `enforce`. No `pruneObjectBehavior`: it lets a Policy delete a cluster.
 
 4.  **Schema.** Add `<e>` to the `install.engine` enum in `values.schema.json`. For engine settings,
     add an `install.<e>` object and an `allOf` entry that requires its keys when `engine` is `<e>`
@@ -320,8 +330,7 @@ Rendered for fixture `hcp-kubevirt`, Policy `present-lifecycle-hcp-kubevirt` hol
       that object in `hubObjects` in `tools/validator/internal/acmtemplates/acmtemplates.go`.
     - Add a `TestOwnership` row (fixtures and the root's `apiVersion`, `kind` and namespace) and an
       `<e>_test.go` in `internal/acmtemplates`: profiles never reach `lifecycle/`. Element
-      [test cases](develop/elements.md#tests) don't cover engines: `make test-element` runs only
-      `stack/*/tests/`.
+      [test cases](develop/elements.md#tests) don't cover engines: only `stack/*/tests.yaml` runs.
 
 6.  **Engine-specific code.** Check each and extend it if the engine needs it:
     `lifecycle.releaseImage` picks `-x86_64` for `siteconfig` and `-multi` for every other engine;
@@ -372,5 +381,5 @@ Each page belongs to one section:
 
     ```sh
     zensical serve            # live preview; restart it after editing the README rules table
-    zensical build --strict   # what CI runs, after python -m unittest tools/test_doc_generator.py
+    zensical build --strict   # what CI runs, after the doc generator tests
     ```

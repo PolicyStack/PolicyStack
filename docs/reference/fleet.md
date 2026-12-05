@@ -46,12 +46,10 @@ Upstream ships no live fleet files; your repository adds them. Working examples 
       - environments/prod.yaml
       - datacenters/dc1.yaml
       - platforms/baremetal.yaml
-      - acm/acm-dc1.yaml # (3)!
     ```
 
     1.  Optional. Pins the `install/` this hub runs to a tag or SHA of your repository; leave it out to follow the default branch. A hub that pins it pins its own `revision` too ([Hub file](#hub-file)).
-    2.  The hub is a cluster like any other: every element these layers enable, at the action they set, runs on the hub too.
-    3.  Settings for the hub's own `acm` and `gitops` elements ([Hand the operators to PolicyStack](../guides/operators.md#hand-the-operators-to-policystack)). Listed last, so only `values/clusters/acm-dc1.yaml` overrides it. Hubs in one datacenter, such as an active hub and its DR hub, can list the same file.
+    2.  Shared layers only. The hub is a cluster like any other: every element these layers enable, at the action they set, runs on the hub too. Hub-only settings go in `values/clusters/acm-dc1.yaml`, read last without being listed ([Hub file](#hub-file)).
 
 ## File name
 
@@ -59,7 +57,7 @@ Upstream ships no live fleet files; your repository adds them. Working examples 
 
 ## Keys
 
-Two ApplicationSets on the hub read fleet files ([ApplicationSets](../concepts/architecture.md)). `policystack` creates the element Applications that configure a running cluster and reads `revision`, `valueFiles`, `version` and `channel`. `policystack-lifecycle` builds and destroys clusters and reads every key, but only in files that set `hub`. The pointer, `policystack-install`, reads only `installRevision`, and only in the hub's own file ([Install chart](install.md)).
+Two ApplicationSets on the hub read fleet files ([ApplicationSets](../concepts/architecture.md)). `policystack` creates the element Applications that configure a running cluster and reads `revision`, `valueFiles`, `version` and `channel`. `policystack-lifecycle` builds and destroys clusters and reads every key, but only in files that set `hub`. ApplicationSet `policystack-install` reads only `installRevision`, and only in the hub's own file ([Install chart](install.md)).
 
 | Key | Required | Effect |
 |---|---|---|
@@ -91,7 +89,7 @@ POLICY050 checks every fleet file before merge, in your repository's CI and in `
 - `hub`, `state` or `install` in a hub file, or `installRevision` in any other fleet file;
 - a cluster with `hub` whose name is not a DNS label, since the hub names the HostedCluster after it.
 
-POLICY052 then checks the `revision` itself ([Revision](#revision)), and each hub file's `installRevision`: it fails one that doesn't resolve, or whose commit has no `install/templates/install.yaml`, the pointer that reads it.
+POLICY052 then checks the `revision` itself ([Revision](#revision)), and each hub file's `installRevision`: it fails one that doesn't resolve, or whose commit has no `install/templates/install.yaml`, the `policystack-install` ApplicationSet that reads it.
 
 ### Quote numbers and booleans
 
@@ -135,7 +133,29 @@ oc get applicationset policystack policystack-lifecycle -n openshift-gitops \
 
 A hub reads `fleet/hubs/<hubName>.yaml`, never `fleet/<cluster>.yaml`. It may not set `hub`, `state` or `install`: a hub cannot build itself, and `policystack-lifecycle` never reads `fleet/hubs/`. Only a hub file may set `installRevision`.
 
-`installRevision` pins this hub's `install/`, the ApplicationSets and their objects, apart from `revision`, which pins what the hub's own elements render. Use a tag or SHA of your repository, or a protected branch; the pointer reads it at HEAD, so the change reaches the hub within minutes of the merge. Without it, the hub runs `install/` from the default branch and takes every `install/` change at the merge.
+A hub file lists shared layers only, the same ones a managed cluster in its environment, datacenter, platform and node layout would list. Everything only this hub gets goes in `values/clusters/<hubName>.yaml`, which the hub reads last without it being listed, like any cluster file:
+
+```yaml
+# fleet/hubs/acm-dc1.yaml
+revision: main
+valueFiles:                     # lowest precedence first
+  - environments/prod.yaml
+  - datacenters/dc1.yaml
+  - platforms/baremetal.yaml
+  - topologies/single-node.yaml # (1)!
+  - profiles/platform.yaml      # (2)!
+# values/clusters/acm-dc1.yaml  # (3)!
+```
+
+1.  Only on a single-node hub ([Topology layers](../concepts/values.md#topology-layers)).
+2.  If you copied it ([Platform profile](../concepts/values.md#platform-profile)).
+3.  Not listed: always read last. It holds the hub's own settings:
+    - `stack.gitops.policies.instance` and `link` off, so PolicyStack never reconciles the Argo CD instance that delivers it. The launcher writes this when you give it a hub name; changes nothing until `gitops` is on.
+    - From [Install the operators](../start/install.md#install-the-operators): `stack.acm.config.availabilityConfig` and fixes to match operators already running. That step renders with `-f values/clusters/<hubName>.yaml`.
+    - At [handover](../guides/operators.md#hand-the-operators-to-policystack), `enabled: true` for `acm` and `gitops`.
+    - Elements that run once per hub, such as ACS `central` ([ACS](../elements/acs.md)).
+
+`installRevision` pins this hub's `install/`, the ApplicationSets and their objects, apart from `revision`, which pins what the hub's own elements render. Use a tag or SHA of your repository, or a protected branch; `policystack-install` reads it at HEAD, so the change reaches the hub within minutes of the merge. Without it, the hub runs `install/` from the default branch and takes every `install/` change at the merge.
 
 For a canary, pin some hubs and move the pin by PR, one hub at a time ([Install chart](../guides/upgrading.md#install-chart)). A hub that pins `installRevision` must pin the clusters it renders to tags or SHAs too, its own `revision` included: POLICY052 fails a pin newer than the hub's `installRevision`, so a cluster on the default branch would fail every framework update PR.
 

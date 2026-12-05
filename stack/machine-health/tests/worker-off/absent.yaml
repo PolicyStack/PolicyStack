@@ -1,5 +1,0 @@
-- apiVersion: machine.openshift.io/v1beta1
-  kind: MachineHealthCheck
-  metadata:
-    name: c1-storage-a
-    namespace: openshift-machine-api

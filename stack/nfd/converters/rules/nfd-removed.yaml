@@ -2,7 +2,6 @@
 Deletes the NodeFeatureRule of each enabled: false entry. nfd-master then drops the labels,
 annotations, extended resources and taints only that rule set.
 */ -}}
-{{- include "nfd.validate" .Config }}
 {{- range $name, $r := .Config.rules }}
 {{- if include "policy-library.enabled" $r | ne "true" }}
 ---

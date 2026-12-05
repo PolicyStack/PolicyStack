@@ -20,8 +20,9 @@ _exclude:
   - __pycache__
   - "*.py[co]"
   # Elements come per element, docs and examples stay upstream, and adopter-owned paths are never
-  # written. Upstream test data is left out too: tools/validator's Makefile and Go tests, and the
-  # tools/policystack tests, run in upstream.yml only. The launcher reads upgrades/ from upstream.
+  # written. Upstream tests and their data are left out too: tools/validator's fixture passes and Go
+  # tests, and the tools/policystack tests, run in upstream.yml only. The launcher reads upgrades/
+  # from upstream.
   - |
     {% if not element %}
     /stack
@@ -30,6 +31,7 @@ _exclude:
     /README.md
     /CHANGELOG.md
     /CLAUDE.md
+    /mise.upstream.toml
     /renovate.json
     /.release-please
     /.github/CODEOWNERS
@@ -50,6 +52,8 @@ _exclude:
     /tools/validator/testdata/clusters
     /tools/validator/testdata/inputs.yaml
     /tools/validator/testdata/profiles
+    /tools/validator/**/*_test.go
+    /tools/validator/internal/chart/testdata
     /upgrades
     {% endif %}
 

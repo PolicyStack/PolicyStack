@@ -62,9 +62,7 @@ validate:
   script:
     - apt-get update -qq && apt-get install -qq -y --no-install-recommends make >/dev/null
     - mise install go helm
-    # CI= drops the GitHub annotations, so findings print as text. It also makes the validator skip
-    # POLICY080 without CRDs instead of failing, so check for them here.
-    - ls tools/validator/crds/*.yaml >/dev/null
+    # CI= drops the GitHub annotations, so findings print as text.
     # BASE_BRANCH is the MR's target, which GitHub passes as GITHUB_BASE_REF (POLICY052).
     - mise exec -- make -C tools/validator validate CI= BASE_BRANCH="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}"
 

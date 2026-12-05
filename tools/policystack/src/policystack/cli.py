@@ -27,6 +27,22 @@ MAJOR = "major release: follow docs/guides/upgrading.md#majors"
 OPTIONAL = "named only by policies that ship disabled; POLICY011 fails once a cluster enables one"
 # hubName: a lowercase DNS label within the naming budget (docs/concepts/policies.md#naming-limits)
 HUB_NAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?")
+# values/clusters/<hub>.yaml, the hub's only hub-only layer, unless an example file took the path
+HUB_VALUES = """\
+# Hub-only values for {hub}: the hub reads this file last, without its fleet file listing it.
+# Hand the hub's ACM and Argo CD to the acm and gitops elements here:
+# {docs}guides/operators/#hand-the-operators-to-policystack
+stack:
+  # PolicyStack never reconciles the Argo CD instance that delivers it: a bad value there would
+  # break the path that delivers the fix. link is the console link to that instance and would stay
+  # Pending. Changes nothing while gitops is off.
+  gitops:
+    policies:
+      instance:
+        enabled: false
+      link:
+        enabled: false
+"""
 
 
 def _tty() -> bool:
@@ -156,13 +172,16 @@ def _copy(url: str, mirror: Path, tag: str, root: Path, scopes) -> None:
 def _docs(tag: str) -> str:
     """The docs site's version of tag: mike publishes X.Y, and a prerelease's docs are dev."""
     v = cat.version(tag)
-    return f"{DOCS}/{'dev' if v.is_prerelease else f'{v.major}.{v.minor}'}/start/"
+    return f"{DOCS}/{'dev' if v.is_prerelease else f'{v.major}.{v.minor}'}/"
 
 
 def _next(tag: str, dst: Path, hub: str) -> str:
     """The rest of docs/start/install.md, in its order."""
-    page, url = _docs(tag), "<your repository URL>"
-    fleet = f"write fleet/hubs/<hub>.yaml and commit it: {page}install/#add-the-hubs-fleet-file"
+    page, url = f"{_docs(tag)}start/", "<your repository URL>"
+    fleet = (
+        "write fleet/hubs/<hub>.yaml and values/clusters/<hub>.yaml, and commit them: "
+        f"{page}install/#add-the-hubs-fleet-file"
+    )
     steps = [
         f"cd {dst} && mise trust && mise install",
         *([] if hub else [fleet]),
@@ -219,6 +238,8 @@ def install(a) -> None:
         a.hub = hub.unsafe_ask().strip()
     fleet = f"fleet/hubs/{a.hub}.yaml" if a.hub else ""
     picked, files = set(a.elements), a.examples or []
+    guard = f"values/clusters/{a.hub}.yaml" if a.hub else ""
+    guard = "" if guard in files else guard  # a picked example is theirs
     _unknown(picked, elements, "elements")
     _unknown(files, examples, "example files")
     implied = {}  # "enabled by" wins over "configured by"; LOCKED are copied anyway
@@ -234,6 +255,8 @@ def install(a) -> None:
         print(f"  example files, yours from now on: {', '.join(files)}")
     if fleet:
         print(f"  hub fleet file: {fleet} (revision: main)")
+    if guard:
+        print(f"  hub values file: {guard} (gitops instance and link off)")
     for f in files:  # a cluster file is read last, unlisted, by the cluster it names
         if not (m := CLUSTER_FILE.fullmatch(f)):
             continue
@@ -251,6 +274,8 @@ def install(a) -> None:
             repo.write(dst / path, data)
         if fleet:  # lists no layers: the hub applies only values/clusters/<hub>.yaml
             repo.write(dst / fleet, b"revision: main\n")
+        if guard:
+            repo.write(dst / guard, HUB_VALUES.format(hub=a.hub, docs=_docs(tag)).encode())
         git("add", "-A", cwd=dst)
         git("commit", "-q", "-m", f"chore: PolicyStack {tag}", cwd=dst)
     except BaseException:
@@ -488,7 +513,8 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--pre", action="store_true", help="also list prereleases (vX.Y.Z-rc.N)")
     i.add_argument("--elements", type=_csv, help="comma-separated element names")
     i.add_argument("--examples", type=_csv, help="comma-separated values/ files")
-    i.add_argument("--hub", help="hubName, to write fleet/hubs/<hub>.yaml; default: ask, or none")
+    hub = "hubName, to write fleet/hubs/<hub>.yaml and values/clusters/<hub>.yaml"
+    i.add_argument("--hub", help=f"{hub}; default: ask, or none")
     s = sub.add_parser("add", help="add elements at the framework's release")
     s.add_argument("elements", nargs="*")
     u = sub.add_parser("update", help="update on branch policystack/update-<release>")

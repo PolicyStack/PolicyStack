@@ -246,7 +246,8 @@ def test_install(installed, up):
     assert out.endswith(
         f"created {ad}: one commit on main, nothing pushed.\nNext:\n"
         f"  1. cd {ad} && mise trust && mise install\n"
-        f"  2. write fleet/hubs/<hub>.yaml and commit it: {DOCS}install/#add-the-hubs-fleet-file\n"
+        "  2. write fleet/hubs/<hub>.yaml and values/clusters/<hub>.yaml, and commit them: "
+        f"{DOCS}install/#add-the-hubs-fleet-file\n"
         "  3. git remote add origin <your repository URL> && git push -u origin main\n"
         f"  4. protect the repository: {DOCS}install/#protect-the-repository\n"
         f"  5. unless the hub already runs ACM, install the operators: {DOCS}install/#install-the-operators\n"
@@ -280,11 +281,15 @@ def test_install_refusals(up, tmp_path, capsys, argv, err):
 
 
 def test_install_hub(up, tmp_path, capsys):
-    """--hub writes the hub's fleet file, listing no layers, into the install's one commit."""
+    """--hub writes the hub's fleet file, listing no layers, and its values file, holding the
+    gitops guard, into the install's one commit."""
     ad = tmp_path / "x"
     argv = ("install", "--src", up, "--to", "v1.0.0", "--elements", "", "--hub", "hub-east")
     rc, out = ps(capsys, *argv, str(ad))
     assert rc == 0 and "  hub fleet file: fleet/hubs/hub-east.yaml (revision: main)\n" in out
+    assert (
+        "  hub values file: values/clusters/hub-east.yaml (gitops instance and link off)\n" in out
+    )
     assert out.endswith(
         "  6. oc delete applicationset policystack-install -n openshift-gitops "
         "--cascade=foreground --ignore-not-found && helm template policystack ./install "
@@ -294,6 +299,13 @@ def test_install_hub(up, tmp_path, capsys):
     )
     assert sh(ad, "git", "show", "HEAD:fleet/hubs/hub-east.yaml") == "revision: main\n"
     assert [p.name for p in (ad / "fleet").rglob("*")] == ["hubs", "hub-east.yaml"]
+    guard = sh(ad, "git", "show", "HEAD:values/clusters/hub-east.yaml")
+    assert guard == cli.HUB_VALUES.format(hub="hub-east", docs="https://policystk.io/1.0/")
+    assert guard.startswith("# Hub-only values for hub-east: ")
+    assert guard.endswith(
+        "  gitops:\n    policies:\n      instance:\n        enabled: false\n"
+        "      link:\n        enabled: false\n"
+    )
     assert log(ad, "HEAD") == ["chore: PolicyStack v1.0.0"]
     assert sh(ad, "git", "status", "--porcelain") == ""
     assert "note:" not in out
@@ -306,6 +318,9 @@ def test_install_hub_cluster_file_noted(up, tmp_path, capsys):
     assert rc == 0
     assert "  note: the hub applies values/clusters/prod.yaml at bootstrap, no PR\n" in out
     assert "once fleet/prod.yaml exists" not in out
+    # the picked example is theirs: no guard is written over it
+    assert "hub values file" not in out
+    assert (tmp_path / "x/values/clusters/prod.yaml").read_text().startswith("stack:\n")
 
 
 def test_install_cluster_file_warns_with_a_hub(up, tmp_path, capsys):
@@ -330,7 +345,10 @@ def test_install_empty_hub_is_none(up, tmp_path, capsys):
     )
     assert rc == 0 and "hub fleet file" not in out and not (ad / "fleet").exists()
     assert "--set-string hubName=<hub> " in out
-    assert "  2. write fleet/hubs/<hub>.yaml and commit it: " in out
+    assert (
+        "  2. write fleet/hubs/<hub>.yaml and values/clusters/<hub>.yaml, and commit them: " in out
+    )
+    assert not (ad / "values").exists()
 
 
 def test_install_hub_prompt(up, tmp_path, monkeypatch, capsys):
@@ -354,6 +372,7 @@ def test_install_hub_prompt(up, tmp_path, monkeypatch, capsys):
     assert check("") is True and check(" hub-east ") is True
     assert "lowercase DNS label" in check("Hub_East")
     assert (ad / "fleet/hubs/hub-east.yaml").read_text() == "revision: main\n"
+    assert (ad / "values/clusters/hub-east.yaml").exists()
 
 
 def test_install_default_is_newest(up, tmp_path):

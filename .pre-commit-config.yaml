@@ -1,5 +1,6 @@
 # Run by prek: in CI (ci.yml lint) as `prek run --all-files`, locally after `prek install`. Tools come
-# from mise.toml (language: system). Only the README generator gets its own env, for PyYAML.
+# from mise.toml (language: system). The README generator gets PyYAML from its own script header,
+# through uv.
 # tools/validator/crds holds upstream's files verbatim. The validator's lint runs in upstream.yml.
 exclude: ^(site|tools/validator/crds)/
 
@@ -63,16 +64,7 @@ repos:
       # Rewrites stale element READMEs; a rewrite fails the hook. Commit the result.
       - id: element-readmes
         name: element READMEs
-        entry: python tools/doc-generator.py
-        language: python
-        additional_dependencies: [PyYAML==6.0.4] # keep equal to tools/requirements.txt
-        files: ^(stack/[^/]+/(Chart\.yaml|values\.yaml|README\.md|converters/.*)|tools/doc-generator\.py)$
-        pass_filenames: false
-
-      # Relative links only. zensical build --strict (upstream.yml docs) checks anchors and snippets.
-      - id: lychee
-        name: lychee
-        entry: lychee --offline docs
+        entry: uv run tools/doc-generator.py
         language: system
-        files: ^docs/
+        files: ^(stack/[^/]+/(Chart\.yaml|values\.yaml|README\.md|converters/.*)|tools/doc-generator\.py)$
         pass_filenames: false

@@ -12,9 +12,9 @@ guard the framework. A repository hosted on GitLab runs the same adopter checks 
 | -------- | ------- | ---------- | ------------------ |
 | [CI](#ci) (`ci.yml`) | Every PR and `main` push | A hook, the secret scan or the validator fails | Runs |
 | [PR Title](#pr-title) (`pr-title.yml`) | Every PR, including title edits | The title is not a Conventional Commit | Runs |
-| [Policy Validate](#policy-validate) (`validate.yml`) | Called by CI | A validator error, a bad fleet pin, a broken install chart or pointer | Runs, including the `fleet/` pass |
+| [Policy Validate](#policy-validate) (`validate.yml`) | Called by CI | A validator error, a failing element test case, a bad fleet pin, a broken install chart or `policystack-install` | Runs, including the `fleet/` pass |
 | [Render Diff](#render-diff) (`render-diff.yml`) | PRs into the default branch changing `stack/`, `lifecycle/`, `lib/`, `install/`, `values/`, `values.yaml`, `fleet/`, `tools/validator/` or Render Diff itself | Never: it only comments | Comments only when `fleet/` has files, so only in yours |
-| [Upstream](#upstream) (`upstream.yml`) | Every PR and `main` push | The policy-library lint or tests, a validator lint or test, an element test case that doesn't match (POLICY084), a stale CRD, the doc generator tests or the site build fails | Absent: copier leaves it out |
+| [Upstream](#upstream) (`upstream.yml`) | Every PR and `main` push | The policy-library lint or tests, a validator lint or test, a stale CRD, the doc generator tests or the site build fails | Absent: copier leaves it out |
 | [Stable](#stable) (`stable.yml`, `stable-review.yml`) | PRs into `main` | Never fails on a change: the required `stable` status waits for a maintainer's sign-off | Absent: copier leaves it out |
 
 A new push to a PR cancels its running CI, Upstream and Render Diff checks. CI, Upstream and Policy
@@ -65,8 +65,7 @@ prek is a pre-commit-compatible hook runner, installed by `mise install`. It rea
 | `gitleaks` | Staged changes, for secrets ([Secret scan](#secret-scan)). Never the whole tree, even under `--all-files` |
 | `shellcheck` | Shell scripts |
 | `ruff-check`, `ruff-format` | Every Python file (`tools/*.py`, `tools/policystack/`) |
-| `element-readmes` | Regenerates `stack/*/README.md`, except for elements with a `.copier-answers.yml`: their README is upstream's ([Element reference](../develop/elements.md#element-reference)) |
-| `lychee` | Link checker: relative links in `docs/`, offline |
+| `element-readmes` | Regenerates `stack/*/README.md`, except for elements with a `.copier-answers.yml`: their README is upstream's ([Element reference](../develop/elements.md#element-reference)). Runs `tools/doc-generator.py` with `uv run` |
 
 `check-yaml`, `trailing-whitespace`, `end-of-file-fixer` and `check-added-large-files` skip
 `templates/`, `converters/` and `__snapshot__/`, which are YAML only once rendered.
@@ -133,10 +132,10 @@ none of this runs there.
 
 | Job | Runs |
 | --- | ---- |
-| `library` | policy-library in `lib/`: `ct lint --config lib/ct.yaml`, which fails a change to `lib/policy-library` without a `version` bump and runs `helm lint --strict`; then the helm-unittest suites in `lib/tests` (`untt --strict`), failing on a snapshot that is not committed ([Library changes](../contributing.md#library-changes)) |
-| `validator` | `make -C tools/validator lint` (golangci-lint, `go mod tidy -diff`, govulncheck), `test`, and `test-element`, which fails on any element test case that doesn't match ([Tests](../develop/elements.md#tests)); the [Stable](#stable) gate's tests (`.github/scripts/stable-gate-test.sh`); then `make crds`, failing when `tools/validator/crds/` differs from the files the Makefile pins ([CRD schemas](../develop/validation.md#crd-schemas)) |
+| `library` | With `MISE_ENV=upstream`, for `untt` from `mise.upstream.toml`. policy-library in `lib/`: `ct lint --config lib/ct.yaml`, which fails a change to `lib/policy-library` without a `version` bump and runs `helm lint --strict`; then the helm-unittest suites in `lib/tests` (`untt --strict`), failing on a snapshot that is not committed ([Library changes](../contributing.md#library-changes)) |
+| `validator` | With `MISE_ENV=upstream`, for golangci-lint from `mise.upstream.toml`. `make -C tools/validator lint` (golangci-lint, `go mod tidy -diff`, govulncheck) and `test`; the [Stable](#stable) gate's tests (`.github/scripts/stable-gate-test.sh`); then `make crds`, failing when `tools/validator/crds/` differs from the files the Makefile pins ([CRD schemas](../develop/validation.md#crd-schemas)) |
 | `launcher` | `uv lock --check` (`tools/policystack/uv.lock` matches `pyproject.toml`), then the launcher's tests (`pytest tools/policystack/tests`): unit tests, generic checks of this checkout's `stack/` and `values/`, and install, add and update run end to end through copier against a synthetic upstream that uses this checkout's `copier.yml` |
-| `docs` | Doc generator tests (`python -m unittest tools/test_doc_generator.py`), then `zensical build --strict` |
+| `docs` | Doc generator tests (`python -m unittest tools/test_doc_generator.py`, with the PyYAML the generator's script header pins), then `zensical build --strict`, which fails on a relative `.md` link or anchor that does not resolve |
 | `upstream` | The required check over `library`, `validator`, `launcher` and `docs` |
 | `release` | `main` pushes in `PolicyStack/PolicyStack` only, after `upstream`: release-please opens or updates the release PR and, once it merges, tags it `vX.Y.Z` ([Releases](../contributing.md#releases)) |
 | `pages` | After `release`: builds the versioned site with mike ([Documentation site](#documentation-site)) |
@@ -261,9 +260,9 @@ ruleset.
 ## Policy Validate
 
 Runs the [validator](../develop/validation.md). Findings are annotated on the PR at the file and
-line to fix. Errors fail the job, warnings only annotate. Element [test cases](../develop/elements.md#tests)
-only warn here: a case that doesn't match is a POLICY084 warning. Upstream's [`validator`](#upstream)
-job runs the same cases with `make test-element`, which fails on them.
+line to fix. Errors fail the job, warnings only annotate. An element
+[test case](../develop/elements.md#tests) that doesn't match fails the job, with an annotation on the
+entry in `tests.yaml`.
 
 The job runs twice. The leg that counts uses the Helm in `mise.toml`, 3.18.4: Argo CD renders every
 element with the Helm bundled in OpenShift GitOps, and OpenShift GitOps 1.18, the oldest PolicyStack
@@ -279,9 +278,7 @@ make -C tools/validator validate   # (1)!
 
 1.  Up to four validator passes: the fixtures, the profiles (both upstream only), the element test
     cases, then your `fleet/` ([What `validate` runs](../develop/validation.md#what-validate-runs)).
-    A test case that can't run at all, such as one whose `cluster.yaml` is broken, is a warning
-    annotation too: `the test case did not run (make -C tools/validator test-element shows why)`.
-    Run that command locally to see the cause. POLICY080 reads the committed [CRDs](../develop/validation.md#crd-schemas), so the job needs no
+    POLICY080 reads the committed [CRDs](../develop/validation.md#crd-schemas), so the job needs no
     network beyond Go modules.
 
 !!! note
@@ -327,8 +324,8 @@ fleet file from the PR.
 
 ### Install chart (POLICY071)
 
-Only the pointer, ApplicationSet `policystack-install`, is applied by hand, by the bootstrap
-command. It generates Application `policystack`, which syncs all of `install/`, the pointer included,
+Only ApplicationSet `policystack-install` is applied by hand, by the bootstrap command. It
+generates Application `policystack`, which syncs all of `install/`, `policystack-install` included,
 on each hub after the merge, so a broken `install/` can lock a hub out of its own updates. Upstream checks it in
 the fixtures pass; your repository checks it in the `fleet/` pass, so only once `fleet/` has a file.
 It reads `stack/acm` and `stack/gitops`, which every repository needs. The check fails when:
@@ -337,20 +334,20 @@ It reads `stack/acm` and `stack/gitops`, which every repository needs. The check
 - `helm template install` succeeds with an empty `hubName` or `gitRepo`. Neither has a usable
   default: `hubName` picks the hub's own fleet file and the clusters it builds, `gitRepo` is the repository Argo CD reads.
 - `policyNamespace` differs between `install/values.yaml` and `values.yaml`, which the elements read.
-- An ApplicationSet (or its Application template), the pointer included, the GitOpsCluster or its
+- An ApplicationSet (or its Application template), `policystack-install` included, the GitOpsCluster or its
   Placement lacks `velero.io/exclude-from-backup: "true"`. ACM backup restores onto a passive hub, where a restored
   ApplicationSet would rebuild the old hub's clusters ([Hub disaster recovery](../guides/lifecycle.md#hub-disaster-recovery)).
 - `install/operators` doesn't render the ACM and GitOps operators plus a MultiClusterHub
   ([Installation](../start/install.md)).
 - An `install/` object lacks `argocd.argoproj.io/sync-options: Prune=false,Delete=false`. Argo CD
   must never prune or delete an install object, whatever a commit removes.
-- ApplicationSet `policystack-install`, `policystack` or `policystack-lifecycle` is missing, the
-  pointer lacks `preserveResourcesOnDeletion: true`, or its git generator doesn't read
+- ApplicationSet `policystack-install`, `policystack` or `policystack-lifecycle` is missing,
+  `policystack-install` lacks `preserveResourcesOnDeletion: true`, or its git generator doesn't read
   `fleet/hubs/<hubName>.yaml` at `HEAD` from `gitRepo`. A wrong generator yields no Application,
   and nothing in Git can repair it: only rerunning the bootstrap command does.
-- The pointer's Application, evaluated for each hub file, isn't named `policystack`, or its
-  `targetRevision` isn't the hub file's `installRevision` (`HEAD` without one), its path isn't
-  `install`, its `repoURL` isn't `gitRepo`, its release name isn't `policystack`, its `valuesObject`
+- The Application `policystack-install` generates, evaluated for each hub file, isn't named
+  `policystack`, or its `targetRevision` isn't the hub file's `installRevision` (`HEAD` without
+  one), its path isn't `install`, its `repoURL` isn't `gitRepo`, its release name isn't `policystack`, its `valuesObject`
   isn't exactly `gitRepo` and `hubName`, it prunes, lacks `selfHeal`, has a finalizer, has no
   positive `retry.limit` or syncs with `ServerSideApply=true`.
 - The Application names and injected values that ApplicationSets `policystack` and
@@ -397,8 +394,8 @@ when the PR moves it. These changes list as
     An object that `install/` stops rendering lists as removed, but it stays on the hub: every
     install object carries `Prune=false,Delete=false`. Delete it by hand once nothing uses it.
 
-It renders with the [baseline](../develop/validation.md#baseline) selector, so Placements show
-`name Exists`, not the per-cluster selector. It checks only that the render succeeds: findings come
+It renders with the values Argo CD injects, the per-cluster selector included
+([Injected values](../develop/validation.md#injected-values)). It checks only that the render succeeds: findings come
 from Policy Validate.
 
 ### Reading the comment

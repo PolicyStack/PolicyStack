@@ -13,10 +13,10 @@ and copier without the launcher. Walkthroughs:
 
 | Needs | Why |
 |---|---|
-| [mise](https://mise.jdx.dev) | Installs uv and Python at the versions `mise.toml` pins (`mise install`), and runs the tasks below |
+| [mise](https://mise.jdx.dev) | Runs uv for the first run, `install` ([Create your repository](../start/install.md#create-your-repository)). In your repository, installs uv and Python at the versions `mise.toml` pins (`mise install`), and runs the tasks below |
 | make | `mise run validate`, and so `mise run update`, run the validator through `tools/validator/Makefile` |
 | git 2.43 or later | `git merge-file --object-id`, used to carry your edits into files upstream renamed. Not checked at start |
-| Network access to upstream's Git and to PyPI | Upstream through `git`, so `url.insteadOf` mirrors apply. PyPI once: uv installs copier 9.19.1 and the other packages `tools/policystack/uv.lock` pins into `tools/policystack/.venv`. Without either: [Workstation](../guides/disconnected.md#workstation) |
+| Network access to upstream's Git and to PyPI | Upstream through `git`, so `url.insteadOf` mirrors apply. PyPI on the first run, where uvx installs copier 9.19.1 and the other packages `tools/policystack/pyproject.toml` pins into uv's cache, and once in your repository, where uv installs what `tools/policystack/uv.lock` pins into `tools/policystack/.venv`. Without either: [Workstation](../guides/disconnected.md#workstation) |
 
 Tested on Linux only.
 
@@ -28,8 +28,7 @@ Tested on Linux only.
 | `mise run update [args]` | `ps update [args]`, then `validate` only if the update exited `0`. Non-zero if either fails |
 | `mise run validate` | `make -C tools/validator validate BASE_BRANCH="${BASE_BRANCH:-main}"` ([Running it](../develop/validation.md#running-it)) |
 
-mise runs every task from the directory that holds `mise.toml`, wherever you call it. Give
-`install` an absolute path.
+mise runs every task from the directory that holds `mise.toml`, wherever you call it.
 
 ## Commands
 
@@ -40,8 +39,9 @@ policystack install [--src URL] [--to vX.Y.Z] [--pre] [--elements a,b] [--exampl
                     [--hub NAME] DIR
 ```
 
-Your repository doesn't exist yet, so `install` runs as `mise run ps -- install` in the launcher
-fetched from an upstream release ([Create your repository](../start/install.md#create-your-repository)).
+Your repository doesn't exist yet, so `install` runs through uvx, straight from an upstream release
+tag ([Create your repository](../start/install.md#create-your-repository)). `DIR` is relative to
+the directory you run it from.
 
 | Flag | Default | Effect |
 |---|---|---|
@@ -51,7 +51,7 @@ fetched from an upstream release ([Create your repository](../start/install.md#c
 | `--pre` | Off | Also list prereleases in the picker, and take the newest of them as the default without a terminal |
 | `--elements` | A picker. Required without a terminal; may be `''` | Comma-separated elements |
 | `--examples` | A picker; without a terminal, none | Comma-separated files from upstream's `values/` |
-| `--hub` | A prompt; without a terminal, none. May be `''` for none | The hub's `hubName`. Writes `fleet/hubs/<hub>.yaml` containing only `revision: main` ([Add the hub's fleet file](../start/install.md#add-the-hubs-fleet-file)) |
+| `--hub` | A prompt; without a terminal, none. May be `''` for none | The hub's `hubName`. Writes `fleet/hubs/<hub>.yaml` containing only `revision: main`, and `values/clusters/<hub>.yaml` turning the `gitops` `instance` and `link` Policies off ([Add the hub's fleet file](../start/install.md#add-the-hubs-fleet-file)) |
 
 It copies the framework, then each element in its own scope: `acm`, `gitops` and `upgrade`
 (always, locked in the picker), the ones you picked, every element a picked example file names
@@ -61,8 +61,12 @@ key that names a missing element, and every hard dependency of those, transitive
 `+ <element> configured by <file>` or `+ <element> needed by <element>` line for each element you
 didn't pick; `acm`, `gitops` and `upgrade` get none. The picked example files are copied byte for
 byte and are yours from then on. Then `git init -b main` and one commit,
-`chore: PolicyStack <tag>`, which also holds the hub's fleet file when `--hub` named one. That
-file lists no layers. Nothing is pushed.
+`chore: PolicyStack <tag>`, which also holds the hub's two files when `--hub` named one: its fleet
+file, which lists no layers, and its own layer `values/clusters/<hub>.yaml`, unless you picked that
+path as an example file, which is then yours as copied
+([Hub file](fleet.md#hub-file)). The summary prints `hub fleet file: fleet/hubs/<hub>.yaml
+(revision: main)` and `hub values file: values/clusters/<hub>.yaml (gitops instance and link off)`
+for them. Nothing is pushed.
 
 A cluster reads `values/clusters/<name>.yaml` last without listing it, so each picked cluster file
 gets a `note:` line in the summary:
@@ -79,7 +83,7 @@ A failure or Ctrl-C before the commit removes `DIR`. After the commit it prints
 | Step | Text |
 |---|---|
 | 1 | `cd DIR && mise trust && mise install` |
-| 2 | Without a hub name only: `write fleet/hubs/<hub>.yaml and commit it:` and the URL of [Add the hub's fleet file](../start/install.md#add-the-hubs-fleet-file) |
+| 2 | Without a hub name only: `write fleet/hubs/<hub>.yaml and values/clusters/<hub>.yaml, and commit them:` and the URL of [Add the hub's fleet file](../start/install.md#add-the-hubs-fleet-file) |
 | 3 | `git remote add origin <your repository URL> && git push -u origin main` |
 | 4 | `protect the repository:` and its URL |
 | 5 | `unless the hub already runs ACM, install the operators:` and its URL |
@@ -93,9 +97,9 @@ The bootstrap step, with `<hub>` the `--hub` name if one was given:
 oc delete applicationset policystack-install -n openshift-gitops --cascade=foreground --ignore-not-found && helm template policystack ./install --show-only templates/install.yaml --set-string hubName=<hub> --set-string gitRepo=<your repository URL> | oc apply -f -
 ```
 
-With a hub name, the hub's file is already in the first commit: step 2 is left out and the steps
-after it move up by one. The file comes before the push because the bootstrap reads it from the
-default branch and creates nothing until it is there.
+With a hub name, the hub's files are already in the first commit: step 2 is left out and the steps
+after it move up by one. The files come before the push because the bootstrap reads the fleet file
+from the default branch and creates nothing until it is there.
 
 Each URL opens that section in the docs of the installed release,
 `https://policystk.io/<X.Y>/start/...`, with `<X.Y>` the release's major and minor; a prerelease
@@ -301,14 +305,12 @@ that isn't blocked.
 
 ## Release candidates
 
-A prerelease, `vX.Y.Z-rc.N`, is for trying a release before it ships; the [contract](compatibility.md#versions) doesn't cover it. Fetch the launcher from the candidate, and name it:
+A prerelease, `vX.Y.Z-rc.N`, is for trying a release before it ships; the [contract](compatibility.md#versions) doesn't cover it. Run the launcher from the candidate, and name it:
 
 ```sh
-git clone --depth 1 --filter=blob:none --sparse --branch v1.0.0-rc.3 \
-  https://github.com/PolicyStack/PolicyStack.git ~/policystack
-git -C ~/policystack sparse-checkout set tools/policystack
-cd ~/policystack && mise trust && mise install
-mise run ps -- install --to v1.0.0-rc.3 ~/<repo> # (1)!
+mise x uv@0.13 -- uvx --python 3.14 \
+  --from 'git+https://github.com/PolicyStack/PolicyStack.git@v1.0.0-rc.3#subdirectory=tools/policystack' \
+  policystack install --to v1.0.0-rc.3 ~/<repo> # (1)!
 ```
 
 1.  Or `--pre` in place of `--to v1.0.0-rc.3`, to pick among candidates and releases. A candidate must ship `tools/policystack`; `v1.0.0-rc.1` and `v1.0.0-rc.2` predate the launcher. Later, `mise run update` moves the repository from the candidate to the release.
@@ -324,7 +326,7 @@ copier copy --vcs-ref "$fw" -d element=odf https://github.com/PolicyStack/Policy
 git add stack/odf && git commit -m "feat: add odf ($fw)"
 ```
 
-1.  For a new repository, define the function with `--project ~/policystack/tools/policystack` and run `copier copy --defaults --vcs-ref <tag> https://github.com/PolicyStack/PolicyStack.git ~/<repo>` without `-d element`. That copies the framework only: `cd ~/<repo>`, copy `acm`, `gitops` and `upgrade` with the command above, then `git init -b main` and commit.
+1.  For a new repository, define the function as `copier() { mise x uv@0.13 -- uvx --python 3.14 copier@9.19.1 "$@"; }` and run `copier copy --defaults --vcs-ref <tag> https://github.com/PolicyStack/PolicyStack.git ~/<repo>` without `-d element`. That copies the framework only: `cd ~/<repo>`, copy `acm`, `gitops` and `upgrade` with the command above, then `git init -b main` and commit.
 
 !!! warning "Pass `--vcs-ref` with your framework's tag"
     Without it copier copies the newest release, which can be newer than your framework, and POLICY061 fails it. Delete the directory and copy it again with your framework's tag. copier also copies no dependencies and checks no tags.

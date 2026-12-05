@@ -2,7 +2,6 @@ package run
 
 import (
 	"cmp"
-	"fmt"
 	"io/fs"
 	"log/slog"
 	"maps"
@@ -84,7 +83,7 @@ func TestBuildPairs(t *testing.T) {
 }
 
 func TestValueFiles(t *testing.T) {
-	opts := Options{ExtraValues: []string{"/extra/baseline.yaml"}}
+	opts := Options{ExtraValues: []string{"/extra/values.yaml"}}
 	cl := &fixtures.Cluster{Name: "built", Hub: "acm-dc1", SourceFile: "/fleet/built.yaml"}
 	cascadeFiles := []string{"/el/values.yaml", "/repo/values.yaml", "/repo/values/clusters/built.yaml"}
 
@@ -96,7 +95,7 @@ func TestValueFiles(t *testing.T) {
 		{
 			name: "element ends with ExtraValues",
 			p:    pair{el: &chart.Element{ChartName: "a"}, cl: cl},
-			want: append(slices.Clone(cascadeFiles), "/extra/baseline.yaml"),
+			want: append(slices.Clone(cascadeFiles), "/extra/values.yaml"),
 		},
 		{
 			name: "lifecycle ends with the fleet file, without ExtraValues",
@@ -450,8 +449,8 @@ func TestPolicy051Wiring(t *testing.T) {
 	}
 }
 
-// TestV3Chart checks that a policy-library 3.x chart is rendered and reported only by POLICY031,
-// while a 4.0 chart beside it is checked as usual.
+// TestV3Chart checks that a policy-library 3.x chart loads and renders beside a 4.0 chart, so Render
+// Diff can load a revision pinned before 4.0. Its schema fails the render, which RENDER000 reports.
 func TestV3Chart(t *testing.T) {
 	root := t.TempDir()
 	log := filepath.Join(root, "helm.log")
@@ -492,19 +491,14 @@ func TestV3Chart(t *testing.T) {
 		ValuesDir:    filepath.Join(root, "values"),
 		FixturesDir:  filepath.Join(root, "fleet"),
 		HelmBin:      filepath.Join(root, "helm"),
-		Only:         []string{"POLICY021", "POLICY030", "POLICY031", "POLICY035", "RENDER000"},
+		Only:         []string{"RENDER000"},
 		Logger:       slog.New(slog.DiscardHandler),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got []string
-	for _, f := range res.Findings {
-		got = append(got, f.RuleID+" "+f.Element)
-	}
-	slices.Sort(got)
-	if want := []string{"POLICY021 new", "POLICY031 old"}; !slices.Equal(got, want) {
-		t.Errorf("findings %q, want %q", got, want)
+	if len(res.Findings) != 0 {
+		t.Errorf("findings %+v", res.Findings)
 	}
 	calls, err := os.ReadFile(log)
 	if err != nil {
@@ -529,10 +523,12 @@ func TestFilterRules(t *testing.T) {
 		{name: "only wins over skip", only: []string{"POLICY060"}, skip: []string{"POLICY060"}, want: []string{"POLICY060"}},
 		{name: "unknown only", only: []string{"RENDER000", "POLICY81"}, wantErr: `--only: unknown rule ID "POLICY81"`},
 		{name: "unknown skip", skip: []string{"policy080"}, wantErr: `--skip: unknown rule ID "policy080"`},
+		{name: "retired skip ignored", skip: []string{"POLICY070", "POLICY080"}, want: slices.DeleteFunc(ruleIDs(all), func(id string) bool { return id == "POLICY080" })},
+		{name: "retired only ignored", only: []string{"POLICY084", "RENDER000"}, want: []string{"RENDER000"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := filterRules(all, Options{Only: tt.only, Skip: tt.skip})
+			got, err := filterRules(all, Options{Only: tt.only, Skip: tt.skip, Logger: slog.New(slog.DiscardHandler)})
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 					t.Fatalf("err = %v, want %q", err, tt.wantErr)
@@ -549,24 +545,21 @@ func TestFilterRules(t *testing.T) {
 	}
 }
 
-// TestLoadCRDs: missing CRDs skip POLICY080 locally and fail the run under CI.
+// TestLoadCRDs: missing CRDs fail the run unless POLICY080 does not run.
 func TestLoadCRDs(t *testing.T) {
 	empty := t.TempDir()
 	tests := []struct {
-		name, ci string
-		opts     Options
-		wantErr  bool
+		name    string
+		opts    Options
+		wantErr bool
 	}{
-		{name: "no dir", ci: "true", opts: Options{}},
-		{name: "skipped", ci: "true", opts: Options{CRDsDir: empty, Skip: []string{"POLICY080"}}},
-		{name: "not selected", ci: "true", opts: Options{CRDsDir: empty, Only: []string{"RENDER000"}}},
-		{name: "missing locally", opts: Options{CRDsDir: empty}},
-		{name: "missing in CI", ci: "true", opts: Options{CRDsDir: empty}, wantErr: true},
+		{name: "no dir", opts: Options{}},
+		{name: "skipped", opts: Options{CRDsDir: empty, Skip: []string{"POLICY080"}}},
+		{name: "not selected", opts: Options{CRDsDir: empty, Only: []string{"RENDER000"}}},
+		{name: "missing", opts: Options{CRDsDir: empty}, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("CI", tt.ci)
-			tt.opts.Logger = slog.New(slog.DiscardHandler)
 			crds, err := loadCRDs(tt.opts)
 			if (err != nil) != tt.wantErr || crds != nil {
 				t.Errorf("got %v, %v; want error %v and no CRDs", crds, err, tt.wantErr)
@@ -575,11 +568,27 @@ func TestLoadCRDs(t *testing.T) {
 	}
 }
 
-// TestAllOn checks that --all-on ranks the all-on profile of every element below ExtraValues, and
-// removes it after the run.
-func TestAllOn(t *testing.T) {
-	for _, allOn := range []bool{false, true} {
-		t.Run(fmt.Sprint(allOn), func(t *testing.T) {
+// TestGeneratedValues checks that --all-on, then --enable, rank below ExtraValues, that the selector
+// the ApplicationSet injects ranks above them, and that the generated files are removed after the run.
+func TestGeneratedValues(t *testing.T) {
+	const (
+		allOnProfile = "stack:\n    a:\n        enabled: true\n        policies:\n            p:\n                enabled: true\n"
+		enabled      = "stack:\n    a:\n        enabled: true\n"
+		selector     = "selector:\n  matchExpressions:\n    name: {key: name, operator: In, values: [\"c\"]}\n"
+	)
+	tests := []struct {
+		name   string
+		allOn  bool
+		enable []string
+		want   []string // the generated files' content, lowest first
+	}{
+		{name: "neither"},
+		{name: "all-on", allOn: true, want: []string{allOnProfile}},
+		{name: "enable", enable: []string{"a"}, want: []string{enabled}},
+		{name: "both", allOn: true, enable: []string{"a"}, want: []string{allOnProfile, enabled}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			root := t.TempDir()
 			log := filepath.Join(root, "helm.log")
 			write := func(rel, body string, mode os.FileMode) {
@@ -591,13 +600,13 @@ func TestAllOn(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			// Logs each template call's -f files, and the content of the first.
+			// Logs each template call's -f files, then the content of each file outside root.
 			write("helm", "#!/bin/sh\n[ \"$1\" = template ] || exit 0\nshift 3\nfiles=\nwhile [ $# -gt 0 ]; do [ \"$1\" = -f ] && files=\"$files $2\"; shift; done\n"+
-				"echo \"$files\" >> "+log+"\nset -- $files\nfor f; do case $f in */all-on-*) cat \"$f\" >> "+log+";; esac; done\n", 0o755)
+				"echo \"$files\" >> "+log+"\nset -- $files\nfor f; do case $f in "+root+"/*) ;; *) cat \"$f\" >> "+log+";; esac; done\n", 0o755)
 			write("stack/a/Chart.yaml", "apiVersion: v2\nname: a\nversion: 0.1.0\n", 0o644)
 			write("stack/a/values.yaml", "stack:\n  a:\n    enabled: false\n    policies:\n      p:\n        enabled: false\n", 0o644)
 			write("values.yaml", "policyNamespace: policies\n", 0o644)
-			write("extra.yaml", "selector: {}\n", 0o644)
+			write("extra.yaml", "stack: {}\n", 0o644)
 			write("fleet/c.yaml", "revision: main\n", 0o644)
 			_, err := Run(t.Context(), Options{
 				RepoRoot:     root,
@@ -607,7 +616,8 @@ func TestAllOn(t *testing.T) {
 				FixturesDir:  filepath.Join(root, "fleet"),
 				HelmBin:      filepath.Join(root, "helm"),
 				ExtraValues:  []string{filepath.Join(root, "extra.yaml")},
-				AllOn:        allOn,
+				AllOn:        tt.allOn,
+				Enable:       tt.enable,
 				Only:         []string{"RENDER000"},
 				Logger:       slog.New(slog.DiscardHandler),
 			})
@@ -618,24 +628,42 @@ func TestAllOn(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			files := strings.Fields(strings.SplitN(string(calls), "\n", 2)[0])
-			want := []string{filepath.Join(root, "stack/a/values.yaml"), filepath.Join(root, "values.yaml"), filepath.Join(root, "extra.yaml")}
-			if allOn {
-				if len(files) != 4 || !strings.Contains(files[2], "all-on-") {
-					t.Fatalf("value files %q: want the all-on profile third", files)
-				}
-				if _, err := os.Stat(files[2]); !os.IsNotExist(err) {
-					t.Errorf("all-on profile %s not removed: %v", files[2], err)
-				}
-				want = slices.Insert(want, 2, files[2])
-				if !strings.Contains(string(calls), "stack:\n    a:\n        enabled: true\n        policies:\n            p:\n                enabled: true\n") {
-					t.Errorf("all-on profile does not turn a and its policy on:\n%s", calls)
-				}
+			line, contents, _ := strings.Cut(string(calls), "\n")
+			files := strings.Fields(line)
+			n := len(tt.want)
+			want := []string{filepath.Join(root, "stack/a/values.yaml"), filepath.Join(root, "values.yaml")}
+			if len(files) != n+4 || !slices.Equal(files[:2], want) || files[n+2] != filepath.Join(root, "extra.yaml") {
+				t.Fatalf("value files %q: want the cascade, %d generated, extra.yaml, the selector", files, n)
 			}
-			if !slices.Equal(files, want) {
-				t.Errorf("value files %q, want %q", files, want)
+			if got, want := contents, strings.Join(tt.want, "")+selector; got != want {
+				t.Errorf("generated files:\n%s\nwant:\n%s", got, want)
+			}
+			for _, f := range append(files[2:n+2], files[n+3]) {
+				if _, err := os.Stat(f); !os.IsNotExist(err) {
+					t.Errorf("%s not removed: %v", f, err)
+				}
 			}
 		})
+	}
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "values.yaml"), []byte("policyNamespace: policies\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(t.Context(), Options{RepoRoot: root, HelmBin: "true", Enable: []string{"nope"}, Logger: slog.New(slog.DiscardHandler)}); err == nil || !strings.Contains(err.Error(), "--enable nope: no such element") {
+		t.Errorf("unknown element: %v", err)
+	}
+	// The sample element loads without IncludeSample when Enable names it.
+	sample := filepath.Join(root, "sample")
+	for name, body := range map[string]string{"Chart.yaml": "apiVersion: v2\nname: s\nversion: 0.1.0\n", "values.yaml": "stack:\n  s: {}\n"} {
+		if err := os.MkdirAll(sample, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(sample, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Run(t.Context(), Options{RepoRoot: root, SampleDir: sample, FixturesDir: root, HelmBin: "true", Enable: []string{"s"}, Logger: slog.New(slog.DiscardHandler)}); err != nil {
+		t.Errorf("sample element: %v", err)
 	}
 }
 

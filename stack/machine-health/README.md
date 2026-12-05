@@ -13,7 +13,7 @@ stack:
 
 ## Settings
 
-Which node roles are health-checked, and how aggressively. With worker or infra set to enabled: false, the element deletes MachineHealthCheck &lt;machineset> in openshift-machine-api for each MachineSet of that role: the name it gives its own checks, so turning the role off stops its remediation. A hand-made check with that name is deleted too.
+Which node roles are health-checked, and how aggressively. With worker or infra set to enabled: false, the element deletes MachineHealthCheck &lt;machineset> in openshift-machine-api for each MachineSet of that role: the name it gives its own checks, so turning the role off stops its remediation. A hand-made check with that name is deleted too. A failed check deletes the Machine, and what follows depends on the platform: on AWS and vSphere a new machine replaces it; on bare metal installed with MachineSets the host is deprovisioned, which cleans its disks. Control-plane machines are in no MachineSet, so on a compact or single-node cluster there is nothing to check.
 
 Under `stack.machineHealth.config`. Maps merge across layers; lists are replaced whole.
 

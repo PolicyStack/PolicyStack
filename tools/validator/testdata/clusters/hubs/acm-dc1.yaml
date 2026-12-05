@@ -3,4 +3,3 @@ valueFiles:
   - environments/prod.yaml
   - datacenters/dc1.yaml
   - platforms/baremetal.yaml
-  - acm/acm-dc1.yaml

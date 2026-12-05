@@ -41,9 +41,9 @@ Every rule runs in one of three phases:
 
 | Phase | Runs | Reads | Rules |
 |---|---|---|---|
-| Chart | Once per element | The element's own `Chart.yaml`, `values.yaml` and `converters/` | POLICY021, 022, 030, 031, 040, 070, 090 |
-| Cluster | Once per element and fixture | The `helm template` output for that cascade | POLICY001, 002, 032, 033, 034, 037, 041, 042, 050, 080, 081, 082, 084 (test cases only), RENDER000 |
-| Repo | Once | Every element, every file under `values/`, every fleet file, `install/`, the copier answers files, the commits changed fleet files pin | POLICY003, 011, 035, 038, 039, 051, 052, 053, 054, 060, 061, 071, 091, 092 |
+| Chart | Once per element | The element's own `Chart.yaml`, `values.yaml` and `converters/` | POLICY021, 022, 030, 040, 090 |
+| Cluster | Once per element and fixture | The `helm template` output for that cascade | POLICY001, 032, 033, 034, 037, 041, 042, 050, 080, 081, 082, RENDER000 |
+| Repo | Once | Every element, every file under `values/`, every fleet file, `install/`, the copier answers files, the commits changed fleet files pin | POLICY002, 011, 035, 038, 039, 051, 052, 053, 054, 060, 061, 071, 091, 092 |
 
 Cluster-phase rules see the whole cascade, so a values layer that turns a template on or changes its
 action is checked the same as the element's own `values.yaml`.
@@ -81,8 +81,8 @@ validator CI instead (every CI job: [Setup](../contributing.md#setup)):
 make -C tools/validator ci # (1)!
 ```
 
-1.  `lint`, `validate`, `test`, then `test-element`. Upstream only: `test` reads upstream's test
-    data, which copier leaves out of your repository.
+1.  `lint`, `validate`, then `test`. Upstream only: `test` reads upstream's test data, which copier
+    leaves out of your repository.
 
 ### Preview
 
@@ -104,10 +104,10 @@ make -C tools/validator preview ELEMENT=metallb CLUSTER=nonprod-west-1
     `fleet/hubs/<hubName>.yaml`. The examples on this page use upstream's fixtures.
 
 **What it renders.** Preview builds the cluster's values cascade
-([Order](../concepts/values.md#order)) and adds two files on top: [`baseline.yaml`](#baseline) and a
-temporary file that sets `stack.<key>.enabled: true` (`<key>` is `ELEMENT` in camelCase:
-`user-monitoring` → `userMonitoring`). The element therefore renders even when the cluster's layers
-leave it off. Only the element switch is forced: a policy, template or operator that ships
+([Order](../concepts/values.md#order)) and sets `stack.<key>.enabled: true` on top (`--enable`;
+`<key>` is `ELEMENT` in camelCase: `user-monitoring` → `userMonitoring`), with the values Argo CD
+injects ([Injected values](#injected-values)). The element therefore renders even when the
+cluster's layers leave it off. Only the element switch is forced: a policy, template or operator that ships
 `enabled: false` stays off unless a layer turns it on. To see one, turn it on in a values file and
 pass that file with [`LAYER`](#cluster-objects-and-extra-values):
 
@@ -132,7 +132,7 @@ which is kept after the run, or into `PREVIEW=<dir>` (relative to `tools/validat
 
 | File | Holds |
 |---|---|
-| `<cluster>/<element>.yaml` | The Placement, PlacementBinding and Policies Helm renders: what Argo CD applies to the hub. The Placement selects every cluster (`name Exists`, from the baseline), not the one cluster Argo CD would target ([Placement](../concepts/policies.md#placement)) |
+| `<cluster>/<element>.yaml` | The Placement, PlacementBinding and Policies Helm renders: what Argo CD applies to the hub. The Placement selects the cluster by name, `local-cluster` for a hub, as Argo CD's does ([Placement](../concepts/policies.md#placement)) |
 | `<cluster>/<element>.evaluated.yaml` | The objects each ConfigurationPolicy would apply on the managed cluster, ACM templates filled in ([The evaluated file](#the-evaluated-file)) |
 
 For a hub, `<cluster>` is `hubs/<hub>`. With `CLUSTER`, preview also prints both files, the evaluated file first, each under a
@@ -209,15 +209,34 @@ fake cluster it makes nothing:
 # no objects: no ConfigurationPolicy rendered, or its object-templates-raw resolved to none
 ```
 
-The machine-health test case `worker-off` holds a cluster with a worker, an infra and a storage
-MachineSet (`cluster.yaml`) and a values change that turns worker checks off (`values.yaml`). Pass
-them as `OBJECTS` and `LAYER`:
+To see what it does on a cluster with MachineSets, with worker checks turned off:
 
-```sh
-make -C tools/validator preview ELEMENT=machine-health CLUSTER=prod-east-1 \
-  OBJECTS=stack/machine-health/tests/worker-off/cluster.yaml \
-  LAYER=stack/machine-health/tests/worker-off/values.yaml
-```
+1.  Log `oc` in to the managed cluster, not the hub, and export its MachineSets:
+
+    ```sh
+    oc get machinesets -n openshift-machine-api -o yaml > /tmp/ms.yaml
+    ```
+
+2.  Write the values change:
+
+    ```yaml title="/tmp/worker-off.yaml"
+    stack:
+      machineHealth:
+        config:
+          worker:
+            enabled: false
+    ```
+
+3.  Preview with both. `CLUSTER` only picks which values files are layered, so it doesn't have to be
+    the cluster the objects came from.
+
+    ```sh
+    make -C tools/validator preview ELEMENT=machine-health CLUSTER=prod-east-1 \
+      OBJECTS=/tmp/ms.yaml LAYER=/tmp/worker-off.yaml
+    ```
+
+On a cluster with a worker, an infra and a storage MachineSet (the `cluster` of the machine-health
+[test case](elements.md#tests) `worker-off`), the evaluated file holds:
 
 ```yaml title="prod-east-1/machine-health.evaluated.yaml"
 ---
@@ -250,39 +269,15 @@ metadata:
 ```
 
 The infra MachineSet keeps its check and the worker MachineSet's check is deleted. The storage
-MachineSet gets neither, because storage checks ship off. To ask the same of a real cluster:
-
-1.  Log `oc` in to the managed cluster, not the hub, and export its MachineSets:
-
-    ```sh
-    oc get machinesets -n openshift-machine-api -o yaml > /tmp/ms.yaml
-    ```
-
-2.  Write the values change:
-
-    ```yaml title="/tmp/worker-off.yaml"
-    stack:
-      machineHealth:
-        config:
-          worker:
-            enabled: false
-    ```
-
-3.  Preview with both. `CLUSTER` only picks which values files are layered, so it doesn't have to be
-    the cluster the objects came from.
-
-    ```sh
-    make -C tools/validator preview ELEMENT=machine-health CLUSTER=prod-east-1 \
-      OBJECTS=/tmp/ms.yaml LAYER=/tmp/worker-off.yaml
-    ```
+MachineSet gets neither, because storage checks ship off.
 
 The validator still never connects to a cluster: it reads the file `oc` wrote.
 
 **`OBJECTS=<file or dir>`**
 
 - A file may hold one object, several separated by `---`, or the `kind: List` that
-  `oc get <kind> -o yaml` prints. A file you commit, such as a test case's `cluster.yaml`, must use
-  `kind: List`: the repository's pre-commit YAML check rejects `---`. Objects are loaded whole,
+  `oc get <kind> -o yaml` prints. A file you commit must use `kind: List`: the repository's
+  pre-commit YAML check rejects `---`. Objects are loaded whole,
   `status` included, so templates that read `status` see it.
 - In a directory, only the `*.yaml` files directly inside it are read. `.yml` files and
   subdirectories are ignored without a message, so a directory of `.yml` files loads nothing.
@@ -312,8 +307,8 @@ The validator still never connects to a cluster: it reads the file `oc` wrote.
 **`LAYER=<file>[,<file>...]`**
 
 - The files rank above every file of the cascade, the cluster's own
-  `values/clusters/<cluster>.yaml` included, and above the baseline and the element switch. Among
-  themselves, the last one wins.
+  `values/clusters/<cluster>.yaml` included, and above the element switch. Only the
+  [injected values](#injected-values) rank above them. Among themselves, the last one wins.
 - So a group-level file alone would also override what the cluster file sets. To try a group
   default together with a cluster override, pass both, the override last:
   `LAYER=group.yaml,override.yaml`.
@@ -326,35 +321,30 @@ to `tools/validator`. Absolute paths work for all three.
 
 !!! tip "Keep the result as a test case"
     Once preview shows the result you want, keep it as a [test case](elements.md#tests): the
-    `OBJECTS` file becomes `cluster.yaml`, the `LAYER` file becomes `values.yaml`, and the objects
-    you care about go in `expected.yaml` or `absent.yaml`. A case reads nothing from `values/`: only
-    the element's own `values.yaml` and the case's `values.yaml` apply, so the case's file must set
-    every other value the result depends on.
+    `OBJECTS` objects become its `cluster`, the `LAYER` file its `values`, and the objects you care
+    about go in `expected` or `absent`. A case reads nothing from `values/`: only the element's own
+    `values.yaml` and the case's `values` apply, so the case must set every other value the result
+    depends on.
 
 ### What `validate` runs
 
 `validate` builds the binary, then runs the validator in four passes. All four run even when one
-fails. An error in pass 1, 2 or 4 fails the target; pass 3 only warns. Passes 1 and 2 render the
+fails, and an error in any of them fails the target. Passes 1 and 2 render the
 fixtures, so they run only where `tools/validator/testdata/clusters` exists: upstream has it, an
 adopter's copy doesn't.
 
 1.  **Fixtures.** Every element plus `tools/sample-element/`, which `tools/create-element.sh` copies
     for every new element and so must stay valid. Skips POLICY052, POLICY053 and POLICY055, because
     fixture revisions are not real pins, and POLICY081, which pass 2 covers. It runs POLICY071, the
-    [install chart](../reference/install.md) check, which also evaluates the pointer and both
+    [install chart](../reference/install.md) check, which also evaluates `policystack-install` and both
     ApplicationSets over the fixture fleet files, the way Argo CD fills their templates.
 2.  **Profiles.** The all-on run, then one run per file in `tools/validator/testdata/profiles/`.
     Together they turn every element and optional piece on, so POLICY081 and POLICY001 see every
     converter ([Profiles](#profiles)).
-3.  **Element tests.** Every [test case](elements.md#tests) under `stack/*/tests/`, in your
-    repository too. It prints each case's directory, then its findings. A mismatch is a POLICY084
-    warning, so it doesn't fail `validate` or your PR's CI. This pass runs POLICY084 only, so it
-    can't show why a case broke: a broken template reads as `<object> (musthave): not applied`, a
-    failed render as `test case did not render`, and a case that can't run at all (an invalid
-    `cluster.yaml`, say) as `warning: stack/<element>/tests/<case>/: the test case did not run (make -C tools/validator test-element shows why)`.
-    For the cause, run `make -C tools/validator test-element ELEMENT=<element> CASE=<case>`, which
-    also runs RENDER000 and POLICY081. Then fix the converter, or, if you changed the behaviour on
-    purpose, update or delete the case.
+3.  **Element tests.** Every [test case](elements.md#tests) in `stack/*/tests.yaml`, in your
+    repository too, as `test-element` runs them. A failing case fails `validate` and your PR's CI
+    ([When a case fails](elements.md#when-a-case-fails)). With `ELEMENT` set to a chart that has no
+    `tests.yaml`, the pass is skipped.
 4.  **Your fleet.** Only when `fleet/*.yaml` or `fleet/hubs/*.yaml` exists, which upstream never
     has. It renders the real fleet files and is the only pass that runs POLICY052, POLICY053 and
     POLICY055 against real `revision` pins. POLICY053 renders each commit a changed fleet file pins, about
@@ -362,15 +352,16 @@ adopter's copy doesn't.
     branch and warns on an edit that abandons, duplicates or destroys it. Without fixtures, it also runs POLICY071 over your fleet files, so an adopter's copy checks
     `install/` once it has a fleet file.
 
-Upstream, a clean run prints `ok: no findings` three times (fixtures, all-on, `variants`), then once
-per test case, under the case's directory:
+Upstream, a clean run prints `ok: no findings` three times (fixtures, all-on, `variants`), then one
+line per test case and a count:
 
 ```text
-stack/machine-health/tests/worker-off/
-ok: no findings
+ok   machine-health/worker-off
+...
+33 passed, 0 failed
 ```
 
-An adopter's copy prints it once per test case of the elements it has, then once for `fleet/`. A
+An adopter's copy prints the test cases of the elements it has, then `ok: no findings` for `fleet/`. A
 copy with no fleet file yet renders nothing, so nothing is checked, and prints this instead; it
 still exits 0:
 
@@ -384,18 +375,18 @@ and run it again.
 | Target | Runs |
 | ------ | ---- |
 | `validate [ELEMENT=<chart>] [BASE_BRANCH=<branch>]` | The four passes above. `BASE_BRANCH` passes `--base-branch` (see the flags below) |
-| `test-element [ELEMENT=<chart>] [CASE=<case>]` | Every [test case](elements.md#tests), or only one chart's. `CASE` is a directory name under `stack/<chart>/tests/`; without `ELEMENT` it matches that name in every chart. Fails on any RENDER000, POLICY081 or POLICY084 finding, warnings included. A filter that matches no case fails with `no test case under stack/<chart>/tests/<case>/`. A directory without `expected.yaml` or `absent.yaml` is not a case and is skipped |
+| `test-element [ELEMENT=<chart>] [CASE=<case>] [PRINT=1]` | Pass 3 alone: every [test case](elements.md#tests), or only one chart's. `CASE` is a case `name`; without `ELEMENT` it matches that name in every chart. `PRINT=1` also prints each case's evaluated objects ([Writing a case](elements.md#writing-a-case)). A filter that matches no case fails |
 | `preview ELEMENT=<chart> [CLUSTER=<name>] [PREVIEW=<dir>] [OBJECTS=<file\|dir>] [LAYER=<file>,...]` | [Preview](#preview) |
 | `crds` | Refetches the committed [CRD schemas](#crd-schemas) in `tools/validator/crds/` from the pinned SHAs. Run it by hand after a pin changes, then commit the result |
 | `test` | Upstream only. `go test -race ./...`. Tests that need Helm skip without it. A rule ID missing from the rules table in `tools/validator/README.md` (which [Validator rules](../reference/rules.md) includes) fails |
-| `lint` | golangci-lint (`.golangci.yml`, gofmt and goimports included; `make fmt` fixes formatting), `go mod tidy -diff`, `go tool govulncheck` |
-| `ci` | Upstream only. `lint`, `validate`, `test`, `test-element` |
+| `lint` | Upstream only. golangci-lint (`.golangci.yml`, gofmt and goimports included; `make fmt` fixes formatting), from `mise.upstream.toml` ([Setup](../contributing.md#setup)), `go mod tidy -diff`, `go tool govulncheck` |
+| `ci` | Upstream only. `lint`, `validate`, `test` |
 | `deps` | `helm dependency update` for every chart that uses policy-library. Optional: `validate` runs it for any chart whose `charts/` archive is older than `lib/` |
 
 `CI` is the environment variable GitHub Actions sets. Leave it unset locally. When it is set, findings
-print as GitHub annotations (`--github`), missing CRDs fail the run instead of skipping POLICY080, and
-tests that would skip fail instead. `test` and `lint` check the validator itself, so only upstream's
-CI runs them, and `test` fails in a copy, which lacks upstream's test data ([Upstream](../reference/ci.md#upstream)).
+print as GitHub annotations (`--github`), and tests that would skip fail instead. `test` and `lint` check the validator itself, so only upstream's
+CI runs them. copier leaves the Go tests, their test data and golangci-lint's pin out of a copy
+([Upstream](../reference/ci.md#upstream)).
 
 !!! note
     Every run starts with `helm dependency update` on each chart, once per run, with
@@ -407,33 +398,21 @@ CI runs them, and `test` fails in a copy, which lacks upstream's test data ([Ups
     satisfy the chart's `version` floor, the update fails, RENDER000 reports the element
     unrendered, and POLICY060 says what to change.
 
-### Baseline
+### Injected values
 
-In production the ApplicationSet adds `selector`, the label selector that makes the element's
-Placement pick its one cluster ([Placement](../concepts/policies.md#placement)), to every element's
-values. Outside Argo CD
-nothing does, and policy-library reads it unconditionally, so an enabled element fails:
+The ApplicationSet passes every element four values in `valuesObject`, which rank above every
+values file. The validator passes all but one:
 
-```text
-error RENDER000 [metallb/nonprod-west-1] hint: cascade did not provide `selector`. ...
-... at <$root.Values.selector.matchExpressions>: nil pointer evaluating interface {}.matchExpressions
-```
-
-`validate` and `preview` pass `--extra-values tools/validator/testdata/baseline.yaml`, which supplies
-a selector matching every cluster. A disabled element renders nothing, so it never hits this.
-
-```yaml title="tools/validator/testdata/baseline.yaml"
-selector:
-  matchExpressions:
-    - key: name
-      operator: Exists
-```
+| Value | Validator passes |
+|---|---|
+| `selector` | `name In [<cluster>]`, `local-cluster` for a hub file: the label selector that makes the element's Placement pick its one cluster ([Placement](../concepts/policies.md#placement)) |
+| `version`, `channel` | The fleet file's, when it sets them |
+| `policystack.libraryMajors` | Not passed: policy-library checks the library major only on the hub |
 
 `--extra-values` files are appended after `values/clusters/<cluster>.yaml`, so they win over every
-cascade file. They are never applied to `lifecycle/`, which ships its own `selector`. Argo CD
-passes the whole fleet file to `lifecycle/` as values, so the validator appends the fixture there
-instead. For elements, the validator passes the fixture's `version` and `channel` as the
-ApplicationSet does.
+cascade file, but not over these. Neither reaches `lifecycle/`, which ships its own `selector`:
+Argo CD passes the whole fleet file to `lifecycle/` as values, so the validator appends the fixture
+there instead.
 
 ## Reading the output
 
@@ -454,7 +433,7 @@ Each points at the file to change: POLICY022 at the converter that reads the mis
 at the layer that set `pruneObjectBehavior`, POLICY021 at the stray file. Fixes for these and other
 common findings: [Fixing common findings](../reference/rules.md#fixing-common-findings).
 
-Only findings about one fixture name it: POLICY001, POLICY002, POLICY050, POLICY051, POLICY053,
+Only findings about one fixture name it: POLICY001, POLICY050, POLICY051, POLICY053,
 POLICY055, POLICY082 and RENDER000. POLICY033, POLICY037, POLICY042, POLICY080 and POLICY081 leave it out on
 purpose, so one mistake is reported once rather than once per fixture. POLICY041 also leaves out
 the element when a layer sets the predicates.
@@ -481,16 +460,14 @@ file; POLICY080 points at the element's `values.yaml` instead.
     | `--cluster` | Render one fleet file, by cluster name |
     | `--evaluate` | With `--render-dir`, also write `<chart>.evaluated.yaml` |
     | `--objects` | A `.yaml` file or directory of objects the fake managed cluster starts with, for POLICY081 and `--evaluate` ([Cluster objects and extra values](#cluster-objects-and-extra-values)) |
-    | `--expect` | A [test case](elements.md#tests) directory. Needs `--element`. Only its `expected.yaml` and `absent.yaml` are read, for POLICY084: pass its `values.yaml` with `--extra-values` and its `cluster.yaml` with `--objects`, as `make test-element` does |
     | `--only` / `--skip` | Comma-separated rule IDs to run / skip |
     | `--severity warning` | Fail on warnings too |
     | `--github` | GitHub Actions annotations |
     | `--fixtures-dir` | Fleet files to render, hubs in its `hubs/`. Default `tools/validator/testdata/clusters`; pass 4 passes `fleet` |
-    | `--extra-values` | Comma-separated values files appended to every cascade but `lifecycle/`'s ([Baseline](#baseline)) |
-    | `--all-on` | Turns on every element and every policy, template and operator in it, ranked below `--extra-values` ([Profiles](#profiles)) |
-    | `--lifecycle-dir` | Lifecycle chart, default `<repo>/lifecycle` |
-    | `--default-branch` | The branch Argo CD reads fleet files from, default `$DEFAULT_BRANCH`, else `--base-branch`. POLICY053 validates the pins that differ from it, and POLICY055 compares hub-built clusters with it |
-    | `--base-branch` | The branch a PR merges into, default `$GITHUB_BASE_REF`. POLICY052 resolves a `revision` naming it to `HEAD`, the PR's merge commit, and POLICY053 compares fleet files with it |
+    | `--extra-values` | Comma-separated values files appended to every cascade but `lifecycle/`'s ([Injected values](#injected-values)) |
+    | `--enable` | Comma-separated elements to turn on, ranked below `--extra-values`. `preview` passes `ELEMENT` |
+    | `--all-on` | Turns on every element and every policy, template and operator in it, ranked below `--enable` ([Profiles](#profiles)) |
+    | `--base-branch` | The branch a PR merges into, default `$GITHUB_BASE_REF`. POLICY052 resolves a `revision` naming it to `HEAD`, the PR's merge commit. POLICY053 compares fleet files with it, and POLICY055 compares hub-built clusters with it, unless `$DEFAULT_BRANCH` names the branch Argo CD reads fleet files from |
     | `--render-dir` | Writes `<dir>/<fleet file path without .yaml>/<element>.yaml`, a failed render as `# RENDER000:` lines. [Render Diff](../reference/ci.md#render-diff) diffs two of these |
 
     Locally `$GITHUB_BASE_REF` is empty, so a fleet file with `revision: main` resolves to
@@ -536,9 +513,8 @@ new file to both.
     | `bm-ha` | SiteConfig three masters and a worker |
     | `hcp-retired`, `hive-retired`, `sno-retired` | `state: absent` |
     | `name-budget-30-characters-long` | The 30-character name every element must fit ([Naming limits](../concepts/policies.md#naming-limits)) |
-    | `topo-compact`, `topo-standard` | `values/topologies/compact.yaml` and `standard.yaml` ([Topology layers](../concepts/values.md#topology-layers)) |
     | `profile-platform` | `values/profiles/platform.yaml` ([Platform profile](../concepts/values.md#platform-profile)) |
-    | `hubs/hub-sno` | A single-node hub: `topologies/single-node.yaml` then `topologies/hub.yaml` |
+    | `hubs/hub-sno` | A single-node hub listing a shared layer, `topologies/single-node.yaml` ([Hub file](../reference/fleet.md#hub-file)) |
 
 ## ACM templates
 
@@ -565,7 +541,7 @@ works in ACM's two stages:
 
 | | Fake managed cluster | Fake hub |
 |---|---|---|
-| Objects | The CRDs in the element's [`schemas/`](elements.md#schemas). In [preview](#cluster-objects-and-extra-values), also `OBJECTS`; in a [test case](elements.md#tests), also its `cluster.yaml` | The CRDs in the element's `schemas/`, and Route `stackrox/central` (below). Nothing else, in every run |
+| Objects | The CRDs in the element's [`schemas/`](elements.md#schemas). In [preview](#cluster-objects-and-extra-values), also `OBJECTS`; in a [test case](elements.md#tests), also its `cluster` | The CRDs in the element's `schemas/`, and Route `stackrox/central` (below). Nothing else, in every run |
 | Kinds a lookup may name | The built-in list, the kinds `schemas/` declares, and the kinds of the objects loaded | The built-in list and the kinds `schemas/` declares |
 
 The built-in list holds every Kubernetes 1.33 kind, the OpenShift kinds served without a CRD (Route,
@@ -607,7 +583,7 @@ on the function:
 - `fromSecret`, `fromConfigMap` and `copySecretData` of a missing object stop the template there.
   That is not a finding, because on a real cluster the object usually comes later. The validator
   then can't check the rest of that template, apart from misspelled function names. To check it in a
-  managed template, put the Secret or ConfigMap in `OBJECTS` or in a test case's `cluster.yaml`. A
+  managed template, put the Secret or ConfigMap in `OBJECTS` or in a test case's `cluster`. A
   hub template can't be checked past that point, because the fake hub holds no Secrets or
   ConfigMaps.
 - `lookup` of a missing object returns an empty result and the template carries on, so what you do
@@ -646,12 +622,12 @@ Fixtures leave most elements off, and every optional piece (a policy, template o
 converters never render under the fixtures. Pass 2 of `validate` turns everything on so POLICY081
 and POLICY001 reach every converter:
 
-- **All-on run.** `--all-on` turns on every element under `stack/` (and `tools/sample-element` with
-  `--include-sample-element`) and every policy, template and operator in it, over any layer that
+- **All-on run.** `--all-on` turns on every element under `stack/` and `tools/sample-element`, and
+  every policy, template and operator in them, over any layer that
   turns one off. The validator builds this from the elements at run time, so a new element or
   `enabled: false` entry needs nothing added. `tools/validator/testdata/inputs.yaml` is layered on
   top: the inputs below, and the few choices all-on can't make, such as infra-nodes `restore`.
-- **One run per file in `tools/validator/testdata/profiles/`**, each layered alone over the baseline,
+- **One run per file in `tools/validator/testdata/profiles/`**, each layered alone over the cascade,
   without `--all-on`. `variants.yaml` holds settings that can't be on together with the all-on run.
   Example: infra-nodes `workloads` and `restore` exclude each other, so `variants.yaml` turns
   `workloads` off and `restore` on.
@@ -702,8 +678,7 @@ pinned in `tools/validator/Makefile`:
 | `open-cluster-management-io/api` | `release-1.2` (v1.2.0, what the propagator requires) | Placement |
 
 Committed, they need no network at validation time, which keeps disconnected sites working.
-`--crds-dir` overrides the directory. Without CRDs, POLICY080 is skipped with a warning, or fails the
-run when `CI` is set. The run logs how many objects were validated.
+A run that includes POLICY080 fails without them. The run logs how many objects were validated.
 
 ??? note "Bumping and adding"
     Upstream, Renovate moves each `*_SHA` to its branch head. Moving to a new ACM floor means

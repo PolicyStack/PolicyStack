@@ -26,7 +26,7 @@ Under `stack.odf.config`. Maps merge across layers; lists are replaced whole.
 | Key | Description | Default |
 |---|---|---|
 | `name` | StorageCluster name. ODF names its StorageClasses after it. | `ocs-storagecluster` |
-| `resourceProfile` | balanced, lean or performance | `balanced` |
+| `resourceProfile` | balanced, lean or performance. Red Hat picks it by the CPU and memory ODF can get, not by node layout: on a compact cluster, where ODF shares the three nodes with workloads and they can't spare what balanced needs, set lean. | `balanced` |
 | `defaultStorageClass` | StorageClass marked default cluster-wide. Every other class is marked non-default. | `ocs-storagecluster-ceph-rbd` |
 | `flexibleScaling` | Allow OSDs to be unevenly distributed. Set true on bare metal when the storage node count is not a multiple of three. Leave unset to let ODF decide. | `null` |
 | `multiCloudGateway` | Whether ODF runs the NooBaa multicloud gateway (manage or ignore) | `manage` |

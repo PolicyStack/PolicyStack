@@ -14,8 +14,8 @@ Argo CD prune always runs. ACM prune is off unless you set it, and no shipped el
 
 Each step runs in a different controller, and each has a place to check:
 
-1. **Argo CD** deletes Policy `<policy>-<release>` from `pstack` on the hub, or updates it without the removed template. `oc get policies.policy.open-cluster-management.io -n pstack`
-2. **ACM on the hub** deletes the replicated copy `pstack.<policy>-<release>` from the cluster's namespace on the hub, or updates it. `oc get policies.policy.open-cluster-management.io -n <cluster>`
+1. **Argo CD** deletes Policy `<policy>-<element>-<cluster>` from `pstack` on the hub, or updates it without the removed template. `oc get policies.policy.open-cluster-management.io -n pstack`
+2. **ACM on the hub** deletes the replicated copy `pstack.<policy>-<element>-<cluster>` from the cluster's namespace on the hub, or updates it. `oc get policies.policy.open-cluster-management.io -n <cluster>`
 3. **The governance add-on** on the managed cluster deletes its copy and the ConfigurationPolicies and OperatorPolicies inside it, or only the removed template. `oc get configurationpolicies,operatorpolicies -n <cluster>` on the managed cluster
 4. **The config-policy controller** on the managed cluster deletes the objects those ConfigurationPolicies managed, only if [`pruneObjectBehavior`](#what-happens-on-the-managed-cluster) allows it. Otherwise the objects stay, unmanaged.
 
@@ -86,7 +86,7 @@ stack:
 ```
 
 !!! danger "Prune deletes live objects"
-    - **Set it in its own commit**, and remove the policy only after that commit reached the cluster. "Reached" is per cluster: in its pinned revision, synced, and replicated. Check with `oc get policies.policy.open-cluster-management.io pstack.<policy>-<release> -n <cluster> -o yaml | grep pruneObjectBehavior` on the hub. If prune and the removal land together, the cluster never sees prune and deletes nothing.
+    - **Set it in its own commit**, and remove the policy only after that commit reached the cluster. "Reached" is per cluster: in its pinned revision, synced, and replicated. Check with `oc get policies.policy.open-cluster-management.io pstack.<policy>-<element>-<cluster> -n <cluster> -o yaml | grep pruneObjectBehavior` on the hub. If prune and the removal land together, the cluster never sees prune and deletes nothing.
     - **Renames delete and recreate.** Renaming an element, policy, template or `hubName`, or changing `policyNamespace`, deletes the old ConfigurationPolicy and its objects, then recreates the objects from scratch. Data in a deleted PVC, namespace or CR is gone.
     - **Keep the Placement's default tolerations.** With `placement.tolerations: []`, a cluster that drops off the network loses its Policies and prunes on reconnect, then gets them back: a network blip becomes an outage ([Tolerations](policies.md#tolerations)).
 

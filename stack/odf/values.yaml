@@ -5,7 +5,9 @@ stack:
     config:
       # StorageCluster name. ODF names its StorageClasses after it.
       name: ocs-storagecluster
-      # balanced, lean or performance
+      # balanced, lean or performance. Red Hat picks it by the CPU and memory ODF can get, not by
+      # node layout: on a compact cluster, where ODF shares the three nodes with workloads and they
+      # can't spare what balanced needs, set lean.
       resourceProfile: balanced
       # StorageClass marked default cluster-wide. Every other class is marked non-default.
       defaultStorageClass: ocs-storagecluster-ceph-rbd

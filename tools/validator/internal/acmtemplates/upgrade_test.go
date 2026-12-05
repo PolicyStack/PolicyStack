@@ -61,30 +61,20 @@ metadata: {name: cluster}
 status: {controlPlaneTopology: External}
 `
 
-// TestUpgradeTrigger: the trigger clears a leftover image and force so the CVO reads version, leaves
-// architecture and upstream alone, and renders nothing mid-upgrade, once done, or on an HCP guest.
+// TestUpgradeTrigger: the trigger clears a leftover image and force so the CVO reads version, and
+// leaves architecture and upstream alone. stack/upgrade/tests.yaml covers the trigger mid-upgrade,
+// once done and on an HCP guest.
 func TestUpgradeTrigger(t *testing.T) {
 	raw := upgradeRaw(t, "version=4.19.2", "stack.upgrade.config.upstream="+osus)["upgrade-trigger"]
 	for _, tt := range []struct {
 		name string
 		live []string
-		want bool
 	}{
-		{"brownfield", []string{clusterVersion(brownfield, "False", reachable)}, true},
-		{"multi-arch", []string{clusterVersion(`{version: 4.18.3, image: "quay.io/r@sha256:A", architecture: Multi}`, "False", reachable)}, true},
-		{"progressing", []string{clusterVersion(brownfield, "True", reachable)}, false},
-		{"done", []string{strings.ReplaceAll(clusterVersion("{}", "False", ""), "4.18.3", "4.19.2")}, false},
-		{"hosted guest", []string{clusterVersion(brownfield, "False", reachable), hostedGuest}, false},
+		{"brownfield", []string{clusterVersion(brownfield, "False", reachable)}},
+		{"multi-arch", []string{clusterVersion(`{version: 4.18.3, image: "quay.io/r@sha256:A", architecture: Multi}`, "False", reachable)}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			objs := resolve(t, raw, tt.live...)
-			if !tt.want {
-				if objs != nil {
-					t.Fatalf("resolved %+v, want nothing", objs)
-				}
-				return
-			}
-			o := find(t, objs, "ClusterVersion", "version")
+			o := find(t, resolve(t, raw, tt.live...), "ClusterVersion", "version")
 			want := map[string]any{"version": "4.19.2", "image": "", "force": false}
 			if got := nested(o, "spec", "desiredUpdate"); !reflect.DeepEqual(got, want) {
 				t.Errorf("desiredUpdate %v, want %v", got, want)

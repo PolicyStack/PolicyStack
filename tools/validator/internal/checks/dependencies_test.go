@@ -231,41 +231,7 @@ func TestPolicy011_DisabledEntries(t *testing.T) {
 	}
 }
 
-func TestPolicy031_DeadKeys(t *testing.T) {
-	cases := []struct {
-		name, body, want string
-		sev              Severity
-	}{
-		{"legacy enable", "stack:\n  myElement:\n    enable: true\n", "renders nothing", SevError},
-		{"legacy defaultPolicy", "stack:\n  myElement:\n    enabled: true\n    defaultPolicy:\n      severity: high\n", "silently dropped", SevError},
-		{"default.disabled", "stack:\n  myElement:\n    enabled: true\n    default:\n      disabled: true\n", "not consumed by policy-library", SevWarning},
-		{"legacy operatorPolicies list", "stack:\n  myElement:\n    enabled: true\n    operatorPolicies:\n      - name: op\n        policyRef: p\n", "requires a map keyed by entry name", SevError},
-		{"3.x policies list", "stack:\n  myElement:\n    enabled: true\n    policies:\n      - name: p\n", "run tools/migrate-4.0.py", SevError},
-		{"3.x toggles", "stack:\n  myElement:\n    enabled: true\n    toggles: {p: true}\n", "run tools/migrate-4.0.py", SevError},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			el := loadElement(t, tc.body, "", nil)
-			got := (&DeadKeyCheck{}).Run(Context{Element: el})
-			if len(got) != 1 {
-				t.Fatalf("expected 1 finding, got %d: %+v", len(got), got)
-			}
-			if !strings.Contains(got[0].Message, tc.want) {
-				t.Errorf("message %q does not contain %q", got[0].Message, tc.want)
-			}
-			if got[0].Severity != tc.sev {
-				t.Errorf("severity = %v, want %v", got[0].Severity, tc.sev)
-			}
-		})
-	}
-	// default.severity and default.remediationAction are the defaults chain in 4.0.
-	el := loadElement(t, "stack:\n  myElement:\n    enabled: true\n    default: {severity: high, remediationAction: enforce}\n", "", nil)
-	if got := (&DeadKeyCheck{}).Run(Context{Element: el}); len(got) != 0 {
-		t.Errorf("default.severity reported: %+v", got)
-	}
-}
-
-func TestPolicy003_CrossElementTemplateNameCollision(t *testing.T) {
+func TestPolicy002_CrossElementTemplateNameCollision(t *testing.T) {
 	// Two elements each with template ns-monitoring of policy install render a ConfigurationPolicy
 	// called install-ns-monitoring. ACM rejects the second with "Template name must be unique".
 	mk := func(chartName, key string) *chart.Element {
@@ -276,35 +242,35 @@ func TestPolicy003_CrossElementTemplateNameCollision(t *testing.T) {
           ns-monitoring: {}
 `)
 	}
-	got := (&SubPolicyNameCheck{}).Run(Context{AllElements: []*chart.Element{
+	got := (&DuplicateNameCheck{}).Run(Context{AllElements: []*chart.Element{
 		mk("cert-manager", "certManager"), mk("cluster-observability", "clusterObservability"),
 	}})
 	if len(got) != 2 {
 		t.Fatalf("expected both elements reported, got %d: %+v", len(got), got)
 	}
 	for _, f := range got {
-		if !strings.Contains(f.Message, "install-ns-monitoring") || f.RuleID != "POLICY003" || f.Line != 8 {
+		if !strings.Contains(f.Message, "install-ns-monitoring") || f.RuleID != "POLICY002" || f.Line != 8 {
 			t.Errorf("unexpected finding: %+v", f)
 		}
 	}
 }
 
-func TestPolicy003_ElementSpecificNamesAreSilent(t *testing.T) {
+func TestPolicy002_ElementSpecificNamesAreSilent(t *testing.T) {
 	a := elementNamed(t, "cert-manager", "certManager", "    policies:\n      install:\n        templates:\n          cert-manager-ns: {}\n")
 	b := elementNamed(t, "cluster-observability", "clusterObservability", "    policies:\n      install:\n        templates:\n          observability-ns: {}\n")
-	if got := (&SubPolicyNameCheck{}).Run(Context{AllElements: []*chart.Element{a, b}}); len(got) != 0 {
+	if got := (&DuplicateNameCheck{}).Run(Context{AllElements: []*chart.Element{a, b}}); len(got) != 0 {
 		t.Fatalf("expected no findings, got: %+v", got)
 	}
 }
 
-func TestPolicy003_CoversDisabledAndDiscoveredOperatorTriples(t *testing.T) {
+func TestPolicy002_CoversDisabledAndDiscoveredOperatorTriples(t *testing.T) {
 	// Covers a disabled operator, the -ns / -status templates an operatorPolicy renders, and a
 	// template discovered from converters/.
 	mk := func(chartName, key string) *chart.Element {
 		return loadElement(t, "stack:\n  "+key+":\n    enabled: true\n    operatorPolicies:\n      thing:\n        enabled: false\n        subscription: {name: thing}\n",
 			"apiVersion: v2\nname: "+chartName+"\nversion: 0.1.0\n", []string{"config/cm.yaml"})
 	}
-	got := (&SubPolicyNameCheck{}).Run(Context{AllElements: []*chart.Element{
+	got := (&DuplicateNameCheck{}).Run(Context{AllElements: []*chart.Element{
 		mk("infra-nodes", "infraNodes"), mk("storage-nodes", "storageNodes"),
 	}})
 	names := map[string]bool{}

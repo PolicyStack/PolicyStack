@@ -20,7 +20,7 @@ A new secured cluster proves itself to Central once, with a **cluster registrati
 
 === "Hub"
 
-    In a [layer](../concepts/values.md#layers) only the hub reads: `values/clusters/<hubName>.yaml` (the hub's [`hubName`](../concepts/overview.md#words-with-more-than-one-meaning)), or a file such as `values/acm/<hubName>.yaml` that only hub fleet files list ([Hub file](../reference/fleet.md#hub-file)). Turning `central` on for any other cluster starts a second Central there that no cluster registers with.
+    In the hub's own layer, `values/clusters/<hubName>.yaml` (the hub's [`hubName`](../concepts/overview.md#words-with-more-than-one-meaning), [Hub file](../reference/fleet.md#hub-file)). Turning `central` on for any other cluster starts a second Central there that no cluster registers with.
 
     ```yaml
     stack:

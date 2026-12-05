@@ -34,7 +34,7 @@ Set these on `stack.<element>.operatorPolicies.<key>` in a values layer.
 | Stop managing | `enabled: false` ([Stopping and uninstalling](#stopping-and-uninstalling)) | The operator stays installed, unmanaged. |
 | Uninstall | `complianceType: mustnothave` ([Stopping and uninstalling](#stopping-and-uninstalling)) | Deletes the Subscription, the CSV and an unused OperatorGroup. |
 
-- The OperatorPolicy owns approval. `subscription.installPlanApproval` fails the render with a schema error. `upgradeApproval` accepts only `Automatic` or `None`: `Manual` renders, CI fails it (POLICY030), and on a cluster the Policy reports the OperatorPolicy's validation error. A manual policy is a `versions` pin or `upgradeApproval: None`.
+- The OperatorPolicy owns approval. `subscription.installPlanApproval` fails the render with a schema error. `upgradeApproval` accepts only `Automatic` or `None`: `Manual` renders, CI fails it (POLICY080), and on a cluster the Policy reports the OperatorPolicy's validation error. A manual policy is a `versions` pin or `upgradeApproval: None`.
 - Under `inform`, including a [dry run](rollout.md#dry-run), nothing is approved or created. A new cluster gets no operator and the Policy reports NonCompliant. A non-empty `versions` also flags an installed CSV missing from it. An installed operator whose Subscription is `Automatic` keeps upgrading: OLM approves those InstallPlans itself.
 - `versions` holds exact CSV names; wildcards are not supported.
 - The hub's ACM and GitOps operators follow the same rules once their elements are on ([Hand the operators to PolicyStack](#hand-the-operators-to-policystack)).
@@ -192,7 +192,7 @@ The `install` Policy's OperatorPolicy (the ACM template that manages a Subscript
     | `acm` | `open-cluster-management` | `open-cluster-management` | `advanced-cluster-management` |
     | `gitops` | `openshift-gitops-operator` | `openshift-gitops-operator` | `openshift-gitops-operator` |
 
-3.  Fix each mismatch in `values/acm/<hub>.yaml`, the same layer [the next step](#enable-the-elements) enables both elements in. Short keys in the Fix column are under `stack.<element>.operatorPolicies.<element>`, for example `stack.acm.operatorPolicies.acm.subscription.channel`.
+3.  Fix each mismatch in `values/clusters/<hub>.yaml`, the hub's own layer ([Hub file](../reference/fleet.md#hub-file)), where [the next step](#enable-the-elements) enables both elements. Short keys in the Fix column are under `stack.<element>.operatorPolicies.<element>`, for example `stack.acm.operatorPolicies.acm.subscription.channel`.
 
     | Mismatch | Fix |
     |---|---|
@@ -206,7 +206,7 @@ The `install` Policy's OperatorPolicy (the ACM template that manages a Subscript
     For example, GitOps in `openshift-operators`:
 
     ```yaml
-    # values/acm/<hub>.yaml
+    # values/clusters/<hub>.yaml
     stack:
       gitops:
         operatorPolicies:
@@ -218,10 +218,10 @@ The `install` Policy's OperatorPolicy (the ACM template that manages a Subscript
 
 ### Enable the elements
 
-Enable both elements in the hub's layer, and list that layer in `fleet/hubs/<hub>.yaml` in the same PR. If the file already exists, from the compatibility fixes above or `availabilityConfig` at install, merge these keys into it at every level: `enabled` goes into the existing `stack.acm` and `stack.gitops` maps, not a second `stack:`, `acm:` or `gitops:`. Helm keeps only the last of two equal keys and drops the first with everything under it, so the fixes would be lost; the validator warns with POLICY054. A hub with a single node and a console-created OperatorGroup ends up with:
+Enable both elements in `values/clusters/<hub>.yaml`, the hub's own layer, which the hub reads without its fleet file listing it ([Hub file](../reference/fleet.md#hub-file)). It already holds the `gitops` `instance` and `link` guard, and may hold the compatibility fixes above or `availabilityConfig` from install. Merge `enabled` into it at every level: into the existing `stack.acm` and `stack.gitops` maps, not a second `stack:`, `acm:` or `gitops:`. Helm keeps only the last of two equal keys and drops the first with everything under it, so the guard and fixes would be lost; the validator warns with POLICY054. A hub with a single node and a console-created OperatorGroup ends up with:
 
 ```yaml
-# values/acm/<hub>.yaml
+# values/clusters/<hub>.yaml
 stack:
   acm:
     enabled: true
@@ -240,24 +240,7 @@ stack:
         enabled: false
 ```
 
-A new file holds only the enables:
-
-```yaml
-# values/acm/<hub>.yaml
-stack:
-  acm:
-    enabled: true
-  gitops:
-    enabled: true
-    policies:
-      instance:
-        enabled: false  # (1)!
-      link:
-        enabled: false  # (2)!
-```
-
-1.  `instance` and `link` are the `gitops` element's other Policies, from `converters/instance/` and `converters/link/` ([Reading an element's README](../concepts/elements.md#reading-an-elements-readme), [gitops README](https://github.com/PolicyStack/PolicyStack/blob/main/stack/gitops/README.md)). `instance` manages the Argo CD instance that delivers PolicyStack. Never let PolicyStack reconcile it: a bad value there breaks the path that fixes it.
-2.  The console link depends on `instance`. Left on, it would stay Pending.
+`instance` and `link` are the `gitops` element's other Policies, from `converters/instance/` and `converters/link/` ([Reading an element's README](../concepts/elements.md#reading-an-elements-readme), [gitops README](https://github.com/PolicyStack/PolicyStack/blob/main/stack/gitops/README.md)). `instance` manages the Argo CD instance that delivers PolicyStack. Never let PolicyStack reconcile it: a bad value there breaks the path that fixes it. The console link depends on `instance`; left on, it would stay Pending. If the hub's file lacks the guard, add it in the same PR.
 
 !!! warning "Don't rerun Install the operators after handover"
     `oc apply` writes the channel and automatic approval from whatever values you pass. The `install` Policy changes them back, but in between OLM can follow the wrong channel or approve an upgrade past a `versions` pin.

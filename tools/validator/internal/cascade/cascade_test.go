@@ -45,12 +45,12 @@ func TestResolve_hubNamedByFile(t *testing.T) {
 	root := mkRepo(t)
 	mustWrite(t, filepath.Join(root, "values/clusters/acm-hub.yaml"), "x: 1\n")
 	// The datacenter no longer names a hub: the file name, hubName, does.
-	mc := &fixtures.Cluster{Name: "acm-hub", ValueFiles: []string{"datacenters/dc1.yaml", "acm/acm-dc1.yaml"}}
+	mc := &fixtures.Cluster{Name: "acm-hub", ValueFiles: []string{"environments/prod.yaml", "datacenters/dc1.yaml"}}
 	r := Resolve(mc, filepath.Join(root, "stack/foo"), "foo", root, filepath.Join(root, "values"))
 	if r.ClusterName != "acm-hub" || r.ReleaseName != "foo-acm-hub" {
 		t.Fatalf("ClusterName = %q, ReleaseName = %q", r.ClusterName, r.ReleaseName)
 	}
-	want := []string{"values.yaml", "values.yaml", "dc1.yaml", "acm-dc1.yaml", "acm-hub.yaml"}
+	want := []string{"values.yaml", "values.yaml", "prod.yaml", "dc1.yaml", "acm-hub.yaml"}
 	if got := joinFilenames(r.ValueFiles); !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
@@ -131,8 +131,6 @@ func mkRepo(t *testing.T) string {
 	mustWrite(t, filepath.Join(root, "values/datacenters/dc1.yaml"), "x: 1\n")
 	mustMkdir(t, filepath.Join(root, "values/clusters"))
 	mustWrite(t, filepath.Join(root, "values/clusters/prod-east.yaml"), "x: 1\n")
-	mustMkdir(t, filepath.Join(root, "values/acm"))
-	mustWrite(t, filepath.Join(root, "values/acm/acm-dc1.yaml"), "x: 1\n")
 	return root
 }
 
@@ -213,22 +211,16 @@ func TestResolve_testdata(t *testing.T) {
 		"foo-sno-retired": {
 			"stack/foo/values.yaml", "values.yaml", "values/environments/prod.yaml", "values/datacenters/dc1.yaml", "values/platforms/baremetal.yaml",
 		},
-		"foo-topo-compact": {
-			"stack/foo/values.yaml", "values.yaml", "values/topologies/compact.yaml",
-		},
-		"foo-topo-standard": {
-			"stack/foo/values.yaml", "values.yaml", "values/topologies/standard.yaml",
-		},
 		"foo-profile-platform": {
 			"stack/foo/values.yaml", "values.yaml", "values/profiles/platform.yaml",
 		},
 		"foo-hub-sno": {
-			"stack/foo/values.yaml", "values.yaml", "values/topologies/single-node.yaml", "values/topologies/hub.yaml",
+			"stack/foo/values.yaml", "values.yaml", "values/topologies/single-node.yaml",
 		},
 		"foo-acm-dc1": {
 			"stack/foo/values.yaml", "values.yaml", "values/environments/prod.yaml",
 			"values/datacenters/dc1.yaml", "values/platforms/baremetal.yaml",
-			"values/acm/acm-dc1.yaml", "values/clusters/acm-dc1.yaml",
+			"values/clusters/acm-dc1.yaml",
 		},
 	}
 	// The real repo has no stack/foo, so the element defaults come from a temp dir.

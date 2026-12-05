@@ -1,6 +1,0 @@
-# HyperShift owns a hosted guest's ClusterVersion and the lifecycle chart upgrades it from the hub:
-# channel pin, guard, trigger and progress all render nothing there.
-- apiVersion: config.openshift.io/v1
-  kind: ClusterVersion
-  metadata:
-    name: version

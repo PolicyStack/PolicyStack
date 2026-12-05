@@ -1,20 +1,13 @@
 # A lean working platform: six operators that any OpenShift cluster can run, connected or not,
 # with no Secret, disk, StorageClass or platform choice to make first. Listed as
 # profiles/platform.yaml in a fleet file's valueFiles, after the environment, datacenter, platform
-# and topology layers:
-#   # fleet/<cluster>.yaml
+# and topology layers, on a managed cluster or a hub alike:
+#   # fleet/<cluster>.yaml, or fleet/hubs/<hubName>.yaml (docs/reference/fleet.md#hub-file)
 #   revision: main
 #   valueFiles:
 #     - environments/prod.yaml
-#     - topologies/standard.yaml
-#     - profiles/platform.yaml
-#
-#   # fleet/hubs/<hubName>.yaml
-#   revision: main
-#   valueFiles:
 #     - topologies/single-node.yaml
 #     - profiles/platform.yaml
-#     - topologies/hub.yaml       # always last on a hub
 # values/clusters/<cluster>.yaml is read after all of them, so it can turn any of the six off.
 #
 # What each element does with its defaults once the next sync applies it:

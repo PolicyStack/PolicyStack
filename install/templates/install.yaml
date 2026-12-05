@@ -1,7 +1,7 @@
-# The pointer: the only object applied by hand (docs/start/install.md#install-policystack). It
+# ApplicationSet policystack-install: the only object applied by hand (docs/start/install.md#install-policystack). It
 # generates Application policystack, which syncs this chart, this ApplicationSet included, at the hub
 # file's installRevision (HEAD without one). Argo CD never prunes or deletes an install object, and
-# the Application has no finalizer, so deleting the pointer or the Application leaves PolicyStack
+# the Application has no finalizer, so deleting this ApplicationSet or the Application leaves PolicyStack
 # running.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet

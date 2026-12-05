@@ -1,16 +1,16 @@
 # How PolicyStack works
 
-The rest of the docs assume you know what is in your repository, what PolicyStack creates on the hub, how a commit reaches a cluster, how fleet files work, what your repository's CI checks, and the terms below. Read this page before Installation.
+The rest of the docs assume you know what is in your repository, what PolicyStack creates on the hub, how a commit reaches a cluster, how fleet files work, what your repository's CI checks, and the terms below. If you are new, follow [Installation](../start/install.md) and [First cluster](../start/first-cluster.md) first, then read this page.
 
 ## The repository
 
-You create your own repository from upstream PolicyStack with the launcher (`mise run ps`) and pass its URL as `gitRepo` when you install the chart on the hub ([Installation](../start/install.md)). Upstream ships no fleet files, so it configures no cluster until you add yours. Several hubs can read one repository; each acts only on the fleet files of clusters it manages or builds, plus its own `fleet/hubs/<hubName>.yaml` ([Several hubs, one repo](architecture.md#several-hubs-one-repo)).
+You create your own repository from upstream PolicyStack with the launcher ([Create your repository](../start/install.md#create-your-repository)) and pass its URL as `gitRepo` when you install the chart on the hub ([Installation](../start/install.md)). Upstream ships no fleet files, so it configures no cluster until you add yours. Several hubs can read one repository; each acts only on the fleet files of clusters it manages or builds, plus its own `fleet/hubs/<hubName>.yaml` ([Several hubs, one repo](architecture.md#several-hubs-one-repo)).
 
 The launcher copies two kinds of things from upstream release tags with copier, each recorded in a `.copier-answers.yml`: the framework, once, at the repository root, and each element you want, into `stack/<element>/`. Everything else is yours. Each path belongs to one owner:
 
 | Path | What it is | Owner | Updated by |
 |---|---|---|---|
-| `install/` | The Helm chart Argo CD syncs on each hub, after you apply its pointer, `templates/install.yaml`, once per hub. It creates the two ApplicationSets, a GitOpsCluster that registers every ACM managed cluster with Argo CD (so the ApplicationSets can list them), the `pstack` namespace and RBAC ([Install chart](../reference/install.md)). `install/operators/` renders ACM, OpenShift GitOps and a MultiClusterHub for a hub that doesn't run them yet. | Framework | A framework update. Don't edit. |
+| `install/` | The Helm chart Argo CD syncs on each hub, after the bootstrap command applies its `templates/install.yaml`, ApplicationSet `policystack-install`, once per hub. It creates the two ApplicationSets, a GitOpsCluster that registers every ACM managed cluster with Argo CD (so the ApplicationSets can list them), the `pstack` namespace and RBAC ([Install chart](../reference/install.md)). `install/operators/` renders ACM, OpenShift GitOps and a MultiClusterHub for a hub that doesn't run them yet. | Framework | A framework update. Don't edit. |
 | `lifecycle/` | The chart that builds and destroys clusters ([Cluster lifecycle](lifecycle.md)). | Framework | Same |
 | `lib/` | policy-library, the Helm library chart every element and `lifecycle/` renders through ([How an element is built](elements.md)). | Framework | Same |
 | `tools/` | The validator, the launcher (`tools/policystack`), the sample element, `create-element.sh` and the README generator. | Framework | Same |
@@ -58,7 +58,7 @@ Application   openshift-gitops/gitops-prod-east-1
 
 `install` comes from the element's `operatorPolicies`, `instance` and `link` from its `converters/instance/` and `converters/link/` directories.
 
-The Application name is also the Helm release name, and Policy names are `<policy>-<release>` ([Rendered names](elements.md#rendered-names)). On the hub itself, `hubName`, the name you give the hub in the bootstrap command, takes the cluster's place in the Application name, and the replicated Policies sit in the hub's ManagedCluster namespace, `local-cluster` by default ([The hub](architecture.md#the-hub)).
+The Application name is also the Helm release name, and Policy names are `<policy>-<element>-<cluster>` ([Rendered names](elements.md#rendered-names)). On the hub itself, `hubName`, the name you give the hub in the bootstrap command, takes the cluster's place in the Application name, and the replicated Policies sit in the hub's ManagedCluster namespace, `local-cluster` by default ([The hub](architecture.md#the-hub)).
 
 ## How a change reaches a cluster
 
@@ -87,7 +87,7 @@ When a change doesn't arrive, check each stage in order:
 
 | Stage | Check | Usual cause and effect |
 |---|---|---|
-| Generation | `oc get applicationset policystack -n openshift-gitops -o jsonpath='{.status.conditions[?(@.type=="ErrorOccurred")].message}'` | A bad fleet file stops generation for the whole hub ([One bad fleet file stops the hub](#one-bad-fleet-file-stops-the-hub)). No ApplicationSet `policystack` at all: the pointer failed, so check `policystack-install` and Application `policystack` ([No Applications after 6 minutes](../start/install.md#install-policystack)). |
+| Generation | `oc get applicationset policystack -n openshift-gitops -o jsonpath='{.status.conditions[?(@.type=="ErrorOccurred")].message}'` | A bad fleet file stops generation for the whole hub ([One bad fleet file stops the hub](#one-bad-fleet-file-stops-the-hub)). No ApplicationSet `policystack` at all: `policystack-install` failed, so check `policystack-install` and Application `policystack` ([No Applications after 6 minutes](../start/install.md#install-policystack)). |
 | Application exists | `oc get applications.argoproj.io -n openshift-gitops \| grep <cluster>` | None: no fleet file named exactly like the ManagedCluster at `fleet/<cluster>.yaml` on the default branch (subdirectories and other branches are ignored), or the cluster's Argo CD secret lacks the `clusterID` label (`oc get secret -n openshift-gitops -l argocd.argoproj.io/secret-type=cluster -L clusterID`). ACM adds the label once the cluster has joined. |
 | Render | `oc get application <element>-<cluster> -n openshift-gitops -o jsonpath='{.status.conditions[*].message}'` | A `ComparisonError` with the Helm error: a key the library schema rejects (an unknown key directly under `stack.<elementKey>`), a wrong type, a values entry that names no policy. Argo CD syncs and deletes nothing for that Application, so the cluster keeps its last good Policies. Other Applications are unaffected, except that a schema error under `stack` in a shared layer fails every Application, `lifecycle-<cluster>` included, of every cluster reading that layer ([When an Application fails](architecture.md#when-an-application-fails)). |
 | Render is empty | `oc get policies.policy.open-cluster-management.io -n pstack \| grep <element>-<cluster>` (`<element>-<hubName>` for the hub) | No Policies: no layer the cluster reads enables the element, or a values file name is misspelled, which Argo CD skips silently ([Missing files](values.md#missing-files)). |
@@ -163,7 +163,7 @@ Nothing is required until you add a ruleset: [Protect the repository](../start/i
 
     | Term | Meaning |
     |---|---|
-    | `install/` chart | The hub's ApplicationSets and their objects. You apply only its pointer, once per hub; Argo CD syncs the rest at the hub file's `installRevision` ([Install chart](../reference/install.md)). |
+    | `install/` chart | The hub's ApplicationSets and their objects. You apply only ApplicationSet `policystack-install`, once per hub; Argo CD syncs the rest at the hub file's `installRevision` ([Install chart](../reference/install.md)). |
     | `install/operators` | Renders ACM and OpenShift GitOps for a new hub ([Installation](../start/install.md)). |
     | The `install` Policy | The Policy an element gets when it manages operators, such as `install-gitops-prod-east-1` ([How an element is built](elements.md)). |
     | `install:` in a fleet file | The cluster a hub builds: engine, platform, nodes ([Lifecycle keys](../reference/lifecycle.md#install-keys)). |
@@ -203,7 +203,6 @@ Nothing is required until you add a ruleset: [Protect the repository](../start/i
 | Policy | ACM's unit of compliance on the hub. It wraps one or more policy templates and carries the remediation action ([ACM policies in brief](acm.md)). |
 | policy-library | The Helm library chart every element depends on, aliased `stack`, in `lib/policy-library`. It discovers converters and renders the Policies and Placement ([How an element is built](elements.md)). |
 | `pstack` | The hub namespace holding every Policy, Placement and PlacementBinding PolicyStack renders (`policyNamespace`) ([Placement and naming](policies.md)). |
-| Release | The Application name, also the Helm release name: `<element>-<cluster>`, `<element>-<hubName>` on the hub. Policy, Placement and PlacementBinding names derive from it ([Rendered names](elements.md#rendered-names)). |
 | Render | Argo CD running `helm template` for one Application. A failed render shows as `ComparisonError` and changes nothing ([How a change reaches a cluster](#how-a-change-reaches-a-cluster)). |
 | Replicated Policy | ACM's copy of a Policy in the target cluster's namespace on the hub, `pstack.<policy name>`. Read a cluster's compliance there ([ACM policies in brief](acm.md)). |
 | Revision | The branch, tag or commit SHA a fleet file pins. All of the cluster's Applications render from it ([Fleet files](#fleet-files)). |

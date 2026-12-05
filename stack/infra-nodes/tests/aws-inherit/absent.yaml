@@ -1,6 +1,0 @@
-# zones empty builds no MachineSet for the other worker zone.
-- apiVersion: machine.openshift.io/v1beta1
-  kind: MachineSet
-  metadata:
-    name: c1-x7k2p-infra-us-east-1a
-    namespace: openshift-machine-api

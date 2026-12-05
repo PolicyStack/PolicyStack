@@ -23,6 +23,8 @@ Shipped with `enabled: false`. Turn one on in a values layer.
 
 ## Settings
 
+On a compact cluster (three control-plane nodes that run workloads, no worker pool) the baremetal policy finds no dedicated workers and labels the control-plane nodes, so ODF runs on them. The aws and vmware policies add machines instead, and the cluster is no longer compact.
+
 Under `stack.storageNodes.config`. Maps merge across layers; lists are replaced whole.
 
 | Key | Description | Default |

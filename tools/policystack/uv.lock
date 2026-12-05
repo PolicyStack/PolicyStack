@@ -207,8 +207,8 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "copier", specifier = "==9.19.1" },
-    { name = "packaging", specifier = ">=24" },
-    { name = "questionary", specifier = ">=2.1" },
+    { name = "packaging", specifier = "==26.4" },
+    { name = "questionary", specifier = "==2.1.1" },
     { name = "ruamel-yaml", specifier = "==0.19.1" },
 ]
 

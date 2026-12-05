@@ -1,3 +1,0 @@
-# Target 4.20.8 on channel stable-4.20, as the fleet file's version and channel arrive.
-version: 4.20.8
-channel: stable-4.20

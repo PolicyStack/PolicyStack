@@ -22,8 +22,8 @@ type rendered struct {
 	IgnorePending          bool
 }
 
-// TestConformance renders testdata/element, and tools/sample-element once it has the 4.0 shape,
-// with the element turned on, and checks Load's model against policy-library: which Policies and
+// TestConformance renders testdata/element and tools/sample-element, each turned on and given a
+// selector, and checks Load's model against policy-library: which Policies and
 // policy-templates render, and their remediationAction, severity and ignorePending.
 func TestConformance(t *testing.T) {
 	runner := render.New(testenv.Helm(t))
@@ -35,18 +35,16 @@ func TestConformance(t *testing.T) {
 				t.Fatal(err)
 			}
 			comp := el.Values.Component
-			if comp.V3 {
-				t.Skip("policy-library 3.x shape")
-			}
 			if err := runner.EnsureDeps(t.Context(), dir); err != nil {
 				t.Fatal(err)
 			}
 			enable := filepath.Join(t.TempDir(), "enable.yaml")
-			if err := os.WriteFile(enable, []byte("stack:\n  "+el.StackKey+":\n    enabled: true\n"), 0o644); err != nil {
+			on := "stack:\n  " + el.StackKey + ":\n    enabled: true\nselector:\n  matchExpressions: [{key: name, operator: Exists}]\n"
+			if err := os.WriteFile(enable, []byte(on), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			release := el.ChartName + "-spoke"
-			files := []string{filepath.Join(root, "values.yaml"), el.ValuesFile, filepath.Join(root, "tools/validator/testdata/baseline.yaml"), enable}
+			files := []string{filepath.Join(root, "values.yaml"), el.ValuesFile, enable}
 			tr := runner.Template(t.Context(), dir, release, files, nil)
 			if tr.Err != nil {
 				t.Fatalf("helm template: %v: %s", tr.Err, tr.Stderr)

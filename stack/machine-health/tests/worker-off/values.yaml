@@ -1,5 +1,0 @@
-stack:
-  machineHealth:
-    config:
-      worker:
-        enabled: false

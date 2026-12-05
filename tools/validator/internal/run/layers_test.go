@@ -61,7 +61,6 @@ func TestRenderPhaseLayers(t *testing.T) {
         orderManifests: true
 `)
 	write("values.yaml", "policyNamespace: policies\n")
-	write("baseline.yaml", "selector:\n  matchExpressions:\n    - {key: name, operator: Exists}\n")
 	write("fleet/c.yaml", "revision: main\n")
 	write("fleet/d.yaml", "revision: main\n")
 	write("fleet/e.yaml", "revision: main\n")
@@ -73,7 +72,6 @@ func TestRenderPhaseLayers(t *testing.T) {
 		ValuesDir:    filepath.Join(root, "values"),
 		FixturesDir:  filepath.Join(root, "fleet"),
 		HelmBin:      helm,
-		ExtraValues:  []string{filepath.Join(root, "baseline.yaml")},
 		Only:         []string{"RENDER000", "POLICY001", "POLICY037"},
 		Logger:       slog.New(slog.DiscardHandler),
 	})

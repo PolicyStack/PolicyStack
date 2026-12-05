@@ -2,8 +2,8 @@
 A namespace and ArgoCD instance per team in config.teams. A team with enabled: false is left out
 here and its ArgoCD deleted by instances-removed.
 
-The values cascade decides which clusters get which teams: define a team in values/acm/*.yaml for
-the hub only, or in a cluster/environment file for other clusters.
+The values cascade decides which clusters get which teams: define a team in
+values/clusters/<hubName>.yaml for the hub only, or in a cluster/environment file for other clusters.
 */ -}}
 {{- $cfg := .Config }}
 {{- $d := $cfg.defaults }}

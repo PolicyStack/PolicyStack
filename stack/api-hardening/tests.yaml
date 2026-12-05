@@ -1,0 +1,431 @@
+# Every config template on, a banner to create and one to delete, and kubeadmin removal on.
+- name: standalone-kubeadmin-removed
+  values: &all-on
+    stack:
+      apiHardening:
+        config:
+          consoleBanners:
+            classification:
+              text: "UNCLASSIFIED"
+            maintenance:
+              text: "Maintenance window"
+              enabled: false
+        policies:
+          config:
+            templates:
+              etcd-encryption:
+                enabled: true
+              audit-profile:
+                enabled: true
+              apiserver-tls:
+                enabled: true
+              ingress-tls:
+                enabled: true
+              console-banners:
+                enabled: true
+          kubeadmin:
+            enabled: true
+  # A standalone cluster (control plane on the cluster itself) with an identity provider and a User
+  # bound to cluster-admin.
+  cluster:
+    - apiVersion: config.openshift.io/v1
+      kind: Infrastructure
+      metadata:
+        name: cluster
+      status:
+        controlPlaneTopology: HighlyAvailable
+        infrastructureTopology: HighlyAvailable
+    - &oauth-htpasswd
+      apiVersion: config.openshift.io/v1
+      kind: OAuth
+      metadata:
+        name: cluster
+      spec:
+        identityProviders:
+          - name: htpasswd
+            mappingMethod: claim
+            type: HTPasswd
+            htpasswd:
+              fileData:
+                name: htpass-secret
+    - &alice-cluster-admin
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: alice-cluster-admin
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: cluster-admin
+      subjects:
+        - apiGroup: rbac.authorization.k8s.io
+          kind: User
+          name: alice
+  # The objects hosted skips, applied with the values set, and the kubeadmin Secret deleted: both
+  # removal prerequisites hold through a User binding.
+  expected:
+    - objectDefinition:
+        apiVersion: config.openshift.io/v1
+        kind: APIServer
+        metadata:
+          name: cluster
+        spec:
+          encryption:
+            type: aesgcm
+    - objectDefinition:
+        apiVersion: config.openshift.io/v1
+        kind: APIServer
+        metadata:
+          name: cluster
+        spec:
+          audit:
+            profile: WriteRequestBodies
+    - objectDefinition:
+        apiVersion: config.openshift.io/v1
+        kind: APIServer
+        metadata:
+          name: cluster
+        spec:
+          tlsSecurityProfile:
+            type: Intermediate
+    - objectDefinition:
+        apiVersion: operator.openshift.io/v1
+        kind: IngressController
+        metadata:
+          name: default
+          namespace: openshift-ingress-operator
+        spec:
+          tlsSecurityProfile:
+            type: Intermediate
+    - complianceType: mustonlyhave
+      objectDefinition:
+        apiVersion: console.openshift.io/v1
+        kind: ConsoleNotification
+        metadata:
+          name: classification
+        spec:
+          location: BannerTop
+    - complianceType: mustnothave
+      objectDefinition:
+        apiVersion: console.openshift.io/v1
+        kind: ConsoleNotification
+        metadata:
+          name: maintenance
+    - template: kubeadmin-removal
+      complianceType: mustnothave
+      objectDefinition: &kubeadmin-secret
+        apiVersion: v1
+        kind: Secret
+        metadata:
+          name: kubeadmin
+          namespace: kube-system
+
+# The same values on a hosted control plane guest.
+- name: hosted
+  values: *all-on
+  # A hosted control plane guest that would otherwise pass kubeadmin removal: an identity provider and
+  # a User bound to cluster-admin.
+  cluster:
+    - &hosted-infrastructure
+      apiVersion: config.openshift.io/v1
+      kind: Infrastructure
+      metadata:
+        name: cluster
+      status:
+        controlPlaneTopology: External
+        infrastructureTopology: HighlyAvailable
+    - *oauth-htpasswd
+    - *alice-cluster-admin
+  # HyperShift owns these on a hosted control plane guest, so every object is skipped: APIServer
+  # (encryption, audit, TLS), IngressController, both banners, and the kubeadmin Secret from either template.
+  absent:
+    - objectDefinition:
+        apiVersion: config.openshift.io/v1
+        kind: APIServer
+        metadata:
+          name: cluster
+    - objectDefinition:
+        apiVersion: operator.openshift.io/v1
+        kind: IngressController
+        metadata:
+          name: default
+          namespace: openshift-ingress-operator
+    - objectDefinition:
+        apiVersion: console.openshift.io/v1
+        kind: ConsoleNotification
+        metadata:
+          name: classification
+    - objectDefinition:
+        apiVersion: console.openshift.io/v1
+        kind: ConsoleNotification
+        metadata:
+          name: maintenance
+    - objectDefinition: *kubeadmin-secret
+
+# kubeadmin removal with kubeadminRequireLogin.
+- name: kubeadmin-login-proven
+  values: &require-login
+    stack:
+      apiHardening:
+        config:
+          kubeadminRequireLogin: true
+        policies:
+          kubeadmin:
+            enabled: true
+  # carol, a member of cluster-admin Group platform-admins, logged in through htpasswd, and
+  # authentication is Available, not Progressing and not Degraded.
+  cluster:
+    - *oauth-htpasswd
+    - &platform-admins-cluster-admin
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: platform-admins-cluster-admin
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: cluster-admin
+      subjects:
+        - apiGroup: rbac.authorization.k8s.io
+          kind: Group
+          name: platform-admins
+    - &platform-admins
+      apiVersion: user.openshift.io/v1
+      kind: Group
+      metadata:
+        name: platform-admins
+      users:
+        - carol
+    - &carol
+      apiVersion: user.openshift.io/v1
+      kind: User
+      metadata:
+        name: carol
+      identities:
+        - htpasswd:carol
+    - &authentication-healthy
+      apiVersion: config.openshift.io/v1
+      kind: ClusterOperator
+      metadata:
+        name: authentication
+      status:
+        conditions:
+          - type: Available
+            status: "True"
+          - type: Progressing
+            status: "False"
+          - type: Degraded
+            status: "False"
+  # A cluster-admin login is proven and authentication is healthy, so the kubeadmin Secret is deleted.
+  expected:
+    - template: kubeadmin-removal
+      complianceType: mustnothave
+      objectDefinition: *kubeadmin-secret
+
+- name: kubeadmin-login-auth-degraded
+  values: *require-login
+  # As kubeadmin-login-proven, but the authentication ClusterOperator reports Degraded Unknown: any
+  # status other than False blocks removal.
+  cluster:
+    - *oauth-htpasswd
+    - *platform-admins-cluster-admin
+    - *platform-admins
+    - *carol
+    - apiVersion: config.openshift.io/v1
+      kind: ClusterOperator
+      metadata:
+        name: authentication
+      status:
+        conditions:
+          - type: Available
+            status: "True"
+          - type: Progressing
+            status: "False"
+          - type: Degraded
+            status: "Unknown"
+  # Authentication's Degraded condition is Unknown, not False, so kubeadmin is kept until it settles.
+  absent: &kubeadmin-kept
+    - template: kubeadmin-removal
+      objectDefinition: *kubeadmin-secret
+
+- name: kubeadmin-login-auth-progressing
+  values: *require-login
+  # As kubeadmin-login-proven, but the authentication ClusterOperator is Progressing.
+  cluster:
+    - *oauth-htpasswd
+    - *platform-admins-cluster-admin
+    - *platform-admins
+    - *carol
+    - apiVersion: config.openshift.io/v1
+      kind: ClusterOperator
+      metadata:
+        name: authentication
+      status:
+        conditions:
+          - type: Available
+            status: "True"
+          - type: Progressing
+            status: "True"
+          - type: Degraded
+            status: "False"
+  # Authentication is Progressing, so kubeadmin is kept until it settles.
+  absent: *kubeadmin-kept
+
+- name: kubeadmin-login-auth-unavailable
+  values: *require-login
+  # As kubeadmin-login-proven, but the authentication ClusterOperator is not Available.
+  cluster:
+    - *oauth-htpasswd
+    - *platform-admins-cluster-admin
+    - *platform-admins
+    - *carol
+    - apiVersion: config.openshift.io/v1
+      kind: ClusterOperator
+      metadata:
+        name: authentication
+      status:
+        conditions:
+          - type: Available
+            status: "False"
+          - type: Progressing
+            status: "False"
+          - type: Degraded
+            status: "False"
+  # Authentication is not Available, so kubeadmin is kept until it settles.
+  absent: *kubeadmin-kept
+
+- name: kubeadmin-login-missing
+  values: *require-login
+  # Healthy authentication, but neither user proves a cluster-admin login: alice's identity is from
+  # htpasswd-old, no longer listed, and bob logged in through htpasswd but is only cluster-reader.
+  cluster:
+    - *oauth-htpasswd
+    - *alice-cluster-admin
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: bob-cluster-reader
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: cluster-reader
+      subjects:
+        - apiGroup: rbac.authorization.k8s.io
+          kind: User
+          name: bob
+    - apiVersion: user.openshift.io/v1
+      kind: User
+      metadata:
+        name: alice
+      identities:
+        - htpasswd-old:alice
+    - apiVersion: user.openshift.io/v1
+      kind: User
+      metadata:
+        name: bob
+      identities:
+        - htpasswd:bob
+    - *authentication-healthy
+  # No cluster-admin has an identity from a provider OAuth lists now, so kubeadmin is kept.
+  absent: *kubeadmin-kept
+
+# kubeadminRequireLogin checks hosted on its own branch.
+- name: hosted-login
+  values: *require-login
+  # A hosted control plane guest that would otherwise pass kubeadmin removal with kubeadminRequireLogin:
+  # alice is cluster-admin, logged in through htpasswd, and authentication is healthy.
+  cluster:
+    - *hosted-infrastructure
+    - *oauth-htpasswd
+    - *alice-cluster-admin
+    - apiVersion: user.openshift.io/v1
+      kind: User
+      metadata:
+        name: alice
+      identities:
+        - htpasswd:alice
+    - *authentication-healthy
+  # HyperShift recreates the kubeadmin Secret on a hosted control plane guest, so neither template applies it.
+  absent:
+    - objectDefinition: *kubeadmin-secret
+
+# kubeadmin removal on.
+- name: kubeadmin-no-idp
+  values: &kubeadmin-on
+    stack:
+      apiHardening:
+        policies:
+          kubeadmin:
+            enabled: true
+  # A fresh cluster: OAuth lists no identity provider, though a non-system User is cluster-admin.
+  cluster:
+    - apiVersion: config.openshift.io/v1
+      kind: OAuth
+      metadata:
+        name: cluster
+      spec: {}
+    - *alice-cluster-admin
+  # kubeadmin-absent reports the Secret on every cluster that is not a hosted control plane guest.
+  expected:
+    - template: kubeadmin-absent
+      complianceType: mustnothave
+      objectDefinition: *kubeadmin-secret
+  # No identity provider: removal leaves the Secret, while kubeadmin-absent still reports it.
+  absent: *kubeadmin-kept
+
+- name: kubeadmin-system-admins-only
+  values: *kubeadmin-on
+  # An identity provider, and bindings that each fail one check: a system: Group and kube:admin bound
+  # to cluster-admin, a ServiceAccount bound to cluster-admin, and a real User bound to cluster-reader.
+  cluster:
+    - *oauth-htpasswd
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: cluster-admins
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: cluster-admin
+      subjects:
+        - apiGroup: rbac.authorization.k8s.io
+          kind: Group
+          name: system:cluster-admins
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: kubeadmin-cluster-admin
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: cluster-admin
+      subjects:
+        - apiGroup: rbac.authorization.k8s.io
+          kind: User
+          name: kube:admin
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: gitops-cluster-admin
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: cluster-admin
+      subjects:
+        - kind: ServiceAccount
+          name: openshift-gitops-argocd-application-controller
+          namespace: openshift-gitops
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: alice-cluster-reader
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: cluster-reader
+      subjects:
+        - apiGroup: rbac.authorization.k8s.io
+          kind: User
+          name: alice
+  # Only system: subjects, kube:admin and a ServiceAccount hold cluster-admin, so kubeadmin is kept.
+  absent: *kubeadmin-kept

@@ -6,8 +6,6 @@ repo_url = "https://github.com/PolicyStack/PolicyStack"
 # Inferred wrongly from repo_url otherwise: repo_name as "GitHub", edit_uri as edit/master/docs.
 repo_name = "PolicyStack/PolicyStack"
 edit_uri = "edit/main/docs/"
-# Source files kept beside the docs, not published. README.md links the diagram on GitHub.
-exclude_docs = "diagrams/"
 # Zensical does not check nav: a missing target ships as a dead link.
 nav = [
   { "Home" = "index.md" },
@@ -17,13 +15,13 @@ nav = [
   ] },
   { "Concepts" = [
     { "How PolicyStack works" = "concepts/overview.md" },
-    { "ApplicationSets" = "concepts/architecture.md" },
     { "ACM policies in brief" = "concepts/acm.md" },
     { "How an element is built" = "concepts/elements.md" },
     { "Values cascade" = "concepts/values.md" },
     { "Placement and naming" = "concepts/policies.md" },
     { "Cluster lifecycle" = "concepts/lifecycle.md" },
     { "Removal and pruning" = "concepts/removal.md" },
+    { "ApplicationSets" = "concepts/architecture.md" },
   ] },
   { "Guides" = [
     { "Rolling out changes" = "guides/rollout.md" },

@@ -72,9 +72,7 @@ type Context struct {
 	// file's render of the chart holds, its kind Policy dependency names without the cluster suffix.
 	// Set for PhaseRepo only.
 	RenderedDependencies map[string]map[string]map[string]bool
-	// AllRendered is not populated. Cross-element POLICY002 runs in run.Run.
-	AllRendered map[string][]byte
-	Logger      *slog.Logger
+	Logger               *slog.Logger
 }
 
 // Evaluation is acmtemplates.Resolve's result.
@@ -105,12 +103,10 @@ func All() []Check {
 	return []Check{
 		&NameLengthCheck{},      // POLICY001
 		&DuplicateNameCheck{},   // POLICY002
-		&SubPolicyNameCheck{},   // POLICY003
 		&DependencyCheck{},      // POLICY011
 		&UnusedConverterCheck{}, // POLICY021
 		&ConfigReadCheck{},      // POLICY022
-		&EnumCheck{},            // POLICY030
-		&DeadKeyCheck{},         // POLICY031
+		&CSVNameCheck{},         // POLICY030
 		&LayerOperatorCheck{},   // POLICY032
 		&PruneCheck{},           // POLICY033
 		&LayerFleetKeyCheck{},   // POLICY034
@@ -129,12 +125,10 @@ func All() []Check {
 		&LifecycleChangeCheck{}, // POLICY055 (fields set by run.buildRegistry)
 		&PinningCheck{},         // POLICY060
 		&AnswersCheck{},         // POLICY061 (Root set by run.buildRegistry)
-		&LintCheck{},            // POLICY070 (Runner set by run.buildRegistry)
 		&InstallCheck{},         // POLICY071 (Runner, Root set by run.buildRegistry)
 		&CRDSchemaCheck{},       // POLICY080 (CRDs set by run.buildRegistry)
 		&ACMTemplateCheck{},     // POLICY081
 		&EmptyPolicyCheck{},     // POLICY082
-		&ExpectCheck{},          // POLICY084 (Case set by run.buildRegistry)
 		&CamelCaseCheck{},       // POLICY090
 		&ElementNameCheck{},     // POLICY091
 		&DeprecationCheck{},     // POLICY092

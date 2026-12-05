@@ -6,15 +6,15 @@
 #     - environments/prod.yaml
 #     - platforms/baremetal.yaml
 #     - topologies/single-node.yaml
-#     - topologies/hub.yaml       # a single-node hub only, always last
-# values/clusters/<cluster>.yaml is read after all of them.
+# values/clusters/<cluster>.yaml is read after all of them. A hub lists it the same way
+# (docs/reference/fleet.md#hub-file).
 #
 # Turns on no element, so listing it changes nothing on a cluster where its elements are off. Every
 # key below is read only once a layer turns its element on, and then sets the element up the way one node needs. On a new
 # hub, also pass this file to Install the operators (docs/start/install.md), so the MultiClusterHub
 # starts on Basic and handover doesn't change it:
 #   helm template install/operators -f stack/acm/values.yaml -f stack/gitops/values.yaml \
-#     -f values/topologies/single-node.yaml
+#     -f values/topologies/single-node.yaml -f values/clusters/<hubName>.yaml
 #
 # Storage is LVM Storage, Red Hat's storage for single-node clusters. Turn on stack.lvm once the
 # node has an empty disk: its defaults create StorageClass lvms-vg1 and make it the cluster default.

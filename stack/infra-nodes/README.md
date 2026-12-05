@@ -24,6 +24,8 @@ Shipped with `enabled: false`. Turn one on in a values layer.
 
 ## Settings
 
+The aws and vmware policies add machines, and how many is a per-cluster decision. On a compact cluster there is no worker pool to clone, and the new machines make it no longer compact.
+
 Under `stack.infraNodes.config`. Maps merge across layers; lists are replaced whole.
 
 | Key | Description | Default |

@@ -66,8 +66,8 @@ func TestPolicy052_FleetPins(t *testing.T) {
 		{
 			name: "installRevision before the pointer",
 			cl:   fixtures.Cluster{Revision: head, IsHub: true, InstallRevision: "v1.0.0"},
-			want: []string{`installRevision "v1.0.0" has no install/templates/install.yaml: it predates the install pointer, ` +
-				`so the hub would sync an install/ without the pointer or the RBAC it needs. Pin framework 2.0.0 or later`},
+			want: []string{`installRevision "v1.0.0" has no install/templates/install.yaml: it predates ApplicationSet policystack-install, ` +
+				`so the hub would sync an install/ without that ApplicationSet or the RBAC it needs. Pin framework 2.0.0 or later`},
 		},
 		{name: "installRevision on a spoke is POLICY050's", cl: fixtures.Cluster{Revision: head, InstallRevision: "gh-pages"}},
 	} {

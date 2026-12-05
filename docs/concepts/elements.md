@@ -72,8 +72,8 @@ configure what the folders created.
 
 | You add | You get |
 |---|---|
-| `converters/<p>/<t>.yaml` | Template `<p>-<t>` in Policy `<p>-<release>`. The first file in a new folder creates the Policy. |
-| `operatorPolicies.<k>` with `subscription.name`, in the element's `values.yaml` (a layer may only override existing entries; POLICY032) | Three templates in Policy `install-<release>`: `install-<k>-ns`, `install-<k>-status` and OperatorPolicy `install-<k>` ([The install Policy](#the-install-policy)). |
+| `converters/<p>/<t>.yaml` | Template `<p>-<t>` in Policy `<p>-<element>-<cluster>`. The first file in a new folder creates the Policy. |
+| `operatorPolicies.<k>` with `subscription.name`, in the element's `values.yaml` (a layer may only override existing entries; POLICY032) | Three templates in Policy `install-<element>-<cluster>`: `install-<k>-ns`, `install-<k>-status` and OperatorPolicy `install-<k>` ([The install Policy](#the-install-policy)). |
 | `policies.<p>.templates.<t>.file` | Template `<p>-<t>` rendered from the file(s) named, and Policy `<p>` if it is new. The other values key that creates something ([Reusing files](#reusing-files)). A new policy belongs in the element's `values.yaml`; a layer may only add templates to existing policies (POLICY035). |
 | Any other `policies` or `templates` key | Options on an entry that already exists. Nothing new. |
 
@@ -268,10 +268,10 @@ later stops being met ([Dependencies and ignorePending](acm.md#dependencies-and-
 
 | Key | Waits for |
 |---|---|
-| `policies.<p>.dependencies: [{name: install}]` | Policy `install-<release>` of the same element to be Compliant. |
+| `policies.<p>.dependencies: [{name: install}]` | Policy `install-<element>-<cluster>` of the same element to be Compliant. |
 | `dependencies: [{name: ready, element: odf}]` | Policy `ready-odf-<cluster>`: another element on the same cluster. If odf isn't enabled there, that Policy never exists and the wait never ends. |
 | `templates.<t>.extraDependencies: [{name: central-ready}]` | Template `central-ready` of the same Policy (`name` is the template key, rendered `<p>-central-ready`). |
-| `templates.<t>.waitForOperator: <k>` | `install-<k>-status`, the operator's CSV reaching `Succeeded`. Also sets `ignorePending: true`, so the Policy reads Compliant while waiting. |
+| `templates.<t>.waitForOperator: <k>` | `install-<k>-status`, the operator's CSV reaching `Succeeded`. Also sets `ignorePending: true` unless the template sets it, so the Policy reads Compliant while waiting. |
 | `templates.<t>.ignorePending: true` | Adds no wait. While the template is Pending, the Policy's compliance ignores it, so the Policy can read Compliant. |
 | `policies.<p>.orderManifests: [a, b, c]` | Chains every template of Policy `p`: `a`, `b`, `c` first, then the unlisted templates in name order, then its operators, each waiting for the one before to be Compliant. Used by [lifecycle](lifecycle.md) for its build steps. |
 
@@ -351,25 +351,25 @@ hub templates is covered in [Secrets](../develop/elements.md#secrets).
 
 ## Rendered names
 
-`<release>` is the Application name, `<element>-<cluster>`; on the hub itself, `hubName` (the name
-given in the bootstrap command, since ACM calls the hub `local-cluster`) stands in for the cluster name
-([The hub](architecture.md#the-hub)).
+Names end with the Application name, `<element>-<cluster>`, which Argo CD also uses as the Helm
+release name. On the hub itself, `hubName` (the name given in the bootstrap command, since ACM calls
+the hub `local-cluster`) stands in for the cluster name ([The hub](architecture.md#the-hub)).
 
 | Object | Name | gitops on `c1` |
 |---|---|---|
-| Policy | `<policy>-<release>` | `instance-gitops-c1` |
+| Policy | `<policy>-<element>-<cluster>` | `instance-gitops-c1` |
 | ConfigurationPolicy | `<policy>-<template>` | `instance-argocd` |
 | OperatorPolicy | `install-<k>` | `install-gitops` |
-| Placement, PlacementBinding | `<release>` | `gitops-c1` |
+| Placement, PlacementBinding | `<element>-<cluster>` | `gitops-c1` |
 
 Everything lives in `pstack` on the hub; ConfigurationPolicies and OperatorPolicies are read inside
 the Policy YAML there ([The objects](acm.md#the-objects)).
 
 Template names must be unique per cluster ([ACM](acm.md#how-a-policy-reaches-a-cluster)) but carry
 neither element nor cluster, so include the product in them ([Naming](../develop/elements.md#naming)).
-CI fails clashes (POLICY002 within, POLICY003 between elements). Lifecycle places every cluster's release on the hub, so it appends the cluster
+CI fails clashes, within and between elements (POLICY002). Lifecycle places every cluster's release on the hub, so it appends the cluster
 to its template names (`suffixTemplateNames`, see [Cluster lifecycle](lifecycle.md)). ACM also copies
-each Policy as `pstack.<policy>-<release>`, which limits name lengths
+each Policy as `pstack.<policy>-<element>-<cluster>`, which limits name lengths
 ([Naming limits](policies.md#naming-limits)).
 
 !!! warning "Renaming deletes and recreates Policies"

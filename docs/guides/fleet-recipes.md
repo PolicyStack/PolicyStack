@@ -13,8 +13,8 @@ Each cluster needs its own fleet file, `fleet/<cluster>.yaml`, named exactly lik
 | `environments/<env>.yaml` | What every cluster of an environment runs | `environments/prod.yaml` |
 | `datacenters/<dc>.yaml` | Site settings: mirrors, DNS, base domain | `datacenters/dc1.yaml` |
 | `platforms/<platform>.yaml` | The platform variant of the node elements | `platforms/baremetal.yaml` |
-| `topologies/<topology>.yaml` | Facts about the node layout. Turns on no element ([Topology layers](../concepts/values.md#topology-layers)) | `topologies/single-node.yaml` |
-| `clusters/<cluster>.yaml` | This cluster only. Read last, without being listed | `clusters/edge-03.yaml` |
+| `topologies/<topology>.yaml` | Facts about the node layout. Turns on no element. Compact and standard clusters need none ([Topology layers](../concepts/values.md#topology-layers)) | `topologies/single-node.yaml` |
+| `clusters/<cluster>.yaml` | This cluster only. Read last, without being listed. On a hub, the only hub-only layer ([Hub file](../reference/fleet.md#hub-file)) | `clusters/edge-03.yaml` |
 
 Every directory except `clusters/` is a convention. List the layers lowest precedence first ([Order](../concepts/values.md#order)).
 

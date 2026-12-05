@@ -35,6 +35,6 @@ set_line "$dest/Chart.yaml" "description: " "description: \"$d\""
 # .release-please/) the element stays local, without one.
 [ ! -d .release-please ] || cp '{{_copier_conf.answers_file}}.jinja' "$dest"/
 
-python3 tools/doc-generator.py --element "$name" >/dev/null ||
-  die "README not generated: pip install -r tools/requirements.txt, then python3 tools/doc-generator.py --element $name"
+uv run --quiet tools/doc-generator.py --element "$name" >/dev/null ||
+  die "README not generated: run mise install, then uv run tools/doc-generator.py --element $name"
 echo "Created $dest, values key stack.$camel. Next steps: https://policystk.io/develop/elements/#workflow"

@@ -22,6 +22,8 @@ Shipped with `enabled: false`. Turn one on in a values layer.
 
 ## Settings
 
+The kubelet settings go to the worker MachineConfigPool, and their rollout reboots every node of the pool, one at a time: enable them in a maintenance window. On a compact or single-node cluster every node is in the master pool, so they change nothing: use master-nodes.
+
 Under `stack.workerNodes.config`. Maps merge across layers; lists are replaced whole.
 
 | Key | Description | Default |

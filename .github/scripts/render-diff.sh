@@ -9,7 +9,6 @@ set -euo pipefail
 
 base=$(git rev-parse HEAD^1) merge=$(git rev-parse HEAD)
 bin=$PWD/tools/validator/bin/policystack-validator
-selector=$PWD/tools/validator/testdata/baseline.yaml # stands in for the selector the ApplicationSet injects
 work=$RUNNER_TEMP/render-diff
 rm -rf "$work" && git worktree prune && mkdir -p "$work/before" "$work/after" "$work/details"
 
@@ -69,8 +68,7 @@ for group in "$work"/fleet/*/*; do
   # Exit 1 is a failed render, written into the render as # RENDER000 comments. Above 1 the
   # validator could not load the tree at all.
   rc=0
-  "$bin" --repo-root "$work/tree/$c" --fixtures-dir "$group" --extra-values "$selector" \
-    --only RENDER000 --render-dir "$work/$side" || rc=$?
+  "$bin" --repo-root "$work/tree/$c" --fixtures-dir "$group" --only RENDER000 --render-dir "$work/$side" || rc=$?
   echo "::endgroup::"
   if [ "$rc" -gt 1 ]; then
     for f in "$group"/*.yaml "$group"/hubs/*.yaml; do

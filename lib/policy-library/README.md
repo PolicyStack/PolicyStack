@@ -350,7 +350,7 @@ placement:
   celSelector:            # ANDed with selector, ACM 2.14+
     celExpressions:
       - managedCluster.metadata.labels["vendor"] == "OpenShift"
-  predicates: []          # ORed with the generated predicate
+  # predicates: ORed with the generated predicate, so PolicyStack rejects it (POLICY041)
   # tolerations: []       # omit to tolerate unreachable/unavailable
   clusterSets: [global]   # any other Placement.spec field passes through
 ```
@@ -379,43 +379,9 @@ that needs the change raises its `^4.N.0` floor.
 
 | Version | Change |
 |---|---|
-| 1.1.0 | `components` renamed to `stack` |
-| 2.0.0 | Placement replaces PlacementRule |
-| 3.0.0 | `operatorPolicies` is a map |
-| 3.1.0 | `copyPolicyMetadata: false` on every Policy |
-| 3.2.0 | Schema rejects unknown keys and wrong types |
-| 4.0.0 | Converter discovery, maps, defaults chain, shape detection. See below. |
+| 4.0.0 | Converter discovery, maps, defaults chain, shape detection |
 | 4.1.0 | Fails the render when `policystack.libraryMajors`, which PolicyStack's install chart injects, is set and lacks the library's major |
 | 4.1.1 | Public API wording matches PolicyStack's compatibility rules. No output change |
 | 4.1.2 | Fails the render when `disableTemplating` is set on a raw list, which ACM would never evaluate |
 | 4.1.3 | The `libraryMajors` failure message points at `installRevision` instead of `helm upgrade`. No output change |
-
-## Upgrading from 3.x
-
-Rewrite each element and its values layers as the table shows, then review the Render Diff.
-ConfigurationPolicy names don't change.
-
-| 3.x | 4.0 |
-|---|---|
-| `policies[]` | `policies.<p>` map |
-| `configPolicies[]` with `policyRef` and `templateNames` | `converters/<p>/<t>.yaml`, options in `policies.<p>.templates.<t>` |
-| Several `templateNames` | One file with `---`, or `file: [a, b]` |
-| `rawTemplate: true` | Output starting with `-` |
-| `templateParameters`, `enableTemplateParameters`, `.Parameters` | `templates.<t>.config`, `.Config` |
-| `.Values.stack.<element>.config` in converters | `.Config` |
-| `toggles.<name>` | `enabled: false` on the policy, template or operator |
-| `enabled: true` on entries | Omit |
-| `orderPolicies` | `policies.<p>.dependencies` |
-| `orderManifests: true` | `policies.<p>.orderManifests: [<templates>]` |
-| `operatorPolicies.<k>.policyRef` | Removed; operators render in `install` |
-| `operatorPolicies.<k>.remediationAction` | `policies.install.remediationAction` |
-| Template `remediationAction: inform` under an enforce Policy | `InformOnly` |
-| Template `remediationAction: enforce` | Omit; it takes the Policy's |
-| `certificatePolicies[]` | Removed |
-| `policies[].namespace` | Removed (was unused) |
-| Namespace monitoring-label converter | `clusterMonitoring: true` |
-
-> [!WARNING]
-> `Policy.spec.remediationAction` is always rendered, `inform` when nothing sets it, and every template takes
-> it. A template that enforced under a Policy with no action now informs: set `policies.<p>.remediationAction`
-> or `default.remediationAction`.
+| 4.1.4 | README: drops the 3.x upgrade notes and marks `placement.predicates` as rejected by PolicyStack. No output change |

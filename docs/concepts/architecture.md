@@ -19,7 +19,7 @@ PolicyStack uses four generator types:
 
 A `selector` on a generator drops parameter sets that do not match, like a label selector on the parameters.
 
-The bootstrap command applies one ApplicationSet, the pointer `policystack-install`. It reads the hub's own fleet file and generates Application `policystack`, which syncs the [install chart](../reference/install.md) and creates two more ApplicationSets in `openshift-gitops`:
+The bootstrap command applies one ApplicationSet, `policystack-install`. It reads the hub's own fleet file and generates Application `policystack`, which syncs the [install chart](../reference/install.md) and creates two more ApplicationSets in `openshift-gitops`:
 
 | ApplicationSet | Creates | Who needs it |
 |---|---|---|
@@ -292,7 +292,7 @@ Your repository's CI renders every element for every fleet file and checks every
 
 Both ApplicationSets set `preserveResourcesOnDeletion: false`, so each Application gets Argo CD's resources finalizer and deleting it deletes its Policies, Placement and PlacementBinding from `pstack`. Applications are deleted when their generator stops producing them, for example when a fleet file is deleted ([What deletes an Application](removal.md#what-deletes-an-application)). ACM then removes the policies from the cluster; what they created stays unless a template prunes ([What happens on the managed cluster](removal.md#what-happens-on-the-managed-cluster)). No lifecycle template prunes, so deleting `lifecycle-<cluster>` leaves the cluster running, unmanaged ([Abandon](../guides/lifecycle.md#abandon)).
 
-The pointer is the opposite: `policystack-install` sets `preserveResourcesOnDeletion: true` and its Application `policystack` has no finalizer, so deleting either deletes nothing else ([Teardown](../reference/install.md#teardown)).
+ApplicationSet `policystack-install` is the opposite: it sets `preserveResourcesOnDeletion: true` and its Application `policystack` has no finalizer, so deleting either deletes nothing else ([Teardown](../reference/install.md#teardown)).
 
 Every Policy sets `copyPolicyMetadata: false`, so Argo CD never treats ACM's replicated copies as its own and never prunes them ([Removal and pruning](removal.md)).
 
@@ -340,4 +340,4 @@ Check the current value with `oc get applications.argoproj.io policystack -n ope
 
 1. Merge copies of `fleet/hubs/<old>.yaml` and `values/clusters/<old>.yaml` under the new name, and change `hub: <old>` to the new name in lifecycle fleet files.
 2. Rerun the bootstrap command with `--set-string hubName=<new>` and the same `gitRepo` ([Install PolicyStack](../start/install.md#install-policystack)).
-3. Delete the old files. Deleting `fleet/hubs/<old>.yaml` before step 2 leaves the old pointer with no file, so it deletes Application `policystack` and nothing syncs `install/` until you rerun the bootstrap.
+3. Delete the old files. Deleting `fleet/hubs/<old>.yaml` before step 2 leaves the old `policystack-install` with no file, so it deletes Application `policystack` and nothing syncs `install/` until you rerun the bootstrap.

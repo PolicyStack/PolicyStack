@@ -150,15 +150,15 @@ Argo CD creates every Policy, Placement and PlacementBinding in `pstack` on the 
 
 | Copy | Cluster | Namespace | Name | Look with |
 |---|---|---|---|---|
-| Root Policy, from Git | Hub | `pstack` | `<policy>-<release>` | `oc get policies.policy.open-cluster-management.io -n pstack` |
-| Replicated Policy | Hub | `<cluster>`, `local-cluster` for the hub | `pstack.<policy>-<release>` | `oc get policies.policy.open-cluster-management.io -n <cluster>` |
+| Root Policy, from Git | Hub | `pstack` | `<policy>-<element>-<cluster>` | `oc get policies.policy.open-cluster-management.io -n pstack` |
+| Replicated Policy | Hub | `<cluster>`, `local-cluster` for the hub | `pstack.<policy>-<element>-<cluster>` | `oc get policies.policy.open-cluster-management.io -n <cluster>` |
 | Policy and its ConfigurationPolicies, OperatorPolicies | Managed cluster | `<cluster>`, `local-cluster` on the hub | Policy as above; ConfigurationPolicy `<policy>-<template>`, OperatorPolicy `install-<key>` | `oc get configurationpolicies,operatorpolicies -n <cluster>` |
 
 Leave `policyNamespace` at `pstack`. Changing it renames every Policy, which deletes and recreates all of them ([Removal and pruning](removal.md)), and shifts the name budget below. `install/values.yaml` must hold the same value, because the install chart creates that namespace and binds the `global` cluster set into it; CI fails POLICY071 if the two differ.
 
 ## Naming limits
 
-ACM names the replicated copy `<policyNamespace>.<policy>-<release>`. Its admission webhook rejects a root Policy whose namespace and name together exceed 62 characters (63 with the dot), so Argo CD's sync fails with `the combined length of the policy namespace and name cannot exceed 62 characters` and the Policy is never created. CI fails POLICY001 before merge. A ManagedCluster can't be renamed, so a cluster name that is too long means re-importing it under a shorter one.
+ACM names the replicated copy `<policyNamespace>.<policy>-<element>-<cluster>`. Its admission webhook rejects a root Policy whose namespace and name together exceed 62 characters (63 with the dot), so Argo CD's sync fails with `the combined length of the policy namespace and name cannot exceed 62 characters` and the Policy is never created. CI fails POLICY001 before merge. A ManagedCluster can't be renamed, so a cluster name that is too long means re-importing it under a shorter one.
 
 ```text
 pstack.addressing-metallb-nonprod-west-1
@@ -181,6 +181,6 @@ CI (POLICY001) checks every element against a 30-character cluster name, and you
 
 ### Template and lifecycle names
 
-ConfigurationPolicy and OperatorPolicy names carry no cluster name, so cluster length doesn't affect them. They must still be unique across every Policy on one cluster: Policy names such as `config`, `install` and `ready` are shared by many elements, so authors pick distinctive template names (`metallb-instance`, not `instance`), and CI fails a clash between two elements (POLICY003, [Rendered names](elements.md#rendered-names)). They are also capped at 63 characters (POLICY001).
+ConfigurationPolicy and OperatorPolicy names carry no cluster name, so cluster length doesn't affect them. They must still be unique across every Policy on one cluster: Policy names such as `config`, `install` and `ready` are shared by many elements, so authors pick distinctive template names (`metallb-instance`, not `instance`), and CI fails a clash between two elements (POLICY002, [Rendered names](elements.md#rendered-names)). They are also capped at 63 characters (POLICY001).
 
 The exception is `lifecycle/`: it places one release per built cluster on the hub, so it appends the cluster (`suffixTemplateNames`): `present-credentials-<cluster>`. Its longest names, `pstack.present-lifecycle-<cluster>` and `present-credentials-<cluster>`, fit a 38-character cluster, but a built cluster also gets element Applications once imported ([Cluster lifecycle](lifecycle.md)), so keep it to 30.

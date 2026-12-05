@@ -1,0 +1,6 @@
+# Tools only upstream's own checks use (upstream.yml, docs/contributing.md#setup), loaded on top of
+# mise.toml when MISE_ENV=upstream. copier leaves this file out of a copy.
+[tools]
+# helm-unittest as a standalone binary, so no Helm plugin install is needed: `untt <chart>`.
+"github:helm-unittest/helm-unittest" = { version = "1.2.1", rename_exe = "untt" }
+golangci-lint = "2.15.0"

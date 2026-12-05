@@ -1,7 +1,0 @@
-# A hosted control plane guest: HyperShift reports the control plane as External.
-apiVersion: config.openshift.io/v1
-kind: Infrastructure
-metadata:
-  name: cluster
-status:
-  controlPlaneTopology: External

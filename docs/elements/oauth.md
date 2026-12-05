@@ -1,12 +1,17 @@
 # OAuth
 
-The [`oauth`](https://github.com/PolicyStack/PolicyStack/tree/main/stack/oauth) element configures how people log in to a cluster. It writes the cluster's single `OAuth` object, `cluster`. That object lists the identity providers the OpenShift OAuth server offers on the login page (htpasswd, OpenID Connect, LDAP) and how long tokens last. The element can also make a set of users cluster administrators. It installs no operator.
-
-It follows Red Hat's [Configuring identity providers](https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/authentication_and_authorization/configuring-identity-providers) and [Configuring the internal OAuth server](https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/authentication_and_authorization/configuring-internal-oauth).
+The [`oauth`](https://github.com/PolicyStack/PolicyStack/tree/main/stack/oauth) element configures how people log in. It writes `OAuth` `cluster`, which lists the identity providers the OpenShift OAuth server offers (htpasswd, OpenID Connect, LDAP) and token lifetimes, and can make users cluster administrators. It installs no operator and follows Red Hat's [Configuring identity providers](https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/authentication_and_authorization/configuring-identity-providers) and [Configuring the internal OAuth server](https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/authentication_and_authorization/configuring-internal-oauth). Keys and templates are in the element [README](https://github.com/PolicyStack/PolicyStack/blob/main/stack/oauth/README.md).
 
 ## Turn it on
 
-Each entry under `config.identityProviders` is one identity provider, named after the entry. The layer that turns the element on must fill the map. With no enabled provider, the render fails:
+Create the hub Secret first, in the policy namespace `pstack` ([Secrets](#secrets)):
+
+```sh
+htpasswd -cbB users.htpasswd alice '<password>'
+oc -n pstack create secret generic oauth-htpasswd --from-file=htpasswd=users.htpasswd
+```
+
+Each `config.identityProviders` entry is one provider, named after the entry. The layer that turns the element on must enable at least one, or the render fails:
 
 ```yaml
 # values/environments/prod.yaml
@@ -18,150 +23,107 @@ stack:
         local:
           type: HTPasswd
           secret: oauth-htpasswd
-      clusterAdmins: [alice]
+      clusterAdmins: [alice] # (1)!
 ```
 
-The credentials stay out of Git. Create the hub Secret first, in the policy namespace `pstack`, using the key the provider type expects ([Secrets](#secrets)):
+1.  [Cluster admins](#cluster-admins).
 
-```sh
-htpasswd -cbB users.htpasswd alice '<password>'
-oc -n pstack create secret generic oauth-htpasswd --from-file=htpasswd=users.htpasswd
-```
-
-On each cluster, Policy `config-oauth-<cluster>` then writes:
-
-| Object | What it holds |
-|---|---|
-| Secret `openshift-config/oauth-<provider>` | A copy of the hub Secret, for each provider with `secret` |
-| ConfigMap `openshift-config/oauth-<provider>-ca` | `ca.crt`, for each provider with `ca` |
-| `OAuth` `cluster` | Every enabled provider, in name order, plus the [token settings](#token-lifetimes) |
-| Group `oauth-cluster-admins` | The users in `clusterAdmins`. Deleted while `clusterAdmins` is empty |
-| ClusterRoleBinding `oauth-cluster-admins` | That Group, bound to ClusterRole `cluster-admin`. Deleted while `clusterAdmins` is empty |
-
-`config-oauth-ready` is inform-only. It reports NonCompliant until the `authentication` ClusterOperator is Available and not Degraded. That catches what the API server accepts but the OAuth server can't use: a copied Secret without the expected key, an unreadable CA bundle, an issuer it can't discover. A wrong password, a bad htpasswd line or a wrong client secret shows up only as a failed login, so log in through each provider you change.
+On each cluster `config-oauth-<cluster>` writes the copied Secrets and CA ConfigMaps in `openshift-config`, `OAuth` `cluster` with every enabled provider in name order, and the [cluster-admin grant](#cluster-admins). `config-oauth-ready` reports NonCompliant until the `authentication` ClusterOperator is Available and not Degraded, catching what the OAuth server can't use (a Secret without the expected key, an unreadable CA, an undiscoverable issuer). A wrong password shows only as a failed login, so log in through each provider you change.
 
 !!! danger "The element owns `OAuth` `cluster`"
-    Every object uses `mustonlyhave`. On the first evaluation, any identity provider the element doesn't declare is removed from `OAuth` `cluster`. That includes providers added by hand and `spec.templates` (custom login pages). Before turning the element on, declare every provider already in `oc get oauth cluster -o yaml`. For the same reason the render fails when no provider is enabled: an empty list would remove every way in except `kubeadmin`.
+    Every object uses `mustonlyhave`. At the first evaluation any provider the element doesn't declare is removed, including hand-added providers and `spec.templates` (custom login pages). Declare every provider in `oc get oauth cluster -o yaml` before turning it on. That is also why an empty provider list fails the render: it would remove every way in except `kubeadmin`.
 
 !!! warning "Hosted control planes"
-    Every object is skipped on a hosted control plane (HCP) guest, a cluster whose `Infrastructure` reports `controlPlaneTopology: External`. HyperShift writes the guest's `OAuth` from `spec.configuration.oauth` on the HostedCluster and overwrites edits made in the guest. Set identity providers there instead. The skipped templates show Compliant.
+    Every object is skipped on an HCP guest (`Infrastructure` `controlPlaneTopology: External`) and shows Compliant. HyperShift writes the guest's `OAuth` from the HostedCluster's `spec.configuration.oauth`; set providers there.
 
 ## Identity providers
 
-Each entry needs `type`. `mappingMethod` sets how a login maps to a `User`. It can be `claim` (the default), `lookup` or `add` ([Identity provider parameters](https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/authentication_and_authorization/understanding-identity-provider#identity-provider-parameters_understanding-identity-provider)). With `claim`, a second provider returning a user name that already exists is refused. `add` maps it to the same `User` instead. Use it only when every provider names the same people the same way. `generate` isn't offered.
+Each entry needs `type`. `mappingMethod` is `claim` (default), `lookup` or `add` ([Identity provider parameters](https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/authentication_and_authorization/understanding-identity-provider#identity-provider-parameters_understanding-identity-provider)). Under `claim` a second provider returning an existing user name is refused; `add` maps it to the same `User`.
 
 !!! warning "`add` shares cluster-admin across providers"
-    `clusterAdmins` grants by `User` name. Under `add`, any provider that returns `alice` logs in as the `User` `alice`, with her `cluster-admin`. The same applies to an OpenID `preferredUsername` claim that users can set themselves. Keep `claim` unless the providers share one directory.
+    Under `add`, any provider returning `alice`, or an OpenID `preferredUsername` users set themselves, logs in as `alice` with her `cluster-admin`. Keep `claim` unless the providers share one directory.
 
 === "HTPasswd"
 
-    | Key | Required | Meaning |
-    |---|---|---|
-    | `secret` | yes | Hub Secret holding the htpasswd file under key `htpasswd` |
+    `secret` (required): hub Secret holding the htpasswd file under key `htpasswd`.
 
 === "OpenID"
 
     ```yaml
     sso:
       type: OpenID
-      secret: sso-client
+      secret: sso-client # (1)!
       clientID: openshift
-      issuer: https://sso.example.com/realms/openshift
-      claims:
+      issuer: https://sso.example.com/realms/openshift # (2)!
+      claims: # (3)!
         preferredUsername: [preferred_username]
         name: [name]
         email: [email]
         groups: [groups]
-      ca: |
+      ca: | # (4)!
         -----BEGIN CERTIFICATE-----
         ...
         -----END CERTIFICATE-----
     ```
 
-    | Key | Required | Meaning |
-    |---|---|---|
-    | `secret` | yes | Hub Secret holding the client secret under key `clientSecret` |
-    | `clientID` | yes | The client registered with the provider |
-    | `issuer` | yes | Issuer URL, `https://`, without query, fragment or trailing `/` |
-    | `claims` | | `preferredUsername`, `name`, `email`, `groups`: lists of claims, first non-empty wins. Unset, the user name is the `sub` claim |
-    | `extraScopes`, `extraAuthorizeParameters` | | Extra scopes, one per list entry, and authorize request parameters. Quote parameter values: `max_age: "300"` |
-    | `ca` | | PEM bundle that verifies the issuer. Unset, the system roots are used |
+    1.  Required. Hub Secret holding the client secret under key `clientSecret`.
+    2.  Required. `https://`, without query, fragment or trailing `/`.
+    3.  Lists of claims, first non-empty wins. Unset, the user name is `sub`. With `groups`, the OAuth server creates a Group per claim value and syncs its members at every login.
+    4.  Verifies the issuer. Unset, system roots are used. Also available: `extraScopes` and `extraAuthorizeParameters` (quote values: `max_age: "300"`).
 
-    Register the redirect URI `https://<oauth host>/oauth2callback/<provider name>` with the provider, where `<oauth host>` is `oc -n openshift-authentication get route oauth-openshift -o jsonpath='{.spec.host}'`. With `claims.groups`, the OAuth server creates a Group for each value of the claim and keeps its members in step at every login (see [Cluster admins](#cluster-admins)).
+    Register redirect URI `https://<oauth host>/oauth2callback/<provider name>`, where `<oauth host>` is `oc -n openshift-authentication get route oauth-openshift -o jsonpath='{.spec.host}'`.
 
 === "LDAP"
 
     ```yaml
     corp:
       type: LDAP
-      url: ldaps://ldap.example.com/ou=users,dc=example,dc=com?uid
-      bindDN: cn=openshift,ou=services,dc=example,dc=com
+      url: ldaps://ldap.example.com/ou=users,dc=example,dc=com?uid # (1)!
+      bindDN: cn=openshift,ou=services,dc=example,dc=com # (2)!
       secret: ldap-bind
-      attributes: {id: [dn], preferredUsername: [uid], name: [cn], email: [mail]}
+      attributes: {id: [dn], preferredUsername: [uid], name: [cn], email: [mail]} # (3)!
     ```
 
-    | Key | Required | Meaning |
-    |---|---|---|
-    | `url` | yes | RFC 2255 search URL, `ldap://` or `ldaps://` |
-    | `attributes` | `id` | `id`, `preferredUsername`, `name`, `email`: lists of attributes, first non-empty wins |
-    | `bindDN` and `secret` | | Bind for the search; set both or neither. The hub Secret holds the password under key `bindPassword` |
-    | `insecure` | | `true` connects to an `ldap://` URL without TLS. `false` (default) upgrades `ldap://` with StartTLS. Fails with `ldaps://`, which always uses TLS, or with `ca` |
-    | `ca` | | PEM bundle that verifies the server. Unset, the system roots are used |
+    1.  Required. RFC 2255 search URL, `ldap://` or `ldaps://`. `insecure: true` connects to `ldap://` without TLS; the default upgrades it with StartTLS. `insecure` fails with `ldaps://` or `ca`.
+    2.  `bindDN` and `secret` together or neither. The hub Secret holds the password under key `bindPassword`.
+    3.  `id` required. Lists of attributes, first non-empty wins. `ca` verifies the server; unset, system roots are used.
 
-A key that doesn't belong to the type, a missing required key or a malformed value fails the render with the path of the entry. `enabled: false` removes a provider from `OAuth`. Its copied Secret stays on the cluster, unused.
+A key that doesn't belong to the type, a missing required key or a malformed value fails the render with the entry's path. `enabled: false` removes a provider from `OAuth`; its copied Secret stays, unused.
 
 !!! warning "Keep provider names"
-    A provider's name prefixes every identity it creates (`local:alice`). Renaming a provider creates new identities. Under `claim`, the existing users then can't log in ("already mapped"), and an OpenID provider needs its redirect URI registered again. Names are 1-50 lowercase letters, digits and hyphens, because they also name the copied Secret and ConfigMap.
+    The name prefixes every identity (`local:alice`). Renaming a provider creates new identities: under `claim` existing users can't log in ("already mapped"), and OpenID needs its redirect URI registered again. Names are 1-50 lowercase letters, digits and hyphens, since they also name the copied Secret and ConfigMap.
 
 ## Secrets
 
-The template copies each provider's hub Secret from `pstack` to `openshift-config/oauth-<provider>` with `copySecretData`, the same mechanism as [Logging](logging.md#secrets). The OAuth server reads one key from it:
-
-| Type | Hub Secret key |
-|---|---|
-| HTPasswd | `htpasswd` |
-| OpenID | `clientSecret` |
-| LDAP | `bindPassword` |
+Each provider's hub Secret is copied from `pstack` to `openshift-config/oauth-<provider>` with `copySecretData`, as in [Logging](logging.md#secrets). The OAuth server reads one key: `htpasswd`, `clientSecret` or `bindPassword` by type. `copySecretData` copies every key, so keep only that one.
 
 ```sh
 oc -n pstack create secret generic sso-client --from-literal=clientSecret=<secret>
 oc -n pstack create secret generic ldap-bind --from-literal=bindPassword=<password>
 ```
 
-A change to the hub Secret reaches every cluster without a commit, so adding an htpasswd user is a hub-side `oc set data`. `copySecretData` copies every key, so keep only the one key in the hub Secret.
-
-Secrets, CA bundles and `OAuth` are in one template on purpose. If a hub Secret is missing, the hub template fails for the whole template. `OAuth` is then never written naming a Secret the cluster doesn't have. The Policy reports the hub template error, and the cluster keeps what was last applied. A copied Secret without the expected key isn't caught here: `config-oauth-ready` reports it. A wrong password inside it shows only as a failed login.
+A hub change reaches every cluster without a commit, so adding an htpasswd user is a hub-side `oc set data`. Secrets and `OAuth` share one template on purpose: a missing hub Secret fails the whole template, so `OAuth` never names a Secret the cluster lacks and the cluster keeps what was last applied.
 
 ## Cluster admins
 
-`clusterAdmins` lists user names: the `User` names OpenShift shows, such as `alice` with `claim` mapping. They go into Group `oauth-cluster-admins`, which ClusterRoleBinding `oauth-cluster-admins` binds to `cluster-admin`. The element owns the Group, so a user added to it by hand is removed. Removing a name from `clusterAdmins` revokes that user's `cluster-admin` at the next evaluation.
+`clusterAdmins` lists `User` names (such as `alice` under `claim`) for Group `oauth-cluster-admins`, bound to `cluster-admin`. The element owns the Group: hand-added members are removed, and removing a name revokes that user's grant. An empty list, the default, deletes the Group and binding (template `config-oauth-admins-absent`), including same-named objects made by hand. Setting the first name or emptying the list changes two templates, so one evaluation can briefly delete the Group and binding just written (or restore ones just deleted); the next evaluation corrects it.
 
-- Empty `clusterAdmins`, the default, deletes both objects. Template `config-oauth-admins-absent` is a `mustnothave` on Group and ClusterRoleBinding `oauth-cluster-admins`, so emptying the list revokes the last admins at the next evaluation. It also deletes objects of that name made by hand. With `clusterAdmins` set it checks nothing, and the `config-oauth` template owns both objects.
-- Setting the first name or emptying the list changes both templates. Until the cluster has the new version of both, one evaluation can delete the Group and binding just written, or write back the ones just deleted. The next evaluation corrects it.
-- Don't use `oauth-cluster-admins` as a group name in your OpenID `groups` claim or LDAP group sync. The OAuth server and the element would keep rewriting each other's member list.
-- To grant `cluster-admin` to a group your identity provider already manages, bind it yourself or through another element. The element writes only its own Group.
-- [ACS](acs.md) maps the OpenShift group `cluster-admins` to its Admin role by default. To give these users ACS Admin as well, add `oauth-cluster-admins: [Admin]` under `stack.acs.config.auth.groups`.
+- Don't use `oauth-cluster-admins` in your OpenID `groups` claim or LDAP sync; the OAuth server and the element would fight over its members. Bind groups your identity provider manages yourself.
+- [ACS](acs.md) maps group `cluster-admins` to Admin by default; add `oauth-cluster-admins: [Admin]` under `stack.acs.config.auth.groups` for these users.
 
 !!! warning "Emptying the list after `kubeadmin` is gone"
-    Once `kubeadmin` is removed, emptying `clusterAdmins` leaves no human `cluster-admin` unless another binding grants it. Nothing is lost for good: the policy controller applies Policies with its own credentials, so adding a name back to `clusterAdmins` in Git recreates the Group and binding. The installer's certificate-based `kubeconfig` keeps working throughout.
+    No human `cluster-admin` remains unless another binding grants it. It is recoverable: the policy controller applies Policies with its own credentials, so adding a name back in Git recreates the grant. The installer's certificate-based `kubeconfig` keeps working.
 
 !!! note "External OIDC clusters"
-    A cluster using external OIDC authentication has no OAuth server and doesn't serve `user.openshift.io`, so the element doesn't fit it. There, `config-oauth-admins-absent` reports NonCompliant because the Group kind doesn't exist.
+    They have no OAuth server or Group kind, so the element doesn't fit them; `config-oauth-admins-absent` reports NonCompliant there.
 
 ## Token lifetimes
 
-| Key | Default | Meaning |
-|---|---|---|
-| `accessTokenMaxAgeSeconds` | `0`, the server default of 86400 (24 hours) | How long an access token lives |
-| `accessTokenInactivityTimeout` | empty, no timeout | A token unused this long stops working. A duration such as `15m` or `1h30m`, at least `300s` |
-
-Both are written to `spec.tokenConfig` only when set. A change applies to tokens issued afterwards: existing tokens keep their lifetime and timeout ([Configuring token inactivity timeout](https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/authentication_and_authorization/configuring-internal-oauth#oauth-token-inactivity-timeout_configuring-internal-oauth)).
+`accessTokenMaxAgeSeconds` (default 24 hours) and `accessTokenInactivityTimeout` (default none, at least `300s`) are written to `spec.tokenConfig` only when set, and apply to tokens issued afterwards ([Configuring token inactivity timeout](https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/authentication_and_authorization/configuring-internal-oauth#oauth-token-inactivity-timeout_configuring-internal-oauth)).
 
 ## Removing kubeadmin
 
-This element creates the two things [API Hardening's `kubeadmin` Policy](api-hardening.md#removing-kubeadmin) waits for: an identity provider and, once `clusterAdmins` is set, a cluster-admin binding to a non-system Group. The two elements don't depend on each other. API Hardening reads the cluster state, so it works the same with providers configured by hand.
-
-By default that check doesn't prove anyone can log in, or that the Group has members: a binding to an empty or missing Group passes for as long as the binding exists. Log in as one of `clusterAdmins` before turning the `kubeadmin` Policy on. When `clusterAdmins` is the only source of human cluster-admins, also set `kubeadminRequireLogin: true` in API Hardening. It makes removal wait for two things. First, a user bound to `cluster-admin` (through this Group or any other binding) has logged in through a provider `OAuth` lists. Second, the authentication operator has settled. That proves a login once worked under that provider name, not that it works with today's credentials. On a cluster adopted with existing users, or after changing a provider's hub Secret, log in again before turning the Policy on.
+This element creates what [API Hardening's `kubeadmin` Policy](api-hardening.md#removing-kubeadmin) waits for: an identity provider and, with `clusterAdmins` set, a `cluster-admin` binding to a non-system Group. API Hardening reads cluster state and doesn't depend on this element. Its default check passes on an empty Group, so log in as one of `clusterAdmins` first, and when they are the only human cluster-admins, make removal wait for a real login:
 
 ```yaml
 stack:
@@ -174,19 +136,15 @@ stack:
         enabled: true
 ```
 
+That proves a login once worked under the provider name, not with today's credentials. After adopting a cluster with existing users, or changing a provider's hub Secret, log in again before turning the Policy on.
+
 ## Turning it off
 
-The element sets no pruning. Disabling it leaves `OAuth`, the copied Secrets, the Group and the `cluster-admin` binding as last written. To revoke the cluster-admin grant, empty `clusterAdmins` first ([Cluster admins](#cluster-admins)) and disable the element only once both objects are gone from every cluster. Compliant doesn't prove it: the Policy reports Compliant before, during and after the change. Check each cluster instead:
+The element sets no pruning ([Removal](../concepts/removal.md#what-happens-on-the-managed-cluster)): disabling it leaves `OAuth`, the copied Secrets and the `cluster-admin` grant as last written. To revoke the grant, empty `clusterAdmins` first and disable the element only once both objects are gone from every cluster. The Policy is Compliant before, during and after, so check each cluster:
 
 ```sh
 oc get group oauth-cluster-admins               # Error from server (NotFound)
 oc get clusterrolebinding oauth-cluster-admins  # Error from server (NotFound)
 ```
 
-Or delete Group and ClusterRoleBinding `oauth-cluster-admins` by hand after disabling.
-
-Removing a provider or an htpasswd user stops new logins but doesn't end existing sessions. Tokens already issued last until they expire, 24 hours by default. To end them sooner, delete the user's `OAuthAccessToken` objects:
-
-```sh
-oc delete oauthaccesstokens --field-selector userName=alice
-```
+Removing a provider or htpasswd user stops new logins, not existing sessions. To end those: `oc delete oauthaccesstokens --field-selector userName=alice`.

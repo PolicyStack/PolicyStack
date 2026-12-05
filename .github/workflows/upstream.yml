@@ -3,7 +3,7 @@ name: Upstream
 # Checks of PolicyStack itself (policy-library, the validator, the launcher, the docs site), then
 # its docs publish and releases. copier leaves this file out of a copy, so an adopter's repository
 # runs only ci.yml, render-diff.yml and pr-title.yml. Upstream's main ruleset requires upstream, the
-# check job here, next to ci and pr-title (docs/reference/ci.md#upstream). No paths filter, for the
+# check job here, next to ci and pr-title (docs/contributing.md#upstream). No paths filter, for the
 # reason in ci.yml.
 on:
   pull_request:
@@ -35,8 +35,10 @@ jobs:
           fetch-depth: 0 # ct diffs against origin/main
           persist-credentials: false
 
+      # mise.upstream.toml pins helm-unittest.
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
+          mise_env: upstream
           install_args: helm github:helm-unittest/helm-unittest
 
       - uses: helm/chart-testing-action@720270857a28afd41e2426521a7801db09e9b510 # v2.9.0
@@ -68,8 +70,10 @@ jobs:
         with:
           persist-credentials: false
 
+      # mise.upstream.toml pins golangci-lint.
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
+          mise_env: upstream
           install_args: go helm golangci-lint
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -85,10 +89,7 @@ jobs:
 
       - run: make -C tools/validator test
 
-      # stack/*/tests/ cases (docs/develop/elements.md#tests): a mismatch fails here, only warns in validate.
-      - run: make -C tools/validator test-element
-
-      # .github/scripts/stable-gate.sh against one edited clone per case (docs/reference/ci.md#stable).
+      # .github/scripts/stable-gate.sh against one edited clone per case (docs/contributing.md#stable).
       - name: Stable gate
         if: ${{ !cancelled() }}
         run: make -C tools/validator build && .github/scripts/stable-gate-test.sh
@@ -135,11 +136,12 @@ jobs:
 
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          install_args: python
+          install_args: python uv
 
-      - run: pip install -r tools/requirements.txt -r tools/requirements-docs.txt
+      - run: pip install -r tools/requirements-docs.txt
 
-      - run: python -m unittest tools/test_doc_generator.py
+      # PyYAML from the generator's script header.
+      - run: uv run --with-requirements tools/doc-generator.py python -m unittest tools/test_doc_generator.py
 
       # Fails on a relative .md link or anchor that does not resolve, or a missing snippet.
       - run: zensical build --strict

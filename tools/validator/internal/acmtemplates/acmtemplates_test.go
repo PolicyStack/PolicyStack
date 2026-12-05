@@ -67,10 +67,10 @@ func lifecycleFiles(t *testing.T, cluster string) (string, []string) {
 	return "", nil
 }
 
-// allOn is the value files of make validate's all-on run: the baseline, the all-on profile of
-// stack/ (set by TestMain) and its inputs.
+// allOn is the value files of make validate's all-on run: a selector, which the validator passes as
+// Argo CD does, the all-on profile of stack/ (both set by TestMain) and its inputs.
 var allOn = []string{
-	filepath.Join(repoRoot, "tools/validator/testdata/baseline.yaml"),
+	"",
 	"",
 	filepath.Join(repoRoot, "tools/validator/testdata/inputs.yaml"),
 }
@@ -88,7 +88,10 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		log.Fatal(err)
 	}
-	allOn[1] = filepath.Join(dir, "all-on.yaml")
+	allOn[0], allOn[1] = filepath.Join(dir, "selector.yaml"), filepath.Join(dir, "all-on.yaml")
+	if err := os.WriteFile(allOn[0], []byte("selector:\n  matchExpressions: [{key: name, operator: Exists}]\n"), 0o644); err != nil {
+		log.Fatal(err)
+	}
 	if err := os.WriteFile(allOn[1], data, 0o644); err != nil {
 		log.Fatal(err)
 	}

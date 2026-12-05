@@ -1,0 +1,85 @@
+- name: fresh-cluster
+  # Default values on a cluster where the operator has not created the dashboard config or the
+  # default hardware profile yet: the DataScienceCluster applies, both skipObject guards hold.
+  expected:
+    - complianceType: musthave
+      objectDefinition:
+        apiVersion: datasciencecluster.opendatahub.io/v2
+        kind: DataScienceCluster
+        metadata:
+          name: default-dsc
+        spec:
+          components:
+            dashboard:
+              managementState: Managed
+            kueue:
+              managementState: Removed
+  absent:
+    - objectDefinition:
+        apiVersion: opendatahub.io/v1alpha
+        kind: OdhDashboardConfig
+        metadata:
+          name: odh-dashboard-config
+          namespace: redhat-ods-applications
+    - objectDefinition:
+        apiVersion: infrastructure.opendatahub.io/v1
+        kind: HardwareProfile
+        metadata:
+          name: default-profile
+          namespace: redhat-ods-applications
+
+- name: kueue
+  values:
+    stack:
+      rhoai:
+        config:
+          kueue: true
+          defaultHardwareProfile: false
+          hardwareProfiles:
+            queued:
+              displayName: Queued
+              resources: {cpu: {min: 1, default: 2}, memory: {min: 2Gi, default: 4Gi}}
+              localQueue: default
+  # What the operator creates once it runs.
+  cluster:
+    - apiVersion: opendatahub.io/v1alpha
+      kind: OdhDashboardConfig
+      metadata:
+        name: odh-dashboard-config
+        namespace: redhat-ods-applications
+    - apiVersion: infrastructure.opendatahub.io/v1
+      kind: HardwareProfile
+      metadata:
+        name: default-profile
+        namespace: redhat-ods-applications
+  # With kueue on, the dashboard enables Kueue and the default profile is hidden, once both exist.
+  expected:
+    - complianceType: musthave
+      objectDefinition:
+        apiVersion: opendatahub.io/v1alpha
+        kind: OdhDashboardConfig
+        metadata:
+          name: odh-dashboard-config
+          namespace: redhat-ods-applications
+        spec:
+          dashboardConfig:
+            disableKueue: false
+    - complianceType: musthave
+      objectDefinition:
+        apiVersion: infrastructure.opendatahub.io/v1
+        kind: HardwareProfile
+        metadata:
+          name: default-profile
+          namespace: redhat-ods-applications
+          annotations:
+            opendatahub.io/disabled: "true"
+    - complianceType: musthave
+      objectDefinition:
+        apiVersion: datasciencecluster.opendatahub.io/v2
+        kind: DataScienceCluster
+        metadata:
+          name: default-dsc
+        spec:
+          components:
+            kueue:
+              managementState: Unmanaged

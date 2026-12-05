@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Compares every stable element, and install/, between two commits and writes a comment body
-# listing what a maintainer must sign off on (docs/reference/ci.md#stable). Run from a trusted
+# listing what a maintainer must sign off on (docs/contributing.md#stable). Run from a trusted
 # checkout with the validator built: the commits are only read and rendered, never executed.
 #
 # Usage: stable-gate.sh <base> <head>
@@ -99,15 +99,12 @@ done
 # which is what an adopter using the element gets, then everything on, then each profile.
 passes=(defaults all-on)
 for p in "$data"/profiles/*.yaml; do [ ! -f "$p" ] || passes+=("$(basename "$p" .yaml)"); done
-for el in "${render[@]}"; do
-  printf 'stack:\n  %s:\n    enabled: true\n' "$(yq '.stack | keys | .[0]' "$work/base/stack/$el/values.yaml")" > "$work/on-$el.yaml"
-done
 # flags <pass> <element>
 flags() {
   case $1 in
-    defaults) echo "--extra-values $data/baseline.yaml,$work/on-$2.yaml" ;;
-    all-on) echo "--all-on --extra-values $data/baseline.yaml,$data/inputs.yaml" ;;
-    *) echo "--extra-values $data/baseline.yaml,$work/on-$2.yaml,$data/profiles/$1.yaml" ;;
+    defaults) echo "--enable $2" ;;
+    all-on) echo "--all-on --extra-values $data/inputs.yaml" ;;
+    *) echo "--enable $2 --extra-values $data/profiles/$1.yaml" ;;
   esac
 }
 for side in base head; do
@@ -228,13 +225,25 @@ for el in "${render[@]}"; do
 done
 
 # install/ reaches every hub whose installRevision follows the default branch. The release version
-# line in install/Chart.yaml is left out.
-iflags=(--no-renames -I x-release-please-version "$base" "$head" -- install)
+# line in install/Chart.yaml is left out. --name-status ignores -I, so a file is listed only when
+# --numstat, which honours it, has the file too. A file whose only changes are comments, YAML `#`
+# lines or Helm {{/* */}} blocks, or blank lines, is left out too.
+dflags=(--no-renames -I x-release-please-version "$base" "$head")
+iflags=("${dflags[@]}" -- install)
+touched=$(git -C "$work/head" diff --numstat "${iflags[@]}" | cut -f3)
+# uncommented <rev> <path>: the file at rev without comments and blank lines; empty when it's missing
+uncommented() {
+  git -C "$work/head" show "$1:$2" 2>/dev/null |
+    perl -0pe 's/\{\{-?\s*\/\*.*?\*\/\s*-?\}\}//gs; s/^[ \t]*#.*\n//mg; s/^[ \t]*\n//mg'
+}
+kept=()
 while read -r s f; do
-  [ -z "$f" ] || install+=("$(row "$(md <<< "$f")" "$s")")
+  if [ -z "$f" ] || ! grep -qxF -- "$f" <<< "$touched" ||
+    cmp -s <(uncommented "$base" "$f") <(uncommented "$head" "$f"); then continue; fi
+  kept+=("$f") install+=("$(row "$(md <<< "$f")" "$s")")
 done < <(git -C "$work/head" diff --name-status "${iflags[@]}")
 if [ ${#install[@]} -gt 0 ]; then
-  git -C "$work/head" diff "${iflags[@]}" | tee -a "$work/stable-gate.patch" |
+  git -C "$work/head" diff "${dflags[@]}" -- "${kept[@]}" | tee -a "$work/stable-gate.patch" |
     sed -E '/^(diff --git|index|new file|deleted file) /d' > "$work/details/_install"
   sample[_install]=install/
 fi

@@ -13,7 +13,7 @@ stack:
 
 ## Settings
 
-Kubelet reservations. They size the control plane and vary per cluster.
+Kubelet reservations. They size the control plane and vary per cluster. Their MachineConfig rollout reboots the control-plane nodes one at a time, and on a compact cluster the workloads with them: enable it in a maintenance window.
 
 Under `stack.masterNodes.config`. Maps merge across layers; lists are replaced whole.
 

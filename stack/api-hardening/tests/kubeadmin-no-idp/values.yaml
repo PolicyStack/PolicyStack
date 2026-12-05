@@ -1,6 +1,0 @@
-# kubeadmin removal on.
-stack:
-  apiHardening:
-    policies:
-      kubeadmin:
-        enabled: true

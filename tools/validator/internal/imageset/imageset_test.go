@@ -441,7 +441,6 @@ stack:
 		ValuesDir:    filepath.Join(dir, "values"),
 		FixturesDir:  filepath.Join(dir, "fleet"),
 		HelmBin:      helm,
-		ExtraValues:  []string{filepath.Join(repo, "tools/validator/testdata/baseline.yaml")},
 		Logger:       slog.New(slog.DiscardHandler),
 	}
 

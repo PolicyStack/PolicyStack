@@ -1,7 +1,0 @@
-# No cluster-admin has an identity from a provider OAuth lists now, so kubeadmin is kept.
-- template: kubeadmin-removal
-  apiVersion: v1
-  kind: Secret
-  metadata:
-    name: kubeadmin
-    namespace: kube-system

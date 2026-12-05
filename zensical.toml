@@ -6,8 +6,6 @@ repo_url = "https://github.com/PolicyStack/PolicyStack"
 # Inferred wrongly from repo_url otherwise: repo_name as "GitHub", edit_uri as edit/master/docs.
 repo_name = "PolicyStack/PolicyStack"
 edit_uri = "edit/main/docs/"
-# Source files kept beside the docs, not published. README.md links the diagram on GitHub.
-exclude_docs = "diagrams/"
 # Zensical does not check nav: a missing target ships as a dead link.
 nav = [
   { "Home" = "index.md" },
@@ -17,13 +15,13 @@ nav = [
   ] },
   { "Concepts" = [
     { "How PolicyStack works" = "concepts/overview.md" },
-    { "ApplicationSets" = "concepts/architecture.md" },
     { "ACM policies in brief" = "concepts/acm.md" },
     { "How an element is built" = "concepts/elements.md" },
     { "Values cascade" = "concepts/values.md" },
     { "Placement and naming" = "concepts/policies.md" },
     { "Cluster lifecycle" = "concepts/lifecycle.md" },
     { "Removal and pruning" = "concepts/removal.md" },
+    { "ApplicationSets" = "concepts/architecture.md" },
   ] },
   { "Guides" = [
     { "Rolling out changes" = "guides/rollout.md" },
@@ -128,7 +126,7 @@ pymdownx.superfences.custom_fences = [
 "applicationset.md" = "concepts/architecture.md"
 "applicationset.md#fleet-files" = "concepts/overview.md#fleet-files"
 "applicationset.md#revision" = "reference/fleet.md#revision"
-"applicationset.md#protection" = "start/install.md#protect-the-repository"
+"applicationset.md#protection" = "reference/ci.md#required-checks"
 "applicationset.md#injected-values" = "concepts/values.md#order"
 "applicationset.md#the-install-chart" = "reference/install.md"
 "compliance.md" = "elements/compliance.md"
@@ -160,7 +158,7 @@ pymdownx.superfences.custom_fences = [
 "concepts/architecture.md#how-a-change-reaches-a-cluster" = "concepts/overview.md#how-a-change-reaches-a-cluster"
 "concepts/architecture.md#terms" = "concepts/overview.md#glossary"
 "concepts/architecture.md#day-2-handoff" = "concepts/lifecycle.md#day-2-handoff"
-"reference/fleet.md#protection" = "start/install.md#protect-the-repository"
+"reference/fleet.md#protection" = "reference/ci.md#required-checks"
 # policy-library moved into lib/.
 "contributing.md#chart-changes" = "contributing.md#library-changes"
 "guides/disconnected.md#the-chart-repo" = "guides/disconnected.md#policystack-releases"
@@ -168,7 +166,7 @@ pymdownx.superfences.custom_fences = [
 "start/install.md#set-up-your-fork" = "start/install.md#create-your-repository"
 "guides/upgrading.md#merge-upstream" = "guides/upgrading.md#framework-updates"
 "guides/upgrading.md#example-values-files" = "concepts/values.md#example-files"
-"concepts/overview.md#your-forks-ci" = "concepts/overview.md#your-repositorys-ci"
+"concepts/overview.md#your-forks-ci" = "reference/ci.md"
 # Optional paths moved out of Installation.
 "start/install.md#release-candidates" = "reference/launcher.md#release-candidates"
 "start/install.md#disconnected" = "guides/disconnected.md#workstation"
@@ -177,6 +175,18 @@ pymdownx.superfences.custom_fences = [
 "start/install.md#existing-hub-check-compatibility" = "guides/operators.md#existing-hub-check-compatibility"
 "start/install.md#enable-the-elements" = "guides/operators.md#enable-the-elements"
 "start/install.md#teardown" = "reference/install.md#teardown"
+# Docs consolidation: sections moved to their owning page.
+"concepts/overview.md#what-lives-on-the-hub" = "reference/install.md#objects"
+"concepts/overview.md#your-repositorys-ci" = "reference/ci.md"
+"concepts/lifecycle.md#fleet-keys" = "reference/fleet.md#keys"
+"develop/elements.md#partials-and-file-reuse" = "concepts/elements.md#partials-and-reuse"
+"develop/elements.md#what-you-leave-out" = "concepts/elements.md#inform-or-enforce"
+"concepts/elements.md#reusing-files" = "concepts/elements.md#partials-and-reuse"
+"reference/ci.md#upstream" = "contributing.md#upstream"
+"reference/ci.md#documentation-site" = "contributing.md#documentation-site"
+"reference/ci.md#stable" = "contributing.md#stable"
+"reference/ci.md#setup" = "contributing.md#stable"
+"guides/upgrading.md#without-the-launcher" = "reference/launcher.md#without-the-launcher"
 
 [project.extra]
 generator = false

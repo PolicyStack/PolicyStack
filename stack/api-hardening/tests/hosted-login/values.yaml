@@ -1,8 +1,0 @@
-# kubeadmin removal with kubeadminRequireLogin, which checks hosted on its own branch.
-stack:
-  apiHardening:
-    config:
-      kubeadminRequireLogin: true
-    policies:
-      kubeadmin:
-        enabled: true

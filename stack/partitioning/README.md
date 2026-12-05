@@ -13,7 +13,7 @@ stack:
 
 ## Settings
 
-Profile CPU layout. reservedCpus and isolatedCpus are node-specific and must be set.
+Profile CPU layout. reservedCpus and isolatedCpus are node-specific and must be set. The profile's MachineConfig rollout reboots the nodes of its pool one at a time, by default the control-plane nodes, and on a compact cluster the workloads with them: enable it in a maintenance window.
 
 Under `stack.partitioning.config`. Maps merge across layers; lists are replaced whole.
 

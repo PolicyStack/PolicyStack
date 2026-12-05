@@ -1,11 +1,9 @@
 # External Secrets
 
-The [`eso`](https://github.com/PolicyStack/PolicyStack/tree/main/stack/eso) element installs the External Secrets Operator for Red Hat OpenShift and starts its controllers. The controllers read secrets from an external provider, such as Vault or a cloud secret manager, and write them into Kubernetes Secrets. What to read, and from where, comes from `SecretStore`, `ClusterSecretStore` and `ExternalSecret` objects. The element writes none of them: add them yourself, or in an element of your own, once the controllers run.
-
-It follows Red Hat's [External Secrets Operator for Red Hat OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/security_and_compliance/external-secrets-operator-for-red-hat-openshift).
+The [`eso`](https://github.com/PolicyStack/PolicyStack/tree/main/stack/eso) element installs the External Secrets Operator for Red Hat OpenShift and starts its controllers, following Red Hat's [External Secrets Operator for Red Hat OpenShift](https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/security_and_compliance/external-secrets-operator-for-red-hat-openshift). The controllers copy secrets from a provider such as Vault or a cloud secret manager into Kubernetes Secrets, as `SecretStore`, `ClusterSecretStore` and `ExternalSecret` objects say. The element writes none of those: add them yourself, or in your own element.
 
 !!! warning "One External Secrets Operator per cluster"
-    Red Hat does not support running this operator next to the community External Secrets Operator. Uninstall the community one, and delete its `OperatorConfig`, before turning the element on.
+    Red Hat doesn't support this operator next to the community one. Uninstall the community operator and delete its `OperatorConfig` first.
 
 ## Turn it on
 
@@ -16,17 +14,13 @@ stack:
     enabled: true
 ```
 
-The element has no settings. On each cluster it renders three Policies, each waiting for the one before it to be Compliant:
+The element has no settings. Its three Policies each wait for the one before ([README](https://github.com/PolicyStack/PolicyStack/blob/main/stack/eso/README.md)):
 
-| Policy | What it does |
-|---|---|
-| `install-eso-<cluster>` | Subscribes to `openshift-external-secrets-operator`, channel `stable-v1`, in namespace `external-secrets-operator` |
-| `config-eso-<cluster>` | Writes `ExternalSecretsConfig` `cluster`, once the operator's CSV has succeeded. Installing the operator starts no controller; this object makes the operator deploy `external-secrets`, `external-secrets-webhook` and `external-secrets-cert-controller` into namespace `external-secrets` |
-| `ready-eso-<cluster>` | Inform-only. NonCompliant until `ExternalSecretsConfig` `cluster` reports `Ready` and the three Deployments are `Available` |
+1. `install-eso-<cluster>` installs the operator.
+2. `config-eso-<cluster>` writes `ExternalSecretsConfig` `cluster` once the CSV has succeeded. Installing the operator starts no controller; this object makes it deploy `external-secrets`, `external-secrets-webhook` and `external-secrets-cert-controller` into namespace `external-secrets`.
+3. `ready-eso-<cluster>` only reports. It is NonCompliant until the config reports `Ready` and the three Deployments are `Available`, because the operator sets `Ready` before any pod runs.
 
-`ready-eso` checks the Deployments as well because the operator sets `Ready` as soon as it has applied its objects, before any pod runs.
-
-The object `config-eso` writes is Red Hat's example, without its optional labels:
+The object is Red Hat's example without its optional labels:
 
 ```yaml
 apiVersion: operator.openshift.io/v1alpha1
@@ -39,29 +33,20 @@ spec:
       - name: allow-external-secrets-egress
         componentName: ExternalSecretsCoreController
         egress:
-          - {}
+          - {} # (1)!
 ```
 
-## Egress
-
-The operator puts a deny-all NetworkPolicy on namespace `external-secrets` and allows only DNS, the API server and webhook calls. Without another rule, the controller runs but can't reach any provider outside the cluster. `allow-external-secrets-egress` is that rule: `egress: [{}]` lets the core controller pods connect to any address. The webhook and cert controller keep the operator's restrictions.
-
-!!! note "Security review"
-    The controller can open connections to any destination. That is Red Hat's documented default. Narrowing it to your providers' addresses isn't offered.
-
-Behind a cluster-wide proxy there is nothing to set. OLM gives the operator the cluster's proxy settings, the operator passes them to the controllers as `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`, and the allow-all rule includes the proxy.
+1.  The operator's deny-all NetworkPolicy allows only DNS, the API server and webhooks. This rule lets the core controller reach any address, so it can reach providers; narrowing it isn't offered. A cluster-wide proxy needs nothing: OLM passes its settings through to the controllers.
 
 ## The element owns `ExternalSecretsConfig` `cluster`
 
-`config-eso` uses `mustonlyhave`. Anything else in the object's `spec` is removed on the next evaluation: a log level, a proxy override, a second network policy. Labels, annotations and the operator's finalizer are left alone.
+`config-eso` uses `mustonlyhave`: anything else in `spec` (a log level, a proxy override, another network policy) is removed. Labels, annotations and finalizers are left alone.
 
 !!! danger "Network policy entries can't be removed"
-    The API server refuses any update that removes an entry from `networkPolicies` or changes its `name` or `componentName`. If someone adds an entry by hand, `config-eso` can't remove it and stays NonCompliant with that error. Either add the entry to `stack/eso/converters/config/external-secrets.yaml` in your repository, or delete the object: the operator removes only its finalizer and leaves the controllers running, and the next evaluation writes the object again.
+    The API server refuses an update that removes a `networkPolicies` entry or changes its `name` or `componentName`. A hand-added entry leaves `config-eso` NonCompliant with that error. Add the entry to `stack/eso/converters/config/external-secrets.yaml` in your repository, or delete the object: the operator removes only its finalizer, the controllers keep running, and the next evaluation writes it again.
 
 ## Not configured
 
-| Feature | State |
-|---|---|
-| cert-manager as the webhook certificate provider | Off. The operator's cert controller issues the webhook certificate, so the cert-manager Operator isn't needed. It can be turned on later by adding `controllerConfig.certProvider.certManager` to the object. After that `mode` can't be changed, Red Hat's procedure has you delete the `external-secrets-cert-controller` Deployment by hand, and `ready-eso`'s check on that Deployment has to go |
-| Bitwarden Secrets Manager provider | Off |
-| Log level, replicas, resources, scheduling | Operator defaults |
+- **cert-manager as webhook certificate provider**: off; the operator's cert controller issues it. Adding `controllerConfig.certProvider.certManager` later is one-way, Red Hat's procedure deletes the `external-secrets-cert-controller` Deployment by hand, and `ready-eso`'s check on it must go.
+- **Bitwarden Secrets Manager provider**: off.
+- **Log level, replicas, resources, scheduling**: operator defaults.

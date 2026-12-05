@@ -1,6 +1,0 @@
-# HyperShift recreates the kubeadmin Secret on a hosted control plane guest, so neither template applies it.
-- apiVersion: v1
-  kind: Secret
-  metadata:
-    name: kubeadmin
-    namespace: kube-system

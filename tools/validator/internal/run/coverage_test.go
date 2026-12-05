@@ -33,7 +33,7 @@ func TestProfileCoverage(t *testing.T) {
 	// "" is the all-on run: --all-on and testdata/inputs.yaml.
 	for _, p := range append([]string{""}, profiles...) {
 		dir := t.TempDir()
-		values := []string{filepath.Join(testdata, "baseline.yaml"), cmp.Or(p, filepath.Join(testdata, "inputs.yaml"))}
+		values := []string{cmp.Or(p, filepath.Join(testdata, "inputs.yaml"))}
 		res, err := Run(t.Context(), Options{
 			RepoRoot:     root,
 			StackDir:     filepath.Join(root, "stack"),

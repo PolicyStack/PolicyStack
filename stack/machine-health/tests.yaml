@@ -1,0 +1,70 @@
+- name: worker-off
+  values:
+    stack:
+      machineHealth:
+        config:
+          worker:
+            enabled: false
+  cluster:
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c1-worker-a
+        namespace: openshift-machine-api
+      spec:
+        template:
+          metadata:
+            labels:
+              machine.openshift.io/cluster-api-machine-role: worker
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c1-infra-a
+        namespace: openshift-machine-api
+      spec:
+        template:
+          metadata:
+            labels:
+              machine.openshift.io/cluster-api-machine-role: infra
+    # Storage nodes: worker role, but storage is off by default, so no check either way.
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c1-storage-a
+        namespace: openshift-machine-api
+      spec:
+        template:
+          metadata:
+            labels:
+              machine.openshift.io/cluster-api-machine-role: worker
+          spec:
+            metadata:
+              labels:
+                cluster.ocs.openshift.io/openshift-storage: ""
+  # worker off deletes the worker MachineSets' checks; infra keeps its own.
+  expected:
+    - complianceType: mustnothave
+      objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineHealthCheck
+        metadata:
+          name: c1-worker-a
+          namespace: openshift-machine-api
+    - complianceType: musthave
+      objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineHealthCheck
+        metadata:
+          name: c1-infra-a
+          namespace: openshift-machine-api
+        spec:
+          selector:
+            matchLabels:
+              machine.openshift.io/cluster-api-machineset: c1-infra-a
+  absent:
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineHealthCheck
+        metadata:
+          name: c1-storage-a
+          namespace: openshift-machine-api

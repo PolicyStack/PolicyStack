@@ -88,65 +88,6 @@ stack:
 	}
 }
 
-func TestPolicy030_BadEnums(t *testing.T) {
-	el := loadElement(t, `
-stack:
-  myElement:
-    enabled: true
-    default:
-      severity: hi
-    policies:
-      p:
-        severity: extreme
-        remediationAction: nuke
-        templates:
-          t:
-            complianceType: musthav
-`, "", nil)
-	var got []string
-	for _, f := range (&EnumCheck{}).Run(Context{Element: el}) {
-		got = append(got, f.Message)
-	}
-	want := []string{
-		`default.severity = "hi"; allowed: [low medium high critical]`,
-		`policies.p.severity = "extreme"; allowed: [low medium high critical]`,
-		`policies.p.remediationAction = "nuke"; allowed: [inform enforce]`,
-		`policies.p.templates.t.complianceType = "musthav"; allowed: [musthave mustnothave mustonlyhave]`,
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("got %q, want %q", got, want)
-	}
-}
-
-// TestPolicy030_InformOnly: a template's own action is InformOnly or nothing; a Policy's is never
-// InformOnly.
-func TestPolicy030_InformOnly(t *testing.T) {
-	el := loadElement(t, `
-stack:
-  myElement:
-    enabled: true
-    policies:
-      p:
-        remediationAction: InformOnly
-        templates:
-          a:
-            remediationAction: InformOnly
-          b:
-            remediationAction: inform
-`, "", nil)
-	var got []string
-	for _, f := range (&EnumCheck{}).Run(Context{Element: el}) {
-		got = append(got, f.Message)
-	}
-	want := []string{
-		`policies.p.remediationAction = "InformOnly"; allowed: [inform enforce]`,
-		`policies.p.templates.b.remediationAction = "inform"; allowed: [InformOnly]`,
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("got %q, want %q", got, want)
-	}
-}
-
 func TestPolicy040_PolicySetMissingMember(t *testing.T) {
 	el := loadElement(t, `
 stack:

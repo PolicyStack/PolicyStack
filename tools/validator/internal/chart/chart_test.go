@@ -63,9 +63,6 @@ func TestLoad40(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := el.Values.Component
-	if c.V3 {
-		t.Fatal("V3 set on a 4.0 element")
-	}
 	files := map[string][]string{}
 	for _, s := range c.SubPolicies() {
 		files[s.Name] = s.Files
@@ -123,13 +120,14 @@ func TestLoad40(t *testing.T) {
 	}
 }
 
-// TestLoadV3 detects the 3.x shape without modelling it, so Render Diff can load a revision pinned
-// before 4.0.
+// TestLoadV3 loads the 3.x shape without modelling it, so Render Diff can load a revision pinned
+// before 4.0: the chart's schema rejects it at render.
 func TestLoadV3(t *testing.T) {
 	for name, body := range map[string]string{
-		"policies list":  "    policies:\n      - name: install\n        enabled: true\n",
-		"configPolicies": "    configPolicies:\n      - name: cm\n        policyRef: install\n        templateNames: [cm]\n",
-		"toggles":        "    toggles: {cm: true}\n",
+		"policies list":         "    policies:\n      - name: install\n        enabled: true\n",
+		"operatorPolicies list": "    operatorPolicies:\n      - name: op\n",
+		"configPolicies":        "    configPolicies:\n      - name: cm\n        policyRef: install\n        templateNames: [cm]\n",
+		"toggles":               "    toggles: {cm: true}\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -150,8 +148,8 @@ func TestLoadV3(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if c := el.Values.Component; !c.V3 || len(c.SubPolicies()) != 0 {
-				t.Errorf("V3 %v, sub-policies %v: want V3 and nothing modelled or discovered", c.V3, c.SubPolicies())
+			if c := el.Values.Component; len(c.OperatorPolicies) != 0 || len(c.Policies) != 1 || c.Policies["x"] == nil {
+				t.Errorf("policies %v, operatorPolicies %v: want only discovered policy x", c.Policies, c.OperatorPolicies)
 			}
 		})
 	}

@@ -15,12 +15,10 @@ import (
 func TestOperatorPolicies_Decode(t *testing.T) {
 	cases := []struct {
 		name, body string
-		legacy     bool
 		hasName    bool
 	}{
-		{"map takes name from key", "      op:\n        subscription: {name: op}\n", false, false},
-		{"stray name keeps key", "      op:\n        name: other\n", false, true},
-		{"legacy list keyed by name", "      - name: op\n        policyRef: p\n", true, false},
+		{"map takes name from key", "      op:\n        subscription: {name: op}\n", false},
+		{"stray name keeps key", "      op:\n        name: other\n", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -29,9 +27,6 @@ func TestOperatorPolicies_Decode(t *testing.T) {
 			op, ok := comp.OperatorPolicies["op"]
 			if !ok || op.Name != "op" || op.HasName != tc.hasName {
 				t.Fatalf("got %+v", comp.OperatorPolicies)
-			}
-			if comp.LegacyOperatorPolicies != tc.legacy {
-				t.Errorf("LegacyOperatorPolicies = %v, want %v", comp.LegacyOperatorPolicies, tc.legacy)
 			}
 		})
 	}
@@ -45,7 +40,9 @@ func TestOperatorPolicies_DuplicateKey(t *testing.T) {
 	}
 }
 
-func TestPolicy030_OperatorPolicies(t *testing.T) {
+// TestOperatorFindings covers the operatorPolicies checks POLICY032 runs on a values layer, and
+// POLICY030 on the element's values.yaml, which reports only the CSV names.
+func TestOperatorFindings(t *testing.T) {
 	cases := []struct {
 		name, entry string
 		want        string // "" means no findings
@@ -66,7 +63,11 @@ func TestPolicy030_OperatorPolicies(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			el := loadElement(t, "stack:\n  myElement:\n    operatorPolicies:\n      op:\n        "+tc.entry+"\n", "", nil)
-			got := (&EnumCheck{}).Run(Context{Element: el})
+			got := operatorFindings("POLICY032", el, el.ValuesFile, el.ValuesDoc, "op", el.Values.Component.OperatorPolicies["op"])
+			csv := (&CSVNameCheck{}).Run(Context{Element: el})
+			if wantCSV := strings.Contains(tc.want, "CSV name"); wantCSV != (len(csv) == 1) || len(csv) > 1 || wantCSV && !strings.Contains(csv[0].Message, tc.want) {
+				t.Errorf("POLICY030 = %+v, want only a CSV name finding", csv)
+			}
 			if tc.want == "" {
 				if len(got) != 0 {
 					t.Fatalf("expected no findings, got %+v", got)
@@ -107,7 +108,7 @@ stack:
 		{"typo key", "stack:\n  myElement:\n    operatorPolicies:\n      opp:\n        versions: [op.v1.2.3]\n", "operatorPolicies.opp is not in the element's values.yaml", 5},
 		{"bad value", "stack:\n  myElement:\n    operatorPolicies:\n      op:\n        versions:\n          - op.v1.2.3\n          - OP\n", `operatorPolicies.op.versions[1]: "OP" is not a valid CSV name`, 7},
 		{"bad enum", "stack:\n  myElement:\n    operatorPolicies:\n      op:\n        severity: urgent\n", `operatorPolicies.op.severity = "urgent"`, 5},
-		{"legacy list", "stack:\n  myElement:\n    operatorPolicies:\n      - name: op\n", "requires a map keyed by entry name", 4},
+		{"legacy list", "stack:\n  myElement:\n    operatorPolicies:\n      - name: op\n", "want a map keyed by entry name", 4},
 		{"wrong type", "stack:\n  myElement:\n    operatorPolicies:\n      op:\n        versions: op.v1\n", "operatorPolicies: yaml:", 4},
 	}
 	for _, tc := range cases {

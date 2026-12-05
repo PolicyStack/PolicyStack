@@ -1,7 +1,0 @@
-# No identity provider: removal leaves the Secret, while kubeadmin-absent still reports it.
-- template: kubeadmin-removal
-  apiVersion: v1
-  kind: Secret
-  metadata:
-    name: kubeadmin
-    namespace: kube-system

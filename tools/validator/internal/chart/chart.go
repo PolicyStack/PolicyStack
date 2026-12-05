@@ -79,50 +79,43 @@ type Values struct {
 // Component mirrors stack.<key>. Only the keys the checks inspect are modelled.
 //
 // policy-library 4 keys policies and their templates by name, and Load adds the templates
-// converters/ holds, as policy-library.model does. The 3.x shape (a policies list, configPolicies,
-// toggles) only sets V3, so Render Diff can load a revision pinned before 4.0. Entries keep the
-// values as written; Action, Severity and Pending apply policy-library's defaults.
-//
-// The legacy `enable` and `defaultPolicy` spellings are modelled so DeadKeyCheck can report them.
+// converters/ holds, as policy-library.model does. Entries keep the values as written; Action,
+// Severity and Pending apply policy-library's defaults.
 type Component struct {
 	Enabled          bool             `yaml:"enabled"`
 	Default          *Default         `yaml:"default"`
 	Policies         Policies         `yaml:"-"`
-	OperatorPolicies OperatorPolicies `yaml:"operatorPolicies"`
+	OperatorPolicies OperatorPolicies `yaml:"-"`
 	PolicySets       []PolicySet      `yaml:"policySets"`
-
-	// Legacy spellings the chart never reads, modelled only so they can be reported.
-	LegacyEnable        *bool    `yaml:"enable"`
-	LegacyDefaultPolicy *Default `yaml:"defaultPolicy"`
-	// LegacyOperatorPolicies is set when operatorPolicies is the pre-3.0 list.
-	LegacyOperatorPolicies bool `yaml:"-"`
-	// V3 is set for the policy-library 3.x shape: a policies list, configPolicies or toggles.
-	V3 bool `yaml:"-"`
 }
 
-// Default is the per-component defaults block. Disabled is modelled so DeadKeyCheck can report that
-// it has no effect here.
+// Default is the per-component defaults block.
 type Default struct {
 	Severity          string `yaml:"severity"`
 	RemediationAction string `yaml:"remediationAction"`
-	Disabled          *bool  `yaml:"disabled"`
 }
 
-// UnmarshalYAML decodes the 4.0 shape and detects the 3.x one, leaving its policies unread.
+// UnmarshalYAML decodes policies and operatorPolicies only when they are maps. Any other shape, such
+// as policy-library 3.x's lists, fails the chart's schema, which RENDER000 reports, and must not stop
+// the load: Render Diff loads revisions pinned before 4.0.
 func (c *Component) UnmarshalYAML(n *yaml.Node) error {
 	type plain Component
 	var v struct {
-		plain    `yaml:",inline"`
-		Policies yaml.Node `yaml:"policies"`
+		plain            `yaml:",inline"`
+		Policies         yaml.Node `yaml:"policies"`
+		OperatorPolicies yaml.Node `yaml:"operatorPolicies"`
 	}
 	if err := n.Decode(&v); err != nil {
 		return err
 	}
 	*c = Component(v.plain)
-	c.LegacyOperatorPolicies = IsLegacyOperatorPolicies(mapValue(n, "operatorPolicies"))
-	c.V3 = v.Policies.Kind == yaml.SequenceNode || mapValue(n, "configPolicies") != nil || mapValue(n, "toggles") != nil
-	if !c.V3 && v.Policies.Kind == yaml.MappingNode {
-		return v.Policies.Decode(&c.Policies)
+	if v.Policies.Kind == yaml.MappingNode {
+		if err := v.Policies.Decode(&c.Policies); err != nil {
+			return err
+		}
+	}
+	if v.OperatorPolicies.Kind == yaml.MappingNode {
+		return v.OperatorPolicies.Decode(&c.OperatorPolicies)
 	}
 	return nil
 }
@@ -301,36 +294,24 @@ type Subscription struct {
 // OperatorPolicies is keyed by entry name.
 type OperatorPolicies map[string]OperatorPolicy
 
-// UnmarshalYAML decodes the map shape, taking Name from the key. The pre-3.0 list shape is keyed by
-// each entry's name, so older trees still load; Component.LegacyOperatorPolicies reports it.
+// UnmarshalYAML decodes the map shape, taking Name from the key.
 func (o *OperatorPolicies) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind != yaml.MappingNode {
+		return fmt.Errorf("operatorPolicies: line %d: want a map keyed by entry name", n.Line)
+	}
 	*o = OperatorPolicies{}
-	switch n.Kind {
-	case yaml.MappingNode:
-		for i := 0; i+1 < len(n.Content); i += 2 {
-			var p OperatorPolicy
-			if err := n.Content[i+1].Decode(&p); err != nil {
-				return err
-			}
-			p.Name, p.HasName = n.Content[i].Value, mapValue(n.Content[i+1], "name") != nil
-			if _, dup := (*o)[p.Name]; dup {
-				return fmt.Errorf("line %d: operatorPolicies key %q already defined", n.Content[i].Line, p.Name)
-			}
-			(*o)[p.Name] = p
-		}
-		return nil
-	case yaml.SequenceNode:
-		var items []OperatorPolicy
-		if err := n.Decode(&items); err != nil {
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		var p OperatorPolicy
+		if err := n.Content[i+1].Decode(&p); err != nil {
 			return err
 		}
-		for _, p := range items {
-			(*o)[p.Name] = p
+		p.Name, p.HasName = n.Content[i].Value, mapValue(n.Content[i+1], "name") != nil
+		if _, dup := (*o)[p.Name]; dup {
+			return fmt.Errorf("line %d: operatorPolicies key %q already defined", n.Content[i].Line, p.Name)
 		}
-		return nil
-	default:
-		return fmt.Errorf("operatorPolicies: unexpected yaml kind %d at line %d", n.Kind, n.Line)
+		(*o)[p.Name] = p
 	}
+	return nil
 }
 
 // Sorted yields the entries in key order, so findings are deterministic.
@@ -402,11 +383,8 @@ func (c *Component) SubPolicies() []SubPolicy {
 
 // discover adds what policy-library.model finds beyond values.yaml: a template per
 // converters/<policy>/<template>.yaml in found, unless the template sets file, and the install
-// Policy operators render into. A 3.x component is not modelled.
+// Policy operators render into.
 func (c *Component) discover(found map[string][]string) {
-	if c.V3 {
-		return
-	}
 	if c.Policies == nil {
 		c.Policies = Policies{}
 	}
@@ -631,11 +609,6 @@ func decodeComponents(doc *yaml.Node, all bool) ([]NamedComponent, error) {
 		out = append(out, NamedComponent{Key: keyNode.Value, Component: &c})
 	}
 	return out, nil
-}
-
-// IsLegacyOperatorPolicies reports whether an operatorPolicies node has the pre-3.0 list shape.
-func IsLegacyOperatorPolicies(n *yaml.Node) bool {
-	return n != nil && n.Kind == yaml.SequenceNode
 }
 
 func mapValue(m *yaml.Node, key string) *yaml.Node {

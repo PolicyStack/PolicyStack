@@ -1,0 +1,274 @@
+# The fleet file's version, already reached.
+- name: at-target
+  values:
+    version: 4.20.8
+  # Idle on 4.20.8: the update to the target completed.
+  cluster:
+    - apiVersion: config.openshift.io/v1
+      kind: ClusterVersion
+      metadata:
+        name: version
+      spec:
+        clusterID: 5d9a7c3e-1f4b-4c8a-9e2d-7b6f0a1c3e5d
+      status:
+        desired:
+          version: 4.20.8
+          image: quay.io/openshift-release-dev/ocp-release@sha256:8b1f3c5d7e9a0b2c4d6e8f0a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c
+        history:
+          - state: Completed
+            version: 4.20.8
+            image: quay.io/openshift-release-dev/ocp-release@sha256:8b1f3c5d7e9a0b2c4d6e8f0a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c
+          - state: Completed
+            version: 4.20.4
+            image: quay.io/openshift-release-dev/ocp-release@sha256:2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e0b2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a0c
+        availableUpdates: []
+        conditions:
+          - type: Progressing
+            status: "False"
+            message: Cluster version is 4.20.8
+  # At the target the trigger writes nothing (it only moves the version up), the guard passes and
+  # progress reports done.
+  absent:
+    - objectDefinition:
+        apiVersion: config.openshift.io/v1
+        kind: ClusterVersion
+        metadata:
+          name: version
+
+# Target 4.20.8 with the opt-in signature check on, and the 4.20.8 risk accepted.
+- name: available-update
+  values:
+    version: 4.20.8
+    stack:
+      upgrade:
+        config:
+          acceptRisks:
+            - OVNKubeNodeRestartLoop
+        policies:
+          upgrade:
+            templates:
+              signature:
+                enabled: true
+  # Completed 4.20.4, idle, with 4.20.8 in availableUpdates and its signature mirrored as oc adm release
+  # mirror writes it. 4.20.8 is also a conditional update whose risk doesn't apply (Recommended=True).
+  cluster:
+    - apiVersion: config.openshift.io/v1
+      kind: ClusterVersion
+      metadata:
+        name: version
+      spec:
+        clusterID: 5d9a7c3e-1f4b-4c8a-9e2d-7b6f0a1c3e5d
+      status:
+        desired:
+          version: 4.20.4
+          image: quay.io/openshift-release-dev/ocp-release@sha256:2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e0b2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a0c
+        history:
+          - state: Completed
+            version: 4.20.4
+            image: quay.io/openshift-release-dev/ocp-release@sha256:2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e0b2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a0c
+        availableUpdates:
+          - version: 4.20.8
+            image: quay.io/openshift-release-dev/ocp-release@sha256:8b1f3c5d7e9a0b2c4d6e8f0a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c
+        conditionalUpdates:
+          - release:
+              version: 4.20.8
+              image: quay.io/openshift-release-dev/ocp-release@sha256:8b1f3c5d7e9a0b2c4d6e8f0a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c
+            risks:
+              - name: OVNKubeNodeRestartLoop
+                url: https://issues.redhat.com/browse/OCPBUGS-00001
+                message: OVN-Kubernetes node pods can restart in a loop after the update.
+                matchingRules:
+                  - type: PromQL
+                    promql:
+                      promql: group(cluster_infrastructure_provider{type="None"})
+            conditions:
+              - type: Recommended
+                status: "True"
+                reason: NotExposedToRisks
+        conditions:
+          - type: Progressing
+            status: "False"
+            message: Cluster version is 4.20.4
+    - apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: sha256-8b1f3c5d7e9a0b2c4d6e8f0a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c
+        namespace: openshift-config-managed
+        labels:
+          release.openshift.io/verification-signatures: ""
+      binaryData:
+        sha256-8b1f3c5d7e9a0b2c4d6e8f0a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c-1: b3BlbnNoaWZ0LXJlbGVhc2Utc2lnbmF0dXJl
+  # 4.20.8 is recommended: desiredUpdate gets its version with image and force cleared, though
+  # conditionalUpdates also lists it with an accepted risk. The signature check passes (no fail).
+  expected:
+    - template: upgrade-trigger
+      complianceType: musthave
+      objectDefinition:
+        apiVersion: config.openshift.io/v1
+        kind: ClusterVersion
+        metadata:
+          name: version
+        spec:
+          desiredUpdate:
+            version: 4.20.8
+            image: ""
+            force: false
+  # The target is in availableUpdates, so the guard passes.
+  absent:
+    - template: upgrade-guard
+      objectDefinition:
+        apiVersion: config.openshift.io/v1
+        kind: ClusterVersion
+        metadata:
+          name: version
+
+# The fleet file's version, with acceptRisks left empty (the default).
+- name: conditional-held
+  values:
+    version: 4.20.8
+  # Completed 4.20.4, idle. 4.20.8 is offered only as a conditional update (Recommended=False) with one risk.
+  cluster:
+    - apiVersion: config.openshift.io/v1
+      kind: ClusterVersion
+      metadata:
+        name: version
+      spec:
+        clusterID: 5d9a7c3e-1f4b-4c8a-9e2d-7b6f0a1c3e5d
+      status:
+        desired:
+          version: 4.20.4
+          image: quay.io/openshift-release-dev/ocp-release@sha256:2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e0b2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a0c
+        history:
+          - state: Completed
+            version: 4.20.4
+            image: quay.io/openshift-release-dev/ocp-release@sha256:2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e0b2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a0c
+        availableUpdates: []
+        conditionalUpdates:
+          - release:
+              version: 4.20.8
+              image: quay.io/openshift-release-dev/ocp-release@sha256:8b1f3c5d7e9a0b2c4d6e8f0a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c
+            risks:
+              - name: OVNKubeNodeRestartLoop
+                url: https://issues.redhat.com/browse/OCPBUGS-00001
+                message: OVN-Kubernetes node pods can restart in a loop after the update.
+                matchingRules:
+                  - type: Always
+            conditions:
+              - type: Recommended
+                status: "False"
+                reason: OVNKubeNodeRestartLoop
+                message: OVN-Kubernetes node pods can restart in a loop after the update.
+        conditions:
+          - type: Progressing
+            status: "False"
+            message: Cluster version is 4.20.4
+  # A risk not accepted: the guard holds (mustnothave forces NonCompliant, and the trigger depends on
+  # it), and the trigger never names the conditional release image.
+  expected:
+    - template: upgrade-guard
+      complianceType: mustnothave
+      objectDefinition:
+        apiVersion: config.openshift.io/v1
+        kind: ClusterVersion
+        metadata:
+          name: version
+    - template: upgrade-trigger
+      complianceType: musthave
+      objectDefinition:
+        apiVersion: config.openshift.io/v1
+        kind: ClusterVersion
+        metadata:
+          name: version
+        spec:
+          desiredUpdate:
+            version: 4.20.8
+            image: ""
+
+# Target 4.20.8 on channel stable-4.20, as the fleet file's version and channel arrive.
+- name: hosted
+  values:
+    version: 4.20.8
+    channel: stable-4.20
+  # A hosted control plane guest (Infrastructure controlPlaneTopology External) on 4.20.4 with 4.20.8
+  # available.
+  cluster:
+    - apiVersion: config.openshift.io/v1
+      kind: Infrastructure
+      metadata:
+        name: cluster
+      status:
+        controlPlaneTopology: External
+    - apiVersion: config.openshift.io/v1
+      kind: ClusterVersion
+      metadata:
+        name: version
+      spec:
+        clusterID: 5d9a7c3e-1f4b-4c8a-9e2d-7b6f0a1c3e5d
+      status:
+        desired:
+          version: 4.20.4
+          image: quay.io/openshift-release-dev/ocp-release@sha256:2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e0b2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a0c
+        history:
+          - state: Completed
+            version: 4.20.4
+            image: quay.io/openshift-release-dev/ocp-release@sha256:2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e0b2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a0c
+        availableUpdates:
+          - version: 4.20.8
+            image: quay.io/openshift-release-dev/ocp-release@sha256:8b1f3c5d7e9a0b2c4d6e8f0a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c
+        conditions:
+          - type: Progressing
+            status: "False"
+            message: Cluster version is 4.20.4
+  # HyperShift owns a hosted guest's ClusterVersion and the lifecycle chart upgrades it from the hub:
+  # channel pin, guard, trigger and progress all render nothing there.
+  absent:
+    - objectDefinition:
+        apiVersion: config.openshift.io/v1
+        kind: ClusterVersion
+        metadata:
+          name: version
+
+# The fleet file's version, which the Day-2 ApplicationSet passes as the top-level `version` value.
+- name: in-progress
+  values:
+    version: 4.20.8
+  # Mid-upgrade from 4.20.4 to 4.20.8: the CVO took the target and reports Progressing=True. The CVO
+  # no longer lists 4.20.8 in availableUpdates, so only the desired version keeps the guard compliant.
+  cluster:
+    - apiVersion: config.openshift.io/v1
+      kind: ClusterVersion
+      metadata:
+        name: version
+      spec:
+        clusterID: 5d9a7c3e-1f4b-4c8a-9e2d-7b6f0a1c3e5d
+      status:
+        desired:
+          version: 4.20.8
+          image: quay.io/openshift-release-dev/ocp-release@sha256:8b1f3c5d7e9a0b2c4d6e8f0a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c
+        history:
+          - state: Partial
+            version: 4.20.8
+            image: quay.io/openshift-release-dev/ocp-release@sha256:8b1f3c5d7e9a0b2c4d6e8f0a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c
+          - state: Completed
+            version: 4.20.4
+            image: quay.io/openshift-release-dev/ocp-release@sha256:2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e0b2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a0c
+        availableUpdates: []
+        conditions:
+          - type: Progressing
+            status: "True"
+            message: "Working towards 4.20.8: 412 of 905 done (45% complete)"
+  # Progressing=True holds the trigger, and the guard accepts the CVO's desired version: neither writes
+  # to the ClusterVersion mid-upgrade.
+  absent:
+    - template: upgrade-trigger
+      objectDefinition:
+        apiVersion: config.openshift.io/v1
+        kind: ClusterVersion
+        metadata:
+          name: version
+    - template: upgrade-guard
+      objectDefinition:
+        apiVersion: config.openshift.io/v1
+        kind: ClusterVersion
+        metadata:
+          name: version

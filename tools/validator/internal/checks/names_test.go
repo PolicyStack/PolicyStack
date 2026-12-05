@@ -2,8 +2,11 @@ package checks
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/PolicyStack/PolicyStack/tools/validator/internal/chart"
 )
 
 func TestPolicy001_NameLength(t *testing.T) {
@@ -68,10 +71,48 @@ func TestPolicy002_DuplicateName(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			el := loadElement(t, tc.values, "", tc.converters)
-			got := (&DuplicateNameCheck{}).Run(renderCtx(t, el, ""))
+			got := (&DuplicateNameCheck{}).Run(Context{AllElements: []*chart.Element{el}})
 			want := `rendered name "a-b-c" from policies.a-b.templates.c collides with prior policies.a.templates.b-c in same element`
 			if len(got) != 1 || got[0].Message != want || got[0].File != filepath.Join(el.Dir, tc.file) || got[0].Line != tc.line {
 				t.Errorf("got %+v, want %s at %s:%d", got, want, tc.file, tc.line)
+			}
+		})
+	}
+}
+
+// TestPolicy002_PolicyNames: Policy x-a of element b and Policy x of element a-b are both
+// x-a-b-<cluster>. A lifecycle engine side is a warning, and two engines are one chart.
+func TestPolicy002_PolicyNames(t *testing.T) {
+	engine := func(key string) *chart.Element {
+		el := elementNamed(t, "lifecycle", key, "    policies:\n      a-b: {}\n")
+		el.Engines = []string{"one", "two"}
+		return el
+	}
+	cases := []struct {
+		name     string
+		elements []*chart.Element
+		want     []string // severity and element of each finding
+	}{
+		{"two elements", []*chart.Element{
+			elementNamed(t, "b", "b", "    policies:\n      x-a: {}\n"),
+			elementNamed(t, "a-b", "aB", "    policies:\n      x: {}\n"),
+		}, []string{"error b", "error a-b"}},
+		{"two engines", []*chart.Element{engine("one"), engine("two")}, nil},
+		{"element and engine", []*chart.Element{
+			engine("one"), engine("two"), elementNamed(t, "b-lifecycle", "bLifecycle", "    policies:\n      a: {}\n"),
+		}, []string{"warning lifecycle", "warning lifecycle", "warning b-lifecycle"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var got []string
+			for _, f := range (&DuplicateNameCheck{}).Run(Context{AllElements: tc.elements}) {
+				got = append(got, f.Severity.String()+" "+f.Element)
+				if f.RuleID != "POLICY002" || f.Line != 5 || !strings.Contains(f.Message, "-<cluster>") {
+					t.Errorf("finding %+v", f)
+				}
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("got %q, want %q", got, tc.want)
 			}
 		})
 	}

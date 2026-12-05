@@ -1,47 +1,32 @@
 # Upgrading PolicyStack
 
-Your repository was created by the launcher from an upstream release tag ([Installation](../start/install.md#create-your-repository)). Upgrading means running `mise run update`, which merges a newer release into a branch, the framework first and then each element you pick, one commit each, and validates the result. You open a PR, then roll it out like any other change. No bot, script or hosted service is involved, and nothing is pushed for you. Argo CD never reads upstream.
+Upgrading means running `mise run update`: it merges a newer upstream release into a branch of your repository, the framework first and then each element you pick, one commit each, and validates the result. You open a PR and roll it out like any other change. Nothing is pushed for you, no hosted service is involved, and Argo CD never reads upstream.
 
 ## How releases are versioned
 
-Upstream has one tag line, `vX.Y.Z`, semver. Each release tag holds the framework and every element. Your repository records which release each part came from, in its own answers file:
+Upstream has one tag line, `vX.Y.Z`, semver; each tag holds the framework and every element. Your repository records which release each part came from in its own [answers file](#answers-files):
 
-| Part | Recorded in | Covers |
-|---|---|---|
-| Framework | `/.copier-answers.yml` | `install/`, `lifecycle/`, policy-library in `lib/`, `tools/`, the CI workflows and hooks |
-| Element | `stack/<element>/.copier-answers.yml` | That element only |
+| Part | Recorded in | Covers | Reaches clusters |
+|---|---|---|---|
+| Framework | `/.copier-answers.yml` | `install/`, `lifecycle/`, policy-library in `lib/`, `tools/`, CI workflows and hooks | `lib/` and `lifecycle/` at each fleet file's `revision`; `install/` at each hub file's `installRevision` ([Install chart](#install-chart)); the validator on the update PR itself |
+| Element | `stack/<element>/.copier-answers.yml` | That element only | At each fleet file's `revision`: within minutes of the merge on the default branch, or when you [move the pin](#roll-it-out) |
 
-Because each part has its own record, you can update them at different times: the framework to `v1.3.0` this week, `odf` next month, `acm` not at all. One rule orders them: an element is never on a newer release than the framework, so take the framework first. An element on an older release than the framework keeps working within the same major ([Versions](../reference/compatibility.md#versions)).
-
-A major breaks something you depend on, and its release notes say what to change. A stable element breaks only in a major; a preview element may break in a minor, with notes. Each element's `README.md` shows which it is ([Element stability](../reference/compatibility.md#element-stability)). Lifecycle engines and platforms are all preview.
-
-Each part reaches your clusters on its own path:
-
-| Part | Delivered by | Reaches clusters |
-|---|---|---|
-| Elements, `lifecycle/`, policy-library (`lib/`) | Argo CD, from your repository at each fleet file's `revision` | Clusters pinned to the default branch, often the hub: within minutes of the merge. Clusters pinned to a tag or SHA: when you [move the pin](#roll-it-out). |
-| Validator and CI | GitHub Actions in your repository | On the update PR itself |
-| ACM and GitOps operators | The `acm` and `gitops` elements, after [handover](operators.md#hand-the-operators-to-policystack) | Like any element, at the hub's `revision` ([ACM and GitOps](#acm-and-gitops)) |
-| Install chart (`install/`) | Application `policystack` on each hub, from your repository at the hub file's `installRevision` | Hubs without `installRevision`: within minutes of the merge. Pinned hubs: when you move it. Either way for every cluster on that hub at once ([Install chart](#install-chart)) |
-
-## Checking for updates
-
-Run `mise run ps -- update` in a terminal. It fetches upstream's tags and lists the releases you can move to. Press Ctrl-C at any prompt, or answer no at `Proceed?`, and nothing changes. Nothing checks for releases on its own: run it when you plan updates, or watch upstream's [releases](https://github.com/PolicyStack/PolicyStack/releases) on GitHub.
+So parts update at different times: the framework to `v1.3.0` this week, `odf` next month, `acm` never. An element is never on a newer release than the framework, so the framework goes first; an older element keeps working within the same major ([Versions](../reference/compatibility.md#versions)). Majors break things and their notes say what to change. A preview element may also break in a minor ([Element stability](../reference/compatibility.md#element-stability)). So may every lifecycle engine, all preview ([Maturity](../reference/compatibility.md#maturity)).
 
 ## Taking an update
 
-Start from an up-to-date default branch with nothing uncommitted. The launcher refuses any uncommitted change or untracked file, anywhere in the repository:
+Nothing checks for releases on its own: run this when you plan updates, or watch upstream's [releases](https://github.com/PolicyStack/PolicyStack/releases). Start from an up-to-date default branch with nothing uncommitted or untracked; the launcher refuses otherwise.
 
 ```sh
 git switch main && git pull
 mise run update # (1)!
 ```
 
-1.  `mise run ps -- update`, then, if that exits `0`, `mise run validate` on the result ([Running it](../develop/validation.md#running-it)). Without a terminal, pass the release: `mise run update --to v1.1.0`.
+1.  `mise run ps -- update`, then `mise run validate` if that exits `0` ([Running it](../develop/validation.md#running-it)). Without a terminal, pass the release: `mise run update --to v1.1.0`. Ctrl-C at any prompt, or no at `Proceed?`, changes nothing.
 
-The samples below come from a test upstream with releases `v1.0.0` to `v2.0.0`.
+The samples come from a test upstream with releases `v1.0.0` to `v2.0.0`.
 
-**1. Pick the release.** Newest first. Your current release is listed last, for elements still behind the framework:
+**1. Pick the release.** Newest first; your current release is last, for elements still behind the framework:
 
 ```text
 current: v1.0.0
@@ -55,21 +40,22 @@ current: v1.0.0
 
 Rows marked `-` can't be picked:
 
-- A **required stop** is a release you must land on before going further: the last release of each major, so majors go one at a time, and any release whose upgrade step must finish first ([Required stops](../reference/launcher.md#required-stops)). Here `v1.1.0` holds back everything after it. Take it, merge and roll it out as its step says, then update again.
-- A **blocked** release is one upstream found broken after it shipped. Its reason names the release to use instead ([Blocked releases](../reference/launcher.md#blocked-releases)).
+- A **required stop** must be landed on before going further: the last release of each major, and any release whose upgrade step must finish first ([Required stops](../reference/launcher.md#required-stops)). Take it, merge, roll it out as its step says, then update again.
+- A **blocked** release was found broken after it shipped; its reason names the release to use instead ([Blocked releases](../reference/launcher.md#blocked-releases)).
 
-**2. Pick the elements.** Only elements upstream changed between their release and yours are listed, all ticked, with what changed:
+**2. Pick the elements.** Only elements upstream changed since their release are listed, all ticked, such as `user-monitoring (locked)  2 files changed, BREAKING`. A row can say:
 
-```text
-? Elements to update (type to filter by name, <space> toggle, <enter> done)
- » ● odf                       1 file changed
-   ● storage-nodes             1 file changed
-   ● user-monitoring (locked)  2 files changed, BREAKING
-```
+| Row text | Means |
+|---|---|
+| `N files changed` | Files upstream added, changed, renamed or deleted in that element between your release and the target |
+| `you modified M` | Its files you edited or deleted since they were copied |
+| `K overlap -> may conflict` | Files in both counts ([Resolving conflicts](#resolving-conflicts)) |
+| `BREAKING` | A commit to it is marked `!` or `breaking:`. Read its release notes |
+| `(locked)` | Must move with this release: the target is a new major, or an upgrade step rewrites its keys |
 
-A row can also say `you modified 2, 1 overlap -> may conflict`. `you modified` counts the element's files you edited or deleted since it was copied. `overlap` counts the files you and upstream both changed: those may conflict ([Resolving conflicts](#resolving-conflicts)). `BREAKING` means a commit to that element is marked `!` or `breaking:`: read its release notes. A `(locked)` row must move with this release, because the release is a new major or an upgrade step rewrites that element's keys. Untick an element to leave it on its release; the framework always moves.
+Untick an element to leave it on its release; the framework always moves.
 
-**3. Read the plan.** It lists everything the update will do, then asks `Proceed?`:
+**3. Read the plan,** then answer `Proceed?`:
 
 ```text
 PolicyStack v1.0.0 -> v1.1.0
@@ -92,108 +78,81 @@ PolicyStack v1.0.0 -> v1.1.0
 | `upgrade step <file>: ...` | The release renames or moves a values key, or needs a step by hand ([Upgrade steps](#upgrade-steps)) | Do any `by hand:` or `before the next release:` instruction |
 | `upgrade steps rewrite: ...` | Your files the steps edit, in their own commit | Review that commit |
 | `new upstream` | Elements this release adds | `mise run ps -- add <element>` after the merge, if you want one |
-| `removed upstream (yours to delete)` | Elements this release no longer ships. Yours from now on | Delete it, or keep it as yours ([Element updates](#element-updates)) |
-| `note: <element> at <tag> needs: ...` | An updated element now needs an element you don't have | Add it |
+| `removed upstream (yours to delete)` | Elements this release no longer ships | Delete it, or keep it as yours ([Element updates](#element-updates)) |
+| `note: <element> at <tag> needs: ...` | An updated element needs an element you don't have | Add it |
 | `major release: ...` | A new major | [Majors](#majors) |
 
-**4. Proceed.** The launcher creates branch `policystack/update-v1.1.0` and commits each scope on it, upgrade steps first, then the framework, then each element:
+**4. Proceed.** The launcher creates branch `policystack/update-<tag>` and commits upgrade steps, then the framework, then each element ([Branch and commits](../reference/launcher.md#branch-and-commits)). A framework update takes about 15 seconds, an element a few. If it stops on a conflict, see [Resolving conflicts](#resolving-conflicts). Then `validate` runs: fix what it reports on the branch ([Framework updates](#framework-updates), step 2).
 
-```text
-updating framework (1/4)
-updating odf (2/4)
-updating storage-nodes (3/4)
-updating user-monitoring (4/4)
-done on branch policystack/update-v1.1.0, nothing pushed
-```
-
-```sh
-git log --format=%s main..
-# chore(policystack): update user-monitoring to v1.1.0
-# chore(policystack): update storage-nodes to v1.1.0
-# chore(policystack): update odf to v1.1.0
-# chore(policystack): update framework to v1.1.0
-# chore(policystack): upgrade steps for v1.1.0
-```
-
-A framework update takes about 15 seconds, an element a few. If it stops on a conflict, see [Resolving conflicts](#resolving-conflicts). Then `validate` runs: fix what it reports on the branch, the same as [step 2](#framework-updates) below.
-
-**5. Open the PR.** Review each commit's diff, then push the branch and open a PR. `ci` and [Render Diff](#reading-render-diff) run on it like on any PR, and `pr-title` needs a Conventional Commit title, such as `chore(policystack): update to v1.1.0`.
-
-```sh
-git push -u origin policystack/update-v1.1.0
-```
+**5. Open the PR.** Review each commit, push the branch and open a PR with a Conventional Commit title, such as `chore(policystack): update to v1.1.0`. `ci` and [Render Diff](#reading-render-diff) run on it like on any PR.
 
 !!! tip "Give the framework its own PR"
-    It has steps before the merge ([Framework updates](#framework-updates)). Untick every element, merge the framework, then run `mise run update` again and pick your current release (`current: elements behind it only`) for the elements. One PR per element keeps each Render Diff to that element.
+    It has steps before the merge ([Framework updates](#framework-updates)). Untick every element, merge the framework, then run `mise run update` again and pick your current release for the elements. One PR per element keeps each Render Diff to that element.
 
 ### Upgrade steps
 
-A release that renames or moves a values key, which only a major does for a stable element, can ship an upgrade step: a file in upstream's `upgrades/` that says which key moves where. A release that needs a manual action, such as a command on each hub, ships a step that only prints it. The launcher applies every step between your release and the target to your `values/` and `fleet/`, as the first commit on the update branch. It edits only the key: comments, quoting and the rest of the file stay. It never pushes and never touches a file Git doesn't track, so the change reaches clusters only when you merge the PR. A file it can't rewrite safely refuses the whole update before anything is written, and the message says what to change by hand. Format: [Upgrade steps](../reference/launcher.md#upgrade-steps).
+A release that renames or moves a values key, which only a major does for a stable element, ships an upgrade step that the launcher applies to your `values/` and `fleet/` as the first commit on the branch. It edits only the key and touches no untracked file, so nothing reaches clusters until you merge. A release that needs a manual action ships a step that only prints it. Behaviour: [Upgrade steps](../reference/launcher.md#upgrade-steps).
 
-!!! example "The step in the plan above, on your layer"
-
-    ```diff
-       userMonitoring:
-         config:
-           prometheus:
-    -        retention: 15d # keep two weeks
-    +        retentionTime: 15d # keep two weeks
-    ```
+```diff
+   userMonitoring:
+     config:
+       prometheus:
+-        retention: 15d # keep two weeks
++        retentionTime: 15d # keep two weeks
+```
 
 ## Framework updates
 
-The framework update applies upstream's changes between your `_commit` and the new release to every framework file, and moves `_commit`. It never touches `stack/`, `fleet/` or `values/`; only upgrade steps, in their own commit, write the last two. A file upstream deleted is deleted in your repository too.
+The framework update applies upstream's changes between your `_commit` and the target to every framework file, deletes files upstream deleted, and moves `_commit`. It never touches `stack/`; only upgrade steps write `values/` and `fleet/`. After opening the PR:
 
-Open the PR as in [Taking an update](#taking-an-update), then:
-
-1.  **Read the release notes** of every release between your `_commit` and the new tag ([releases](https://github.com/PolicyStack/PolicyStack/releases)). A note about hubs, the install chart or lifecycle applies to step 4 or 6.
-2.  **Fix what `validate` and CI report.** The new validator runs against your fleet and values. A new error, such as [POLICY035](../reference/rules.md) for a key an element dropped, is fixed in the same PR. Warnings such as POLICY039 (a deprecated key) can wait until the version they name. A conflict means you edited a framework file ([Resolving conflicts](#resolving-conflicts)).
+1.  **Read the release notes** of every release between your `_commit` and the target. Notes about hubs, the install chart or lifecycle apply to steps 4 and 6.
+2.  **Fix what `validate` and CI report** in the same PR, such as [POLICY035](../reference/rules.md) for a key an element dropped. Warnings such as POLICY039 (a deprecated key) can wait until the version they name. A conflict means you edited a framework file ([Resolving conflicts](#resolving-conflicts)).
 3.  **Read the [Render Diff](#reading-render-diff).**
-4.  **Check hubs that pin `installRevision`.** Hubs without it take the new `install/` at the merge. A pinned hub keeps its `install/`, and POLICY052 fails the PR for every fleet file that hub renders at the default branch, its own hub file included. Pin those to tags before the update, and move them only after the hub's `installRevision` ([Install chart](#install-chart)).
+4.  **Check hubs that pin `installRevision`.** Hubs without it take the new `install/` at the merge. For a pinned hub, POLICY052 fails the PR for every fleet file that hub renders at the default branch, its own included: pin those to tags before the update ([Install chart](#install-chart)).
 5.  **Merge.**
 6.  **Move tag-pinned clusters** to a revision that has the update ([Roll it out](#roll-it-out)).
 
 !!! warning "Hubs before pins"
-    Within a major, a hub renders revisions up to the framework release at its hub file's `installRevision`, or at the default branch without one. Move a hub's `installRevision` before you move any pin it renders to a revision with a newer framework. POLICY052 fails a PR that moves a pin past the `installRevision` of a hub that renders it ([Hub and revision skew](../reference/compatibility.md#hub-and-revision-skew)). Hubs without `installRevision` and clusters on the default branch move together at the merge.
+    A hub renders revisions up to the framework release at its `installRevision`, or at the default branch without one. Move a hub's `installRevision` before any pin it renders moves to a newer framework; POLICY052 fails a PR that gets the order wrong ([Hub and revision skew](../reference/compatibility.md#hub-and-revision-skew)).
 
 ### Majors
 
-Take majors one at a time. A hub on major N is only guaranteed to render revisions on N and on the last N-1 release ([Hub and revision skew](../reference/compatibility.md#hub-and-revision-skew)):
+A hub on major N is only guaranteed to render revisions on N and on the last N-1 release ([Hub and revision skew](../reference/compatibility.md#hub-and-revision-skew)), so take majors one at a time:
 
-1.  Take the last release of your current major, for the framework and every element, and move every fleet pin to a revision that has it. The launcher makes that release a required stop.
-2.  Take the next major for the framework and every element in one PR, and merge it. Hubs without `installRevision` take the new `install/` at the merge; then move each pinned hub's `installRevision` to a commit on the new major, before any pin it renders moves there. Follow the major's own upgrade step, if the plan lists one. The launcher locks every element in, and POLICY061 fails the PR while any element is still on the older major.
+1.  Take the last release of your current major for the framework and every element, and move every fleet pin to a revision that has it. The launcher makes that release a required stop.
+2.  Take the next major for the framework and every element in one PR (the launcher locks every element in; POLICY061 fails while one is on the older major), follow the major's upgrade step if the plan lists one, and merge. Then move each pinned hub's `installRevision` to a commit on the new major before any pin it renders moves there.
 3.  Move pins to the new major, cluster by cluster.
 
-POLICY052 checks the framework release: on the update PR, a fleet file whose `revision` is more than one major behind, or newer than the `installRevision` of a hub that renders it (the default branch for a hub without one), fails. It can't tell whether an N-1 pin is the last N-1 release, so that part of step 1 is yours to check.
+POLICY052 fails a fleet file whose `revision` is more than one major behind, or newer than the `installRevision` of a hub that renders it. It can't tell whether an N-1 pin is the *last* N-1 release: that part of step 1 is yours to check.
 
 ## Element updates
 
-An element update merges upstream's changes to the element since its `_commit` with yours and moves `_commit`. Nothing outside `stack/<element>/` changes. Elements always update to the framework's release, so an element never gets ahead of it.
+An element update merges upstream's changes to `stack/<element>/` since its `_commit` with yours and moves `_commit` to the framework's release. Nothing outside the element changes.
 
-- Read the element's entries in the release notes, prefixed with its name (`odf:`), and the Render Diff. For a preview element any minor may rename keys or Policies; search those entries for `breaking:`.
-- An element upstream removed (POLICY092 warned while it was deprecated) shows as `removed upstream` and stays as it is. It still works on the same major. An update to a new major is refused until you delete it (`git rm -r stack/<element>`) or eject it to keep it as yours.
-- An element you left out stays on its release and is offered again on the next update.
+- Read its release-note entries, prefixed with its name (`odf:`), and the Render Diff. For a preview element any minor may rename keys or Policies: look for `breaking:`.
+- An element upstream removed (POLICY092 warned while it was deprecated) shows as `removed upstream` and keeps working on the same major. An update to a new major is refused until you delete it (`git rm -r stack/<element>`) or eject it.
+- An element you leave out stays on its release and is offered again next time.
 
 ## Skip, freeze, eject, roll back
 
 | To | Do |
 |---|---|
 | Skip a release | Pick a later one. A required stop can't be skipped. |
-| Freeze an element | Untick it, or name only the others: `mise run update --to v1.3.0 odf`. It keeps working on newer framework releases of the same major. A framework major ends the freeze: the launcher locks it in, and POLICY061 fails until the element is on the new major. |
-| Eject an element | `git rm stack/odf/.copier-answers.yml`. The launcher stops offering it (it lists it as `untracked (yours)`), the validator stops checking its answers file, and the element is yours ([Tiers](../reference/compatibility.md#tiers)). To track it again, delete the directory and add it again ([Add elements](../start/install.md#add-elements)). |
+| Freeze an element | Untick it, or name only the others: `mise run update --to v1.3.0 odf`. It keeps working within the major; a framework major locks it in. |
+| Eject an element | `git rm stack/odf/.copier-answers.yml`. The launcher lists it as `untracked (yours)` and stops offering it, the validator stops checking its answers file, and it is yours ([Tiers](../reference/compatibility.md#tiers)). To track it again, delete the directory and `add` it. |
 | Remove an element | `git rm -r stack/odf`. Its Applications and Policies are deleted ([Removing an element](rollout.md#removing-an-element)). |
-| Roll back | `git revert` the update's merge commit. The answers files revert with it, so the next update offers the release again. Clusters pinned to a tag never had it. |
+| Roll back | `git revert` the update's merge commit. The answers files revert with it, so the next update offers the release again. Tag-pinned clusters never had it. |
 
 ## Answers files
 
-`.copier-answers.yml` at the root and in each tracked element is copier's record of what it copied: `_commit` is the release tag, `_src_path` the upstream URL, and `element` the element, empty for the framework. copier rebuilds the old release from `_commit` to work out what you changed, the launcher reads both to find newer releases and what changed, POLICY052 reads the root file at each fleet `revision` to check skew, and POLICY061 checks every one.
+`.copier-answers.yml` at the root and in each tracked element records `_commit` (the release tag), `_src_path` (the upstream URL) and `element` (empty for the framework). copier rebuilds the old release from `_commit` to work out what you changed, the launcher finds newer releases from it, and the validator checks skew and order from it (POLICY052, POLICY061).
 
 !!! danger "Never edit an answers file by hand"
-    A `_commit` that doesn't match the files makes the next update merge against the wrong base: your changes are reported as conflicts, or upstream changes are skipped. Change it only with `mise run update`, or `git revert` an update. POLICY061 fails a `_commit` that isn't a release tag, an element answers file whose `element` isn't its directory, and an element newer than the framework.
+    A `_commit` that doesn't match the files makes the next update merge against the wrong base: your changes show as conflicts, or upstream changes are skipped. Change it only with `mise run update` or `git revert`. POLICY061 fails a `_commit` that isn't a release tag, an `element` that isn't its directory, and an element newer than the framework.
 
 ## Resolving conflicts
 
-An update merges three versions of each file: the old release, the new release and yours. Where you and upstream changed the same lines, it leaves both in the file, between conflict markers, and pauses:
+An update merges three versions of each file: the old release, the new release and yours. Where you and upstream changed the same lines it keeps both, between conflict markers, and pauses:
 
 ```text
 updating storage-nodes (3/4)
@@ -216,101 +175,64 @@ mise reports "task failed" next. Expected: the update is paused, not broken.
 [update] ERROR task failed
 ```
 
-The last line is mise's: it reports any task that ends without success. A paused update ends that way on purpose, so scripts and CI see it didn't finish.
+Scopes before the stop are committed; nothing after it has started. The last line is mise's: a paused update exits non-zero on purpose, so scripts and CI see it didn't finish.
 
-!!! example "A conflict in `stack/odf/values.yaml`"
+1.  `git status` lists each conflicted file under `Unmerged paths`. Edit each to what you want and delete the markers. In a framework file, keeping your side is fine, but upstream supports only the framework as released and the same lines can conflict again. Don't touch the answers file. If `mise.toml` is listed, fix it first: mise can't read it with markers.
+2.  Run the two printed commands: the `git add ... && git commit` for that scope, then `mise run update --to <tag>`, which continues with the scopes left.
 
-    ```yaml
-    <<<<<<< before updating
-          storageClassName: fast-ssd
-    =======
-          storageClassName: ocs-storagecluster-ceph-rbd
-    >>>>>>> after updating
-    ```
+The launcher refuses to commit a file with a conflict marker and to start while any committed file has one; the `ci` check's `check-merge-conflict` hook fails one too.
 
-`before updating` is your repository, `after updating` is the new release. The scopes before the stop are already committed on the branch; nothing after it has started. To finish:
+Deletes and renames need a decision. The printed `git add -A` stages whatever you leave:
 
-1.  `git status` lists each conflicted file under `Unmerged paths`. Edit each to what you want, deleting the markers. In a framework file you changed, keeping your side is fine; upstream supports only the framework as released, and the same lines can conflict again on the next update. Don't touch the answers file. If `mise.toml` is listed, fix it first: mise can't read it while it has markers.
-2.  Run the two commands the launcher printed: the `git add ... && git commit` for that scope, then `mise run update --to <tag>`. On the update branch it continues with the scopes left.
-
-The launcher refuses to commit a file with a conflict marker (a line starting `<<<<<<< `, from copier or any other merge), and refuses to start while any committed file has one. The `ci` check fails a marker too (the `check-merge-conflict` hook).
-
-These cases need a decision, not only an edit. Each is listed as a conflict, and the printed `git add -A` stages whatever you leave:
-
-| You | Upstream | `git status` shows | To keep yours | To take upstream's |
+| You | Upstream | `git status` shows | Keep yours | Take upstream's |
 |---|---|---|---|---|
 | Edited a file | Deleted it | `deleted by them`, your copy in place | Leave the file | `git rm` it |
-| Deleted a file | Changed or renamed it | `deleted by us`, upstream's new copy in place | `git rm` it | Leave the file |
-| Edited a file, and have a file of your own at its new name | Renamed it | Your edited file `deleted by them` under its old name, and the new name `both modified`: your own file against upstream's | Resolve the new name, moving in what you need from the old file, then `git rm` the old file | Take `after updating` at the new name, and `git rm` the old file |
+| Deleted a file | Changed or renamed it | `deleted by us`, upstream's copy in place | `git rm` it | Leave the file |
+| Edited a file, and have your own file at its new name | Renamed it | Old name `deleted by them`, new name `both modified` | Resolve the new name with what you need from the old, then `git rm` the old | Take `after updating` at the new name, `git rm` the old |
 
-A file you edited that upstream renamed gets your edit merged into the new name, with conflict markers only where the two overlap, unless you have a file of your own at the new name (the last row above). A file you deleted that upstream didn't change stays deleted.
-
-A conflict in an element you edited means the edit and upstream's change overlap. If they keep overlapping, move the setting to a values layer, where updates don't merge into it, or [eject](#skip-freeze-eject-roll-back) the element.
+Otherwise your edit to a file upstream renamed is merged into the new name, and a file you deleted that upstream didn't change stays deleted.
 
 !!! tip "Change settings in layers, not in elements"
-    Every setting an element exposes can be set from `values/`. Editing an element's `values.yaml` or converters instead makes it yours to merge on every update.
+    Every setting an element exposes can be set from `values/`, where updates never merge. Editing an element's `values.yaml` or converters makes it yours to merge on every update; if conflicts keep coming back, move the setting to a layer or [eject](#skip-freeze-eject-roll-back) the element.
 
 ## When an update stops
 
 | What happened | The launcher | You |
 |---|---|---|
-| Ctrl-C, or an error mid-scope | Puts the scope back and exits `130` (or `1`). Committed scopes stay | Rerun |
-| The process was killed mid-scope | Leaves `.git/policystack-update`. The next run refuses and prints `git reset -q --hard <sha> && git clean -fdq -- <paths>` | Run that line, then rerun |
-| Branch `policystack/update-<tag>` exists and you aren't on it | Refuses | `git switch` to it and rerun to finish, or `git branch -D` it to start over |
-| A release tag moved upstream | Refuses: tags never move | Ask upstream. Delete the cache directory it names only if the new tag is right |
+| Ctrl-C, or an error mid-scope | Puts the scope back; committed scopes stay | Rerun |
+| The process was killed mid-scope | The next run refuses and prints `git reset -q --hard <sha> && git clean -fdq -- <paths>` | Run that line, then rerun |
+| Branch `policystack/update-<tag>` exists and you aren't on it | Refuses | `git switch` to it and rerun, or `git branch -D` it to start over |
+| A release tag moved upstream | Refuses | Ask upstream. Delete the cache directory it names only if the moved tag is right |
 | A release commit carries a second tag | Refuses: copier would record the other tag | Ask upstream |
 
-Every exit code: [Exit codes](../reference/launcher.md#exit-codes).
-
-## Without the launcher
-
-copier runs from the launcher's environment ([Without the launcher](../reference/launcher.md#without-the-launcher) defines the `copier` function). Commit each update before the next; copier refuses a path with uncommitted changes, and for the framework that path is the whole repository:
-
-```sh
-git switch -c update/v1.1.0
-copier update --defaults --vcs-ref v1.1.0 .
-git add -A && git commit -m "chore(policystack): update framework to v1.1.0"
-copier update --defaults --vcs-ref v1.1.0 stack/odf
-git add -A && git commit -m "chore(policystack): update odf to v1.1.0"
-```
-
-You lose what the launcher adds: required stops, blocked releases, upgrade steps, the plan, tag checks and the undo. copier itself also:
-
-- Takes the newest release without `--vcs-ref`, which takes an element past your framework unless the framework is on the newest. POLICY061 fails it.
-- Deletes a file you edited when upstream deleted it, keeps a file you deleted deleted even when upstream changed it, and drops your edit to a file upstream renamed, all without a conflict or a message. Check the diff for each.
-- Sometimes ends a framework update with `OSError: [Errno 39] Directory not empty: '/tmp/copier._main.new_copy...'` and exit code `1`, after the update is applied. Delete the leftover directory and review as usual. Git's automatic housekeeping writing into copier's temporary clone causes it; prefix the command with `GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=gc.auto GIT_CONFIG_VALUE_0=0 GIT_CONFIG_KEY_1=maintenance.auto GIT_CONFIG_VALUE_1=false` to avoid it.
-- Prints `Make sure Git >= 2.24 is installed to improve updates.` on every update, whatever your Git version. Ignore it.
-
-`copier check-update --quiet <scope>` exits `2` when a newer release exists for that scope.
+Exit codes and state: [Launcher](../reference/launcher.md#exit-codes). Updating with copier alone: [Without the launcher](../reference/launcher.md#without-the-launcher).
 
 ## Reading Render Diff
 
-On an update PR, [Render Diff](../reference/ci.md#render-diff) shows what the merge changes for every cluster pinned to the default branch. A framework update shows changes from `lib/` and `lifecycle/` across elements; an element update, that element only. Tag-pinned clusters show theirs on the PR that [moves their pin](#roll-it-out).
+[Render Diff](../reference/ci.md#render-diff) shows what the merge changes for every cluster on the default branch; tag-pinned clusters show theirs on the PR that [moves their pin](#roll-it-out).
 
 - `removes Policy` names a Policy the update deletes. A rename shows as a removal plus an addition: the Policy is recreated and its compliance history starts over ([Policy names](../reference/compatibility.md#policy-names)).
-- **render failed** means the update breaks that cluster. The error is in the cluster's block. Fix it in the PR.
-- `install/` is rendered for each hub file whose `install/` changes: at its `installRevision`, or the default branch without one. The hub's row shows `install/:` and the objects that change, and `installRevision` when the PR moves it ([Install chart](#install-chart)).
+- **render failed** means the update breaks that cluster. The error is in its block; fix it in the PR.
+- A hub row shows `install/:` and the objects that change, rendered at the hub's `installRevision` (default branch without one), and `installRevision` when the PR moves it ([Install chart](#install-chart)).
 
 ## Roll it out
 
-Clusters pinned to the default branch already run the update. For the rest, tag the merge commit in your repository and move pins cluster by cluster ([Promoting and rolling back](rollout.md#promoting-and-rolling-back)):
+Clusters on the default branch already run the update. For the rest, tag the merge commit in your repository and move pins cluster by cluster ([Promoting and rolling back](rollout.md#promoting-and-rolling-back)):
 
 ```sh
 git switch main && git pull
 git tag v1.5.0 && git push origin v1.5.0
 ```
 
-These are your repository's tags, unrelated to upstream's. POLICY052 reads the framework release from each pinned commit's answers file, not from the tag name.
+These are your repository's tags, unrelated to upstream's: POLICY052 reads the framework release from each pinned commit's answers file, not from the tag name.
 
 ## ACM and GitOps
 
-Before handover, `install/operators` created the Subscriptions with automatic approval on the channel `stack/acm/values.yaml` and `stack/gitops/values.yaml` named at the time. OLM upgrades within that channel; a new channel from an element update does not reach the hub. Hand the operators over, or rerun [Install the operators](../start/install.md#install-the-operators) with the new values.
-
-After handover, the channel is `subscription.channel` of the element's `operatorPolicies` entry. An element update that changes it, or your own layer, moves the hub's Subscription to that channel once the hub's fleet `revision` includes it. Nothing steps through minors for you, and ACM upgrades only from the previous minor. To go from `release-2.15` to `release-2.17`, set `release-2.16` in the hub's layer, wait until `oc get csv -n open-cluster-management` shows the 2.16 CSV `Succeeded`, then set `release-2.17` or take the `acm` update. Pin or hold versions as in [Operator versions](operators.md).
+Before [handover](operators.md#hand-the-operators-to-policystack), the hub's ACM and GitOps Subscriptions follow the channel `install/operators` set, and an element update that changes the channel doesn't reach them. Hand the operators over, or rerun [Install the operators](../start/install.md#install-the-operators) with the new values. After handover they follow the hub's fleet `revision` like any element. ACM upgrades only from the previous minor, so step through minors: [Changing channel](operators.md#changing-channel).
 
 ## Install chart
 
-`install/` holds the pointer, the two ApplicationSets and their supporting objects ([Install chart](../reference/install.md)). On each hub, Application `policystack` syncs it from your repository at the hub file's `installRevision`, or at the default branch without one. So a framework update that changes `install/` reaches every hub without `installRevision` within minutes of the merge, and with it the Applications of every cluster on that hub, whatever `revision` each pins. Render Diff shows the change on the hub's row ([Reading Render Diff](#reading-render-diff)). Nothing is run by hand.
+Application `policystack` syncs `install/` ([Install chart](../reference/install.md)) at the hub file's `installRevision`, or the default branch without one. So an `install/` change reaches every hub without `installRevision` within minutes of the merge, and every cluster on that hub at once, whatever `revision` it pins. Nothing is run by hand.
 
 To roll `install/` out hub by hub, pin it in each hub file to a tag or SHA of your repository:
 
@@ -322,12 +244,12 @@ installRevision: hubs-2026-12  # (1)!
 
 1.  Your repository's tag, not upstream's. The commit must have `install/templates/install.yaml`, or POLICY052 fails the PR.
 
-A hub that pins `installRevision` must also pin the clusters it renders, its own `revision` included. A pin newer than the hub's `installRevision` fails POLICY052, so a cluster that follows the default branch would fail every framework update PR. A canary therefore looks like this: the lab hub and its clusters follow the default branch, and the production hub and its clusters are pinned. After an update merges and the lab hub runs it:
+A hub that pins `installRevision` must pin the clusters it renders too, its own `revision` included, or every framework update PR fails POLICY052. A canary: the lab hub and its clusters follow the default branch, the production hub and its clusters are pinned. Once an update merges and the lab hub runs it:
 
 1.  Tag the merge commit and move the production hub's `installRevision` to it in one PR.
-2.  Check that `oc get applications.argoproj.io policystack -n openshift-gitops` on that hub shows Synced and Healthy, and that its element Applications still render.
-3.  Move its clusters' pins, as in [Roll it out](#roll-it-out).
+2.  Check that `oc get applications.argoproj.io policystack -n openshift-gitops` on that hub shows Synced and Healthy, and its element Applications still render.
+3.  Move its clusters' pins ([Roll it out](#roll-it-out)).
 
-Roll back by moving `installRevision` back, or by reverting. Objects that a newer `install/` added stay on the hub, because Application `policystack` never prunes, and show OutOfSync (requires pruning) until you delete them ([What Argo CD never deletes](../reference/install.md#what-argo-cd-never-deletes)).
+Roll back by moving `installRevision` back, or reverting. Objects a newer `install/` added stay, OutOfSync (requires pruning), until you delete them ([What Argo CD never deletes](../reference/install.md#what-argo-cd-never-deletes)).
 
-Within a major the ApplicationSets only add injected values, so clusters pinned to older revisions keep rendering. The exception is a fleet file's `install`, passed through as written: a key newer than the cluster's `revision` fails that revision's lifecycle schema ([Lifecycle](../reference/compatibility.md#lifecycle)). A policy-library major is checked at render: the chart passes `policystack.libraryMajors`, and a revision built on a library major the hub's chart doesn't list fails its render with a ComparisonError that says to move the pin or move the hub's `installRevision`.
+Older revisions keep rendering within a major, with two exceptions: a fleet `install` key newer than the cluster's `revision` fails that revision's lifecycle schema ([Lifecycle](../reference/compatibility.md#lifecycle)), and a revision on a policy-library major the hub's chart doesn't list in `policystack.libraryMajors` fails with a ComparisonError saying to move the pin or the hub's `installRevision`.

@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/PolicyStack/PolicyStack/tools/validator/internal/checks"
 	"github.com/PolicyStack/PolicyStack/tools/validator/internal/imageset"
 	"github.com/PolicyStack/PolicyStack/tools/validator/internal/reporter"
 	"github.com/PolicyStack/PolicyStack/tools/validator/internal/revision"
@@ -27,6 +26,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "imageset" {
 		os.Exit(printImageSet(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "test" {
+		os.Exit(runTests(os.Args[2:]))
+	}
 	if err := realMain(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(2)
@@ -35,31 +37,23 @@ func main() {
 
 func realMain() error {
 	var (
-		repoRoot      = flag.String("repo-root", ".", "path to repo root")
-		stackDir      = flag.String("stack-dir", "", "override stack/ (default <repo>/stack)")
-		sampleDir     = flag.String("sample-dir", "", "override sample-element/ (default <repo>/tools/sample-element)")
-		lifecycleDir  = flag.String("lifecycle-dir", "", "override lifecycle/, rendered for fleet files that set hub (default <repo>/lifecycle)")
-		valuesDir     = flag.String("values-dir", "", "override values/ (default <repo>/values)")
-		fixturesDir   = flag.String("fixtures-dir", "", "fleet files to render, hubs in its hubs/ (default <repo>/tools/validator/testdata/clusters)")
-		github        = flag.Bool("github", false, "emit GitHub Actions ::error/::warning annotations")
-		severity      = flag.String("severity", "error", "fail threshold: error|warning")
-		skipFlag      = flag.String("skip", "", "comma-separated rule IDs to skip")
-		onlyFlag      = flag.String("only", "", "comma-separated rule IDs to run exclusively")
-		jobs          = flag.Int("jobs", 0, "parallel render workers (default NumCPU)")
-		helmBin       = flag.String("helm-bin", "helm", "helm binary")
-		crdsDir       = flag.String("crds-dir", "", "CRDs POLICY080 validates against (default <repo>/tools/validator/crds)")
-		includeSample = flag.Bool("include-sample-element", false, "validate tools/sample-element/ alongside stack/")
-		extraValues   = flag.String("extra-values", "", "comma-separated values files appended (highest precedence) to every cascade but lifecycle's — useful for supplying baseline `selector` etc.")
-		allOn         = flag.Bool("all-on", false, "turn on every element and every policy, template and operator it ships off, ranked below --extra-values")
-		renderDir     = flag.String("render-dir", "", "write each render to <dir>/<fleet file path without .yaml>/<chart>.yaml, a failed one as # comments, for diffing two trees")
-		baseBranch    = flag.String("base-branch", os.Getenv("GITHUB_BASE_REF"), "branch HEAD lands on; POLICY052 resolves a revision naming it to HEAD")
-		defaultBranch = flag.String("default-branch", os.Getenv("DEFAULT_BRANCH"), "branch Argo CD reads fleet files from (default --base-branch); POLICY053 validates the pins that differ from it")
-		element       = flag.String("element", "", "check and render only this chart; repo-wide rules still read every element but report only this one")
-		cluster       = flag.String("cluster", "", "render only the fleet file of this name")
-		evaluate      = flag.Bool("evaluate", false, "with --render-dir, also write <chart>.evaluated.yaml beside each render: the objects ACM applies, templates resolved on an empty cluster or on --objects")
-		expect        = flag.String("expect", "", "an element test case directory (expected.yaml, absent.yaml) POLICY084 compares the render with")
-		objects       = flag.String("objects", "", "a .yaml file or directory of objects the managed cluster holds for POLICY081 and --evaluate, a kind: List included")
-		verbose       = flag.Bool("v", false, "verbose logging")
+		repoRoot    = flag.String("repo-root", ".", "path to repo root")
+		valuesDir   = flag.String("values-dir", "", "override values/ (default <repo>/values)")
+		fixturesDir = flag.String("fixtures-dir", "", "fleet files to render, hubs in its hubs/ (default <repo>/tools/validator/testdata/clusters, with tools/sample-element)")
+		github      = flag.Bool("github", false, "emit GitHub Actions ::error/::warning annotations")
+		severity    = flag.String("severity", "error", "fail threshold: error|warning")
+		skipFlag    = flag.String("skip", "", "comma-separated rule IDs to skip")
+		onlyFlag    = flag.String("only", "", "comma-separated rule IDs to run exclusively")
+		extraValues = flag.String("extra-values", "", "comma-separated values files appended (highest precedence) to every cascade but lifecycle's")
+		enable      = flag.String("enable", "", "comma-separated elements to turn on, ranked below --extra-values")
+		allOn       = flag.Bool("all-on", false, "turn on every element and every policy, template and operator it ships off, ranked below --enable")
+		renderDir   = flag.String("render-dir", "", "write each render to <dir>/<fleet file path without .yaml>/<chart>.yaml, a failed one as # comments, for diffing two trees")
+		baseBranch  = flag.String("base-branch", os.Getenv("GITHUB_BASE_REF"), "branch HEAD lands on; POLICY052 resolves a revision naming it to HEAD")
+		element     = flag.String("element", "", "check and render only this chart; repo-wide rules still read every element but report only this one")
+		cluster     = flag.String("cluster", "", "render only the fleet file of this name")
+		evaluate    = flag.Bool("evaluate", false, "with --render-dir, also write <chart>.evaluated.yaml beside each render: the objects ACM applies, templates resolved on an empty cluster or on --objects")
+		objects     = flag.String("objects", "", "a .yaml file or directory of objects the managed cluster holds for POLICY081 and --evaluate, a kind: List included")
+		verbose     = flag.Bool("v", false, "verbose logging")
 	)
 	flag.Parse()
 
@@ -67,31 +61,13 @@ func realMain() error {
 	if err != nil {
 		return err
 	}
-	defaults := struct{ stack, sample, lifecycle, values, fixtures, crds string }{
-		stack:     filepath.Join(root, "stack"),
-		sample:    filepath.Join(root, "tools", "sample-element"),
-		lifecycle: filepath.Join(root, "lifecycle"),
-		values:    filepath.Join(root, "values"),
-		fixtures:  filepath.Join(root, "tools/validator/testdata/clusters"),
-		crds:      filepath.Join(root, "tools/validator/crds"),
-	}
-	if *stackDir == "" {
-		*stackDir = defaults.stack
-	}
-	if *sampleDir == "" {
-		*sampleDir = defaults.sample
-	}
-	if *lifecycleDir == "" {
-		*lifecycleDir = defaults.lifecycle
-	}
+	// A fixture run checks tools/sample-element too.
+	includeSample := *fixturesDir == ""
 	if *valuesDir == "" {
-		*valuesDir = defaults.values
+		*valuesDir = filepath.Join(root, "values")
 	}
 	if *fixturesDir == "" {
-		*fixturesDir = defaults.fixtures
-	}
-	if *crdsDir == "" {
-		*crdsDir = defaults.crds
+		*fixturesDir = filepath.Join(root, "tools/validator/testdata/clusters")
 	}
 
 	level := slog.LevelInfo
@@ -107,38 +83,29 @@ func realMain() error {
 	if err != nil {
 		return err
 	}
-	if *expect != "" {
-		if *element == "" {
-			return fmt.Errorf("--expect needs --element")
-		}
-		if *expect, err = filepath.Abs(*expect); err != nil {
-			return err
-		}
-	}
 
 	opts := run.Options{
 		RepoRoot:      root,
-		StackDir:      *stackDir,
-		SampleDir:     *sampleDir,
-		LifecycleDir:  *lifecycleDir,
+		StackDir:      filepath.Join(root, "stack"),
+		SampleDir:     filepath.Join(root, "tools/sample-element"),
+		LifecycleDir:  filepath.Join(root, "lifecycle"),
 		ValuesDir:     *valuesDir,
 		FixturesDir:   *fixturesDir,
-		HelmBin:       *helmBin,
-		CRDsDir:       *crdsDir,
+		HelmBin:       "helm",
+		CRDsDir:       filepath.Join(root, "tools/validator/crds"),
 		ExtraValues:   extras,
+		Enable:        splitCSV(*enable),
 		AllOn:         *allOn,
 		RenderDir:     *renderDir,
 		BaseBranch:    *baseBranch,
-		DefaultBranch: *defaultBranch,
+		DefaultBranch: os.Getenv("DEFAULT_BRANCH"),
 		Element:       *element,
 		Cluster:       *cluster,
 		Evaluate:      *evaluate,
 		Objects:       *objects,
-		Expect:        *expect,
 		Skip:          splitCSV(*skipFlag),
 		Only:          splitCSV(*onlyFlag),
-		IncludeSample: *includeSample,
-		Jobs:          *jobs,
+		IncludeSample: includeSample,
 		Logger:        logger,
 	}
 
@@ -192,8 +159,7 @@ func printImageSet(args []string) int {
 	fs := flag.NewFlagSet("imageset", flag.ContinueOnError)
 	repoRoot := fs.String("repo-root", ".", "path to repo root")
 	fleetDir := fs.String("fleet-dir", "", "fleet files, hubs in its hubs/ (default <repo>/fleet)")
-	extraValues := fs.String("extra-values", "", "comma-separated values files appended to every cascade (default <repo>/tools/validator/testdata/baseline.yaml, which supplies `selector`)")
-	helmBin := fs.String("helm-bin", "helm", "helm binary")
+	extraValues := fs.String("extra-values", "", "comma-separated values files appended to every cascade")
 	var packages []imageset.Package
 	fs.Func("package", "`name[:channel]` to mirror from redhat-operators that no element subscribes to; repeatable", func(s string) error {
 		p, err := imageset.ParsePackage(s)
@@ -215,9 +181,6 @@ func printImageSet(args []string) int {
 	if *fleetDir == "" {
 		*fleetDir = filepath.Join(root, "fleet")
 	}
-	if *extraValues == "" {
-		*extraValues = filepath.Join(root, "tools/validator/testdata/baseline.yaml")
-	}
 	extras, err := absPaths(splitCSV(*extraValues))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
@@ -229,7 +192,7 @@ func printImageSet(args []string) int {
 		LifecycleDir: filepath.Join(root, "lifecycle"),
 		ValuesDir:    filepath.Join(root, "values"),
 		FixturesDir:  *fleetDir,
-		HelmBin:      *helmBin,
+		HelmBin:      "helm",
 		ExtraValues:  extras,
 		Logger:       slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
 	}, fs.Args(), packages, os.Stderr)
@@ -275,5 +238,3 @@ func absPaths(paths []string) ([]string, error) {
 	}
 	return out, nil
 }
-
-var _ = checks.Finding{}

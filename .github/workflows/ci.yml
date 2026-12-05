@@ -32,10 +32,10 @@ jobs:
           # The secret scan reads the PR's commits.
           fetch-depth: 0
 
-      # The hooks' tools only, not Go, Helm, golangci-lint or uv.
+      # The hooks' tools only, not Go or Helm. uv runs the README generator.
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          install_args: python prek aqua:rhysd/actionlint zizmor gitleaks shellcheck ruff lychee
+          install_args: python uv prek aqua:rhysd/actionlint zizmor gitleaks shellcheck ruff
 
       # Hooks in .pre-commit-config.yaml. A hook that rewrites a file fails and prints the diff.
       - run: prek run --all-files --show-diff-on-failure

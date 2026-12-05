@@ -1,0 +1,190 @@
+# Scale and resize the workers on AWS, and report readiness.
+- name: scale
+  values:
+    stack:
+      workerNodes:
+        config:
+          replicas: 2
+          instanceType: m6i.2xlarge
+        policies:
+          machines:
+            enabled: true
+          ready:
+            enabled: true
+  # An AWS cluster: two installer worker MachineSets, an infra MachineSet and an ODF storage one.
+  cluster:
+    - apiVersion: config.openshift.io/v1
+      kind: Infrastructure
+      metadata:
+        name: cluster
+      status:
+        infrastructureName: c1-x7k2p
+        platformStatus:
+          type: AWS
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c1-x7k2p-worker-us-east-1a
+        namespace: openshift-machine-api
+      spec:
+        replicas: 1
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c1-x7k2p-worker-us-east-1b
+        namespace: openshift-machine-api
+      spec:
+        replicas: 1
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c1-x7k2p-infra-us-east-1a
+        namespace: openshift-machine-api
+      spec:
+        replicas: 3
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c1-x7k2p-storage-us-east-1a
+        namespace: openshift-machine-api
+      spec:
+        replicas: 3
+  # Each installer worker MachineSet gets the replicas and instance type, and ready waits for that
+  # many ready replicas on it.
+  expected:
+    - template: machines-scale
+      objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-worker-us-east-1a
+          namespace: openshift-machine-api
+        spec:
+          replicas: 2
+          template:
+            spec:
+              providerSpec:
+                value:
+                  instanceType: m6i.2xlarge
+    - template: machines-scale
+      objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-worker-us-east-1b
+          namespace: openshift-machine-api
+        spec:
+          replicas: 2
+          template:
+            spec:
+              providerSpec:
+                value:
+                  instanceType: m6i.2xlarge
+    - template: ready-worker-replicas
+      objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-worker-us-east-1a
+          namespace: openshift-machine-api
+        status:
+          readyReplicas: 2
+    - template: ready-worker-replicas
+      objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-worker-us-east-1b
+          namespace: openshift-machine-api
+        status:
+          readyReplicas: 2
+  # Infra and storage MachineSets are neither scaled nor reported on.
+  absent:
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-infra-us-east-1a
+          namespace: openshift-machine-api
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-storage-us-east-1a
+          namespace: openshift-machine-api
+
+# Resize the vSphere workers without setting replicas, and report readiness.
+- name: vsphere-resize-keep-count
+  values:
+    stack:
+      workerNodes:
+        config:
+          numCPUs: 8
+          numCoresPerSocket: 4
+          memoryMiB: 32768
+        policies:
+          machines:
+            enabled: true
+          ready:
+            enabled: true
+  # A vSphere cluster with two failure domains: installer worker MachineSets with 3 and 0 replicas.
+  cluster:
+    - apiVersion: config.openshift.io/v1
+      kind: Infrastructure
+      metadata:
+        name: cluster
+      status:
+        infrastructureName: c2-9fq4z
+        platformStatus:
+          type: VSphere
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c2-9fq4z-worker-0
+        namespace: openshift-machine-api
+      spec:
+        replicas: 3
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c2-9fq4z-worker-1
+        namespace: openshift-machine-api
+      spec:
+        replicas: 0
+  # The vSphere sizing keys land in the worker MachineSet's provider spec.
+  expected:
+    - template: machines-scale
+      objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c2-9fq4z-worker-0
+          namespace: openshift-machine-api
+        spec:
+          deletePolicy: Oldest
+          template:
+            spec:
+              providerSpec:
+                value:
+                  numCPUs: 8
+                  numCoresPerSocket: 4
+                  memoryMiB: 32768
+    # With replicas empty, ready waits for each MachineSet's own spec.replicas, 0 included.
+    - template: ready-worker-replicas
+      objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c2-9fq4z-worker-0
+          namespace: openshift-machine-api
+        status:
+          readyReplicas: 3
+    - template: ready-worker-replicas
+      objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c2-9fq4z-worker-1
+          namespace: openshift-machine-api
+        status:
+          readyReplicas: 0

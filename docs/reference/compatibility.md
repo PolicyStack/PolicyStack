@@ -18,8 +18,8 @@ number it carries and what upstream promises about it.
 | Preview element | Every other upstream element, `policystk.io/stability: preview` | Same | A framework minor MAY change values keys, Policy names or output, except the Policy names in [Public API](#public-api) item 10. The release notes say how. |
 | Yours | `fleet/`, `values/`, `.github/CODEOWNERS`, `README.md`, `.gitleaksignore`, and every element you modified, ejected or wrote | Yours | None. Upstream never writes these after the first copy, with one exception: `mise run update` applies upstream's [upgrade steps](launcher.md#upgrade-steps) to `values/` and `fleet/`, as a separate commit on the update branch that you review before merging. |
 
-An element counts as unmodified while its files equal the tag in its answers file. Its `schemas/` and
-`tests/` directories don't count: only the validator reads them, so they never change what reaches a
+An element counts as unmodified while its files equal the tag in its answers file. Its `schemas/`
+directory and `tests.yaml` don't count: only the validator reads them, so they never change what reaches a
 cluster, and you can edit them without losing support. `mise run update` still lists those edits
 under `you modified` and merges them like any other file. Once you edit any other file of an element,
 it is yours: updates still arrive, and your edits are merged with them
@@ -30,11 +30,11 @@ if the problem reproduces on the unmodified element. To compare:
 mise x -- uv run --project tools/policystack copier copy -d element=odf \
   --vcs-ref "$(sed -n 's/^_commit: //p' stack/odf/.copier-answers.yml)" \
   https://github.com/PolicyStack/PolicyStack.git /tmp/odf
-diff -r -x .copier-answers.yml -x charts -x Chart.lock -x schemas -x tests /tmp/odf stack/odf # (1)!
+diff -r -x .copier-answers.yml -x charts -x Chart.lock -x schemas -x tests.yaml /tmp/odf stack/odf # (1)!
 ```
 
 1.  `charts/` and `Chart.lock` are what `helm dependency update` writes, gitignored. `schemas/`
-    and `tests/` are skipped because they don't make an element modified (above).
+    and `tests.yaml` are skipped because they don't make an element modified (above).
 
 The tiers and paths in your repository: [The repository](../concepts/overview.md#the-repository).
 
@@ -71,8 +71,9 @@ the next major.
 
     - `schemas/`: one `apiextensions.k8s.io/v1` CustomResourceDefinition per `.yaml` file,
       declaring a kind the element looks up ([Schemas](../develop/elements.md#schemas)).
-    - `tests/<case>/`: the files `values.yaml`, `cluster.yaml`, `expected.yaml` and `absent.yaml`,
-      their keys (`template` included) and how entries match ([Tests](../develop/elements.md#tests)).
+    - `tests.yaml`: a list of cases, the case keys `name`, `values`, `cluster`, `expected` and
+      `absent`, the entry keys `objectDefinition`, `complianceType` and `template`, and how entries
+      match ([Tests](../develop/elements.md#tests)).
 7.  **Rendered names.** Applications `<element>-<cluster>` and `lifecycle-<cluster>`, Policies
     `<policy>-<release>`, ConfigurationPolicies `<policy>-<template>`, the `install-<operator>`
     templates, Placements, PlacementBindings and PolicySets, the `pstack` namespace, and the
@@ -323,11 +324,11 @@ a minor once its build, upgrade, scale and destroy paths have been checked on li
 | The library version moves with every library change | `ct lint --check-version-increment` in upstream CI. It checks that `version` rose, not by how much: the `lib/tests` snapshot diff and review decide patch, minor or major |
 | Fleet pins stay inside the skew window | POLICY052 reads `/.copier-answers.yml` at each `revision` and at each hub's `installRevision` (HEAD without one): a pin newer than the install of a hub that renders it, or more than one major older, fails. Yours to check: that an N-1 pin is the latest N-1 release |
 | A hub's install revision is usable | POLICY050: `installRevision` only in hub files, as a non-empty string. POLICY052: it resolves, and its commit has `install/templates/install.yaml` |
-| The pointer can't delete or skip PolicyStack | POLICY071: the pointer keeps `preserveResourcesOnDeletion` and a generator on `fleet/hubs/<hubName>.yaml` at HEAD of `gitRepo`; its Application, evaluated for each hub file, is `policystack` with path `install`, `targetRevision` the `installRevision` or HEAD, repoURL `gitRepo`, release `policystack`, self-heal on, prune off, no finalizer, no server-side apply, a positive `retry.limit` and `valuesObject` of `gitRepo` and `hubName` only; ApplicationSets `policystack` and `policystack-lifecycle` exist and generate the Application names and injected values the validator renders; every `install/` object has `Prune=false,Delete=false`; the backup label |
+| `policystack-install` can't delete or skip PolicyStack | POLICY071: `policystack-install` keeps `preserveResourcesOnDeletion` and a generator on `fleet/hubs/<hubName>.yaml` at HEAD of `gitRepo`; its Application, evaluated for each hub file, is `policystack` with path `install`, `targetRevision` the `installRevision` or HEAD, repoURL `gitRepo`, release `policystack`, self-heal on, prune off, no finalizer, no server-side apply, a positive `retry.limit` and `valuesObject` of `gitRepo` and `hubName` only; ApplicationSets `policystack` and `policystack-lifecycle` exist and generate the Application names and injected values the validator renders; every `install/` object has `Prune=false,Delete=false`; the backup label |
 | A hub never renders a library major it wasn't built for | The install chart injects `policystack.libraryMajors`; policy-library fails the render when its own major isn't listed |
 | Answers files say what was copied | POLICY061: every `_commit` is a `vX.Y.Z` tag, each element's names its own directory, and no element's is newer than the root's or on another major |
 | Stability is `stable` or `preview` | `tools/doc-generator.py`, run by the `element-readmes` hook, fails on any other value. It skips elements with a `.copier-answers.yml`, so in your repository it checks only elements you wrote or ejected |
-| A breaking change gets a major | For a stable element, upstream's [Stable](ci.md#stable) check compares it with the merge base and holds the PR until a maintainer signs off; a break merges with `!`. It sees renders of upstream's test values only: converter branches no fixture reaches, narrowed value lists and what a change leaves on live clusters are review only. Everything else is review only: the PR author marks it with `!`, a reviewer checks it, and release-please bumps the major. Upstream has no fleet files, so Render Diff shows the change only in your repository: on the update PR for clusters pinned to the default branch, and on the PR that moves a tag pin |
+| A breaking change gets a major | For a stable element, upstream's [Stable](../contributing.md#stable) check compares it with the merge base and holds the PR until a maintainer signs off; a break merges with `!`. It sees renders of upstream's test values only: converter branches no fixture reaches, narrowed value lists and what a change leaves on live clusters are review only. Everything else is review only: the PR author marks it with `!`, a reviewer checks it, and release-please bumps the major. Upstream has no fleet files, so Render Diff shows the change only in your repository: on the update PR for clusters pinned to the default branch, and on the PR that moves a tag pin |
 | Deprecation windows | Review only. POLICY039 warns on a deprecated key, but doesn't check the version its comment names |
 | A new error ships as a warning first | Review only |
 | A preview break says `breaking:` | Review only. `pr-title` accepts any subject |

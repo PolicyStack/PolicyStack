@@ -92,7 +92,8 @@ stack:
       standards:
         - NIST SP 800-53
 
-    # The element is hub-only: enable it and its optional policies in values/acm/*.yaml.
+    # The element is hub-only: enable it and its optional policies in
+    # values/clusters/<hubName>.yaml.
     policies:
       install:
         description: "Install and manage the ACM operator"

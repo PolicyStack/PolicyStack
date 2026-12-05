@@ -1,25 +1,24 @@
-# Every tool version lives here; Go libraries live in tools/validator/go.mod. CI installs these with
-# mise-action, contributors with `mise install` (docs/contributing.md).
+# Every tool version lives here, or in mise.upstream.toml for tools only upstream's own checks use;
+# Go libraries live in tools/validator/go.mod. CI installs these with mise-action, contributors with
+# `mise install` (docs/contributing.md).
 [tools]
 go = "1.27.4"
 # The Helm that OpenShift GitOps 1.18 (Argo CD 3.1.6), the supported floor, renders with. Moves only
 # with the floor, so upstream's Renovate leaves it alone.
 helm = "3.18.4"
-# helm-unittest as a standalone binary, so no Helm plugin install is needed: `untt <chart>`.
-"github:helm-unittest/helm-unittest" = { version = "1.2.1", rename_exe = "untt" }
-# 3.14 runs tools/policystack: copier 9.19.1 supports Python 3.14 at most.
-python = ["3.15.2", "3.14.10"]
-# Runs tools/policystack (mise run ps), whose uv.lock pins copier. uv_build in its pyproject.toml
-# tracks this pin.
+# Runs tools/policystack, tools/doc-generator.py and the docs build: copier 9.19.1 supports Python
+# 3.14 at most.
+python = "3.14.10"
+# Runs tools/policystack (mise run ps), whose uv.lock pins copier, and tools/doc-generator.py. uv_build
+# in tools/policystack/pyproject.toml tracks this pin, and the launcher's first-run command
+# (docs/start/install.md, README.md) names its minor and Python's.
 uv = "0.13.9"
 prek = "0.5.11"
-golangci-lint = "2.15.0"
 "aqua:rhysd/actionlint" = "1.7.12"
 shellcheck = "0.11.0"
 zizmor = "1.33.1"
 gitleaks = "8.30.1"
 ruff = "0.17.6"
-lychee = "0.24.2"
 
 [tasks.ps]
 description = "Install, add or update PolicyStack: mise run ps -- --help"

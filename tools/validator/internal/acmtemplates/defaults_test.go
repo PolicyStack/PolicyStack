@@ -14,7 +14,7 @@ import (
 	"github.com/PolicyStack/PolicyStack/tools/validator/internal/testenv"
 )
 
-// quayOn is the baseline and Quay turned on, with nothing else set.
+// quayOn is the selector and Quay turned on, with nothing else set.
 func quayOn(t *testing.T, extra string) []string {
 	t.Helper()
 	files := valuesFile(t, "stack: {quay: {enabled: true"+extra+"}}\n")

@@ -105,7 +105,7 @@ stack:
         - NIST SP 800-53
 
     # `central` and `secured` pick the ACS role this cluster plays. Turn `central` on
-    # in values/acm/*.yaml and `secured` on wherever ACS agents should run.
+    # in values/clusters/<hubName>.yaml and `secured` on wherever ACS agents should run.
     policies:
       install:
         description: "Install and manage the ACS operator"

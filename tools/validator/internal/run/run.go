@@ -42,15 +42,17 @@ type Options struct {
 	// CRDsDir holds the CRDs POLICY080 validates against. Empty disables POLICY080.
 	CRDsDir string
 	// ExtraValues are absolute paths appended to every (element, fixture)
-	// cascade but the lifecycle chart's, at highest precedence. Used to supply
-	// baseline values such as `selector` when fixture names have no file in
-	// values/clusters/.
+	// cascade but the lifecycle chart's, at highest precedence.
 	ExtraValues []string
 	// AllOn ranks the all-on profile (chart.AllOn) of the stack/ elements, and tools/sample-element
-	// when IncludeSample is set, below ExtraValues.
-	AllOn         bool
-	Skip          []string
-	Only          []string
+	// when it is loaded, below Enable and ExtraValues.
+	AllOn bool
+	// Enable names elements turned on, by chart name, ranked below ExtraValues.
+	Enable []string
+	Skip   []string
+	Only   []string
+	// IncludeSample checks SampleDir with the stack/ elements. Without it, SampleDir is loaded only
+	// when Element or Enable names it.
 	IncludeSample bool
 	Jobs          int
 	Logger        *slog.Logger
@@ -73,8 +75,8 @@ type Options struct {
 	// Objects is a .yaml file or a directory of them holding the objects the managed cluster holds
 	// for POLICY081 and Evaluate, besides each element's schemas/.
 	Objects string
-	// Expect is an element test case directory POLICY084 compares the render with.
-	Expect string
+	// Case is an element test case the render is compared with (checks.TestCase.Compare).
+	Case *checks.TestCase
 }
 
 // Result aggregates the run output.
@@ -105,16 +107,13 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("load elements: %w", err)
 	}
+	if !opts.IncludeSample && opts.SampleDir != "" {
+		if el, err := chart.Load(opts.SampleDir, ns); err == nil && (el.ChartName == opts.Element || slices.Contains(opts.Enable, el.ChartName)) {
+			elements = append(elements, el)
+		}
+	}
 	if len(elements) == 0 {
 		opts.Logger.Warn("no elements found", "stack-dir", opts.StackDir)
-	}
-	if opts.AllOn {
-		file, err := writeAllOn(elements)
-		if err != nil {
-			return Result{}, fmt.Errorf("all-on profile: %w", err)
-		}
-		defer func() { _ = os.Remove(file) }()
-		opts.ExtraValues = append([]string{file}, opts.ExtraValues...)
 	}
 	// Absence is decided by Chart.yaml alone: Helm and Argo CD render a chart without values.yaml,
 	// so a missing values.yaml must fail the load rather than skip the chart.
@@ -127,6 +126,32 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	}
 	// The chart and repo phases check each lifecycle component like any element.
 	all := append(slices.Clip(elements), lifecycle...)
+	// The all-on profile, then the elements Enable names, rank below ExtraValues.
+	var generated [][]byte
+	if opts.AllOn {
+		data, err := chart.AllOn(elements)
+		if err != nil {
+			return Result{}, fmt.Errorf("all-on profile: %w", err)
+		}
+		generated = append(generated, data)
+	}
+	if len(opts.Enable) > 0 {
+		data, err := enable(all, opts.Enable)
+		if err != nil {
+			return Result{}, err
+		}
+		generated = append(generated, data)
+	}
+	var files []string
+	for _, data := range generated {
+		file, err := writeTemp(data)
+		defer func() { _ = os.Remove(file) }()
+		if err != nil {
+			return Result{}, err
+		}
+		files = append(files, file)
+	}
+	opts.ExtraValues = append(files, opts.ExtraValues...)
 	selected := all
 	if opts.Element != "" {
 		named := func(el *chart.Element) bool { return el.ChartName != opts.Element }
@@ -199,19 +224,11 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		}
 	}
 
-	// A 3.x chart is only rendered and reported by POLICY031: every other check reads the 4.0 model.
-	v3 := map[string]bool{}
-	for _, el := range all {
-		if el.Values != nil && el.Values.Component != nil && el.Values.Component.V3 {
-			v3[el.ChartName] = true
-		}
-	}
-
 	// Phase 1: chart-wide checks (per element).
 	for _, el := range selected {
 		c := checks.Context{Element: el, Logger: opts.Logger}
 		for _, ck := range enabled {
-			if ck.Phase() != checks.PhaseChart || v3[el.ChartName] && ck.ID() != "POLICY031" {
+			if ck.Phase() != checks.PhaseChart {
 				continue
 			}
 			addFindings(ck.Run(c))
@@ -220,18 +237,15 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 
 	// Phase 2: per-cluster checks. One helm template per (element, fixture), run in parallel.
 	pairs := buildPairs(elements, lifecycle, renderFor)
+	selectors, err := os.MkdirTemp("", "selectors-")
+	if err != nil {
+		return Result{}, err
+	}
+	defer func() { _ = os.RemoveAll(selectors) }()
+	if err := writeSelectors(selectors, pairs); err != nil {
+		return Result{}, err
+	}
 
-	// Rendered parent policy names per (namespace, cluster), for cross-element POLICY002.
-	type clusterKey struct {
-		policyNs    string
-		clusterName string
-	}
-	type rendered struct {
-		element string
-		path    string // values.yaml path for source line lookups
-		name    string
-	}
-	dupAccum := map[clusterKey][]rendered{}
 	// The dependencies of the Policies some fleet file's render holds, per chart, for POLICY011.
 	renderedDeps := map[string]map[string]map[string]bool{}
 	// Per fleet file, the Policies every element renders and their dependencies, for POLICY011. Keyed
@@ -243,7 +257,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		failed   bool
 	}
 	clusterRenders := map[string]*clusterRender{}
-	var dupMu sync.Mutex
+	var depMu sync.Mutex
 
 	sem := make(chan struct{}, opts.Jobs)
 	var wg sync.WaitGroup
@@ -253,7 +267,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 			defer func() { <-sem }()
 			c, renderFinding := perCluster(ctx, opts, runner, p)
 			// Resolved once, for POLICY081 and the evaluated file.
-			if renderFinding == nil && (opts.Evaluate || (!skipped("POLICY081", opts) || opts.Expect != "" && !skipped("POLICY084", opts)) && !v3[p.el.ChartName]) {
+			if renderFinding == nil && (opts.Evaluate || !skipped("POLICY081", opts) || opts.Case != nil) {
 				objs, failures, err := acmtemplates.ResolveWithObjects(c.Rendered, p.cl.Name, schemas[p.el.Dir], objects)
 				c.Evaluation = &checks.Evaluation{Objects: objs, Failures: failures, Err: err}
 			}
@@ -275,7 +289,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 				addFindings([]checks.Finding{*renderFinding})
 			}
 			for _, ck := range enabled {
-				if ck.Phase() != checks.PhaseCluster || v3[p.el.ChartName] {
+				if ck.Phase() != checks.PhaseCluster {
 					continue
 				}
 				fs := ck.Run(c)
@@ -286,15 +300,15 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 				}
 				addFindings(fs)
 			}
-			// Record parent policy names for cross-element POLICY002, and rendered Policies for POLICY011.
+			if opts.Case != nil {
+				addFindings(opts.Case.Compare(c))
+			}
+			// Record rendered Policies for POLICY011.
 			if c.Element != nil && c.Element.Values != nil && c.Element.Values.Component != nil {
-				ns := c.Element.Values.PolicyNamespace
 				rel := c.Cluster.ReleaseName
-				key := clusterKey{policyNs: ns, clusterName: c.Cluster.ClusterName}
-				comp := c.Element.Values.Component
 				keys := checks.PolicyKeys(c)
 				deps := checks.PolicyDependencies(c)
-				dupMu.Lock()
+				depMu.Lock()
 				byPolicy := renderedDeps[c.Element.ChartName]
 				if byPolicy == nil {
 					byPolicy = map[string]map[string]bool{}
@@ -306,9 +320,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 					clusterRenders[p.cl.SourceFile] = cr
 				}
 				cr.failed = cr.failed || renderFinding != nil
-				if !v3[c.Element.ChartName] {
-					cr.deps = append(cr.deps, deps...)
-				}
+				cr.deps = append(cr.deps, deps...)
 				for _, k := range keys {
 					if byPolicy[k] == nil {
 						byPolicy[k] = map[string]bool{}
@@ -318,17 +330,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 				for _, d := range deps {
 					byPolicy[d.Policy][strings.TrimSuffix(d.Target, "-"+c.Cluster.ClusterName)] = true
 				}
-				for _, pol := range comp.Policies {
-					if pol.Name == "" {
-						continue
-					}
-					dupAccum[key] = append(dupAccum[key], rendered{
-						element: c.Element.ChartName,
-						path:    c.Element.ValuesFile,
-						name:    fmt.Sprintf("%s-%s", pol.Name, rel),
-					})
-				}
-				dupMu.Unlock()
+				depMu.Unlock()
 			}
 		})
 	}
@@ -339,27 +341,6 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	for _, ck := range enabled {
 		if s, ok := ck.(*checks.CRDSchemaCheck); ok && s.CRDs != nil {
 			opts.Logger.Info("POLICY080 schema check", "validated", s.Validated())
-		}
-	}
-
-	// Cross-element POLICY002.
-	if !skipped("POLICY002", opts) {
-		for key, list := range dupAccum {
-			seen := map[string]rendered{}
-			for _, r := range list {
-				if prior, ok := seen[r.name]; ok && prior.element != r.element {
-					addFindings([]checks.Finding{{
-						RuleID:   "POLICY002",
-						Severity: checks.SevError,
-						Element:  r.element,
-						Cluster:  key.clusterName,
-						Message: fmt.Sprintf("rendered policy name %q in namespace %q collides across elements (also in %s)",
-							r.name, key.policyNs, prior.element),
-						File: r.path,
-					}})
-				}
-				seen[r.name] = r
-			}
 		}
 	}
 
@@ -391,7 +372,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 			continue
 		}
 		fs := slices.DeleteFunc(ck.Run(repoCtx), func(f checks.Finding) bool {
-			return v3[f.Element] || opts.Element != "" && f.Element != opts.Element
+			return opts.Element != "" && f.Element != opts.Element
 		})
 		addFindings(fs)
 	}
@@ -407,13 +388,25 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	return res, nil
 }
 
-// writeAllOn writes the all-on profile of elements to a temporary file and returns its path.
-func writeAllOn(elements []*chart.Element) (string, error) {
-	data, err := chart.AllOn(elements)
-	if err != nil {
-		return "", err
+// enable returns a values file turning on the charts named: stack.<key>.enabled. The lifecycle
+// chart is accepted and left out, since ExtraValues never reach it.
+func enable(charts []*chart.Element, names []string) ([]byte, error) {
+	stack := map[string]any{}
+	for _, name := range names {
+		i := slices.IndexFunc(charts, func(el *chart.Element) bool { return el.ChartName == name && el.StackKey != "" })
+		if i < 0 {
+			return nil, fmt.Errorf("--enable %s: no such element", name)
+		}
+		if charts[i].Engines == nil {
+			stack[charts[i].StackKey] = map[string]any{"enabled": true}
+		}
 	}
-	f, err := os.CreateTemp("", "all-on-*.yaml")
+	return yaml.Marshal(map[string]any{"stack": stack})
+}
+
+// writeTemp writes data to a temporary values file and returns its path.
+func writeTemp(data []byte) (string, error) {
+	f, err := os.CreateTemp("", "values-*.yaml")
 	if err != nil {
 		return "", err
 	}
@@ -462,6 +455,9 @@ type pair struct {
 	// engines are the lifecycle chart's components; perCluster checks the one install.engine
 	// selects. Empty for an element.
 	engines []*chart.Element
+	// selector is the values file holding the selector the Day-2 ApplicationSet passes in
+	// valuesObject, ranked above the cascade. Empty for lifecycle, which ships its own.
+	selector string
 }
 
 // buildPairs pairs every element with every fleet file, and lifecycle, when non-empty, with the
@@ -497,7 +493,11 @@ func perCluster(ctx context.Context, opts Options, runner *render.Runner, p pair
 	if err := runner.EnsureDeps(ctx, el.Dir); err != nil {
 		return c, depsFinding(el, err)
 	}
-	tr := runner.Template(ctx, el.Dir, res.ReleaseName, res.ValueFiles, setString(p))
+	files := res.ValueFiles
+	if p.selector != "" {
+		files = append(slices.Clip(files), p.selector)
+	}
+	tr := runner.Template(ctx, el.Dir, res.ReleaseName, files, setString(p))
 	if tr.Err != nil && !errors.Is(tr.Err, context.Canceled) {
 		return c, renderErrorFinding(el, &res, tr)
 	}
@@ -507,8 +507,8 @@ func perCluster(ctx context.Context, opts Options, runner *render.Runner, p pair
 }
 
 // valueFiles appends to the cascade what ranks above it: the fleet file for a lifecycle pair, in
-// place of the ApplicationSet's valuesObject, or ExtraValues for an element. The lifecycle chart
-// ships its own selector, which ExtraValues' baseline would replace.
+// place of the ApplicationSet's valuesObject, or ExtraValues for an element. ExtraValues never
+// reach the lifecycle chart.
 func valueFiles(cascadeFiles []string, opts Options, p pair) []string {
 	if p.fleetValues {
 		return append(cascadeFiles, p.cl.SourceFile)
@@ -541,6 +541,27 @@ func selectEngine(engines []*chart.Element, files []string) *chart.Element {
 		}
 	}
 	return engines[0]
+}
+
+// writeSelectors writes into dir, and sets on each element pair, the selector the Day-2 ApplicationSet
+// passes in valuesObject: name In <cluster>, local-cluster for a hub file, as appset.yaml writes it. A
+// values file rather than --set-string, so it replaces a matchExpressions list as Argo CD does.
+func writeSelectors(dir string, pairs []pair) error {
+	for i, p := range pairs {
+		if p.fleetValues {
+			continue
+		}
+		name := p.cl.Name
+		if p.cl.IsHub {
+			name = "local-cluster"
+		}
+		pairs[i].selector = filepath.Join(dir, name+".yaml")
+		data := fmt.Appendf(nil, "selector:\n  matchExpressions:\n    name: {key: name, operator: In, values: [%q]}\n", name)
+		if err := os.WriteFile(pairs[i].selector, data, 0o600); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // setString stands in for the version and channel the Day-2 ApplicationSet passes in valuesObject
@@ -696,8 +717,6 @@ func renderErrorFinding(el *chart.Element, cl *cascade.Resolved, tr render.Templ
 // Empty string means no hint applies.
 func renderHint(stderr string) string {
 	switch {
-	case strings.Contains(stderr, "Values.selector.matchExpressions") && strings.Contains(stderr, "nil pointer"):
-		return "hint: cascade did not provide `selector`. In production the ApplicationSet injects it; pass --extra-values <file> with a baseline `selector:` block (or set `disablePlacements: true` on the element)."
 	case strings.Contains(stderr, "nil pointer evaluating"):
 		return "hint: a values key referenced by the chart template is missing. Check that your fixture's cascade resolves to a values file that supplies the missing key."
 	}
@@ -711,28 +730,23 @@ func truncate(s string, max int) string {
 	return s[:max] + "..."
 }
 
-// loadCRDs loads the CRDs in opts.CRDsDir for POLICY080. When there are none, POLICY080 is skipped
-// with a warning, or fails the run under CI, where a skip would pass silently.
+// loadCRDs loads the CRDs in opts.CRDsDir for POLICY080.
 func loadCRDs(opts Options) (checks.CRDs, error) {
 	if opts.CRDsDir == "" || skipped("POLICY080", opts) {
 		return nil, nil
 	}
 	crds, err := checks.LoadCRDs(opts.CRDsDir)
 	if errors.Is(err, fs.ErrNotExist) {
-		if os.Getenv("CI") != "" {
-			return nil, fmt.Errorf("POLICY080: %w: run make -C tools/validator crds", err)
-		}
-		opts.Logger.Warn("POLICY080 skipped: run make -C tools/validator crds", "err", err)
-		return nil, nil
+		return nil, fmt.Errorf("POLICY080: %w: run make -C tools/validator crds", err)
 	}
 	return crds, err
 }
 
 // loadSchemas reads each element's schemas/, by element directory, when POLICY081, --evaluate or a
-// POLICY084 test case resolves templates. An element whose schemas/ does not load is a POLICY081
+// test case resolves templates. An element whose schemas/ does not load is a POLICY081
 // warning and resolves without it.
 func loadSchemas(opts Options, elements []*chart.Element) (map[string][]k8sruntime.Object, []checks.Finding) {
-	if skipped("POLICY081", opts) && !opts.Evaluate && (opts.Expect == "" || skipped("POLICY084", opts)) {
+	if skipped("POLICY081", opts) && !opts.Evaluate && opts.Case == nil {
 		return nil, nil
 	}
 	out := map[string][]k8sruntime.Object{}
@@ -754,9 +768,6 @@ func buildRegistry(opts Options, runner *render.Runner, crds checks.CRDs) []chec
 	out := []checks.Check{}
 	for _, c := range checks.All() {
 		switch v := c.(type) {
-		case *checks.LintCheck:
-			v.Runner = runner
-			out = append(out, v)
 		case *checks.InstallCheck:
 			v.Runner, v.Root = runner, opts.RepoRoot
 			out = append(out, v)
@@ -779,9 +790,6 @@ func buildRegistry(opts Options, runner *render.Runner, crds checks.CRDs) []chec
 			out = append(out, v)
 		case *checks.CRDSchemaCheck:
 			v.CRDs = crds
-			out = append(out, v)
-		case *checks.ExpectCheck:
-			v.Case = opts.Expect
 			out = append(out, v)
 		default:
 			out = append(out, c)
@@ -816,14 +824,21 @@ func validateTree(opts Options) func(ctx context.Context, root, fleet string) ([
 	}
 }
 
+// retiredRules are IDs that no longer run (docs/reference/rules.md#retired-rules). --only and --skip
+// ignore them with a warning, so a command written for an older validator keeps working.
+var retiredRules = []string{"POLICY003", "POLICY010", "POLICY020", "POLICY031", "POLICY036", "POLICY070", "POLICY084"}
+
 // filterRules applies --only, else --skip. An unknown ID is an error: a typo would otherwise run
-// nothing or skip nothing, and the run would still pass.
+// nothing or skip nothing, and the run would still pass. A retired ID is ignored with a warning.
 func filterRules(all []checks.Check, opts Options) ([]checks.Check, error) {
 	ids := ruleIDs(all)
 	var errs []error
 	unknown := func(flag string, list []string) {
 		for _, id := range list {
-			if !slices.Contains(ids, id) {
+			switch {
+			case slices.Contains(retiredRules, id):
+				opts.Logger.Warn("retired rule ID ignored", "flag", "--"+flag, "id", id)
+			case !slices.Contains(ids, id):
 				errs = append(errs, fmt.Errorf("--%s: unknown rule ID %q", flag, id))
 			}
 		}

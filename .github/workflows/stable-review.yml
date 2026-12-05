@@ -2,7 +2,7 @@ name: Stable Review
 
 # Compares every stable element, and install/, with the PR's merge base, comments what changed, and
 # sets the required commit status stable: success when nothing changed, otherwise pending until a
-# maintainer approves the stable-change environment (docs/reference/ci.md#stable). workflow_run
+# maintainer approves the stable-change environment (docs/contributing.md#stable). workflow_run
 # always runs this file and the gate script from the default branch, and gives fork PRs a token that
 # can comment. Only check touches PR content, as data, with a read-only token; the jobs that write
 # run none of it.
@@ -147,7 +147,7 @@ jobs:
           # A job naming an environment that doesn't exist creates it unprotected, and would pass here
           # unreviewed. Fail closed: the status stays pending.
           rules=$(gh api "repos/$REPO/environments/stable-change" --jq '[.protection_rules[] | select(.type == "required_reviewers" and .prevent_self_review)] | length')
-          [ "$rules" -gt 0 ] || { echo "::error::stable-change needs required reviewers with self-review prevented (docs/reference/ci.md#stable)."; exit 1; }
+          [ "$rules" -gt 0 ] || { echo "::error::stable-change needs required reviewers with self-review prevented (docs/contributing.md#stable)."; exit 1; }
           who=$(gh api "repos/$REPO/actions/runs/$RUN_ID/approvals" \
             --jq '[.[] | select(.state == "approved" and any(.environments[]; .name == "stable-change")) | .user.login] | last // ""')
           author=$(gh api "repos/$REPO/pulls/$PR" --jq .user.login)

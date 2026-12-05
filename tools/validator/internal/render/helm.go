@@ -56,7 +56,7 @@ func (r *Runner) EnsureDeps(ctx context.Context, elementDir string) error {
 		if local {
 			args = append(args, "--skip-refresh")
 		}
-		cmd := exec.CommandContext(ctx, r.HelmBin, append(args, elementDir)...) //nolint:gosec // G204: no shell; the binary is --helm-bin
+		cmd := exec.CommandContext(ctx, r.HelmBin, append(args, elementDir)...) //nolint:gosec // G204: no shell; the binary is HelmBin
 		if local {
 			cmd.Env = append(os.Environ(), "HELM_REPOSITORY_CONFIG="+os.DevNull)
 		}
@@ -136,7 +136,7 @@ func (r *Runner) Template(ctx context.Context, elementDir, releaseName string, v
 	for _, kv := range setString {
 		args = append(args, "--set-string", kv)
 	}
-	cmd := exec.CommandContext(ctx, r.HelmBin, args...) //nolint:gosec // G204: no shell; the binary is --helm-bin
+	cmd := exec.CommandContext(ctx, r.HelmBin, args...) //nolint:gosec // G204: no shell; the binary is HelmBin
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -150,7 +150,7 @@ func (r *Runner) Template(ctx context.Context, elementDir, releaseName string, v
 
 // Lint runs `helm lint <element> <args...>`. Returns non-nil err on lint failure.
 func (r *Runner) Lint(ctx context.Context, elementDir string, args ...string) (output string, err error) {
-	cmd := exec.CommandContext(ctx, r.HelmBin, append([]string{"lint", elementDir}, args...)...) //nolint:gosec // G204: no shell; the binary is --helm-bin
+	cmd := exec.CommandContext(ctx, r.HelmBin, append([]string{"lint", elementDir}, args...)...) //nolint:gosec // G204: no shell; the binary is HelmBin
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
 	cmd.Stderr = &buf

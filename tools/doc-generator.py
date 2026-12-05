@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = "==3.14.*"
+# dependencies = ["PyYAML==6.0.4"]
+# ///
 """
 PolicyStack Documentation Generator
 
@@ -7,9 +11,9 @@ directly above a key under config: (and above config: itself) are its descriptio
 ends the block. Policies and templates are discovered from converters/<policy>/<template>.yaml and
 merged with values, and naming, defaults and state follow policy-library 4.0's templates.
 
-Usage:
-    python doc-generator.py [--stack-dir stack] [--element <name>]
-    python doc-generator.py --check  # exit 1 when a README is stale
+Usage (uv installs PyYAML from the script header above):
+    uv run tools/doc-generator.py [--stack-dir stack] [--element <name>]
+    uv run tools/doc-generator.py --check  # exit 1 when a README is stale
 
 Without --element, elements copied by copier (with a .copier-answers.yml) are skipped.
 """
@@ -101,8 +105,9 @@ class Element:
             isinstance(self.c.get(k), list) for k in ("policies", "operatorPolicies")
         ):
             raise TypeError(
-                f"{path}/values.yaml: policies and operatorPolicies must be maps and "
-                "configPolicies is gone (policy-library 4.0); run tools/migrate-4.0.py"
+                f"{path}/values.yaml: this is the policy-library 3.x shape. policy-library 4.0 "
+                "takes maps keyed by name, policies.<p> and operatorPolicies.<k>, and a "
+                "converters/<p>/<t>.yaml file per template instead of configPolicies"
             )
         self.stability = (chart.get("annotations") or {}).get(STABILITY)
         if self.stability not in (None, "stable", "preview"):
@@ -532,7 +537,7 @@ def main(argv=None):
         elif write_if_changed(readme, content):
             print(f"updated {readme}")
     if stale:
-        print("Stale element READMEs, run python tools/doc-generator.py:")
+        print("Stale element READMEs, run uv run tools/doc-generator.py:")
         print("\n".join(f"  {p}" for p in stale))
         return 1
     return 0

@@ -1,0 +1,546 @@
+# Default config (zones, instanceType, volumeSize empty) with the AWS policy on.
+- name: aws-inherit
+  values:
+    stack:
+      infraNodes:
+        policies:
+          aws:
+            enabled: true
+  # An AWS IPI cluster as installed (4.16+ naming): two worker MachineSets, one per zone.
+  cluster:
+    - &aws-infrastructure
+      apiVersion: config.openshift.io/v1
+      kind: Infrastructure
+      metadata:
+        name: cluster
+      status:
+        infrastructureName: c1-x7k2p
+        platformStatus:
+          type: AWS
+          aws:
+            region: us-east-1
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c1-x7k2p-worker-us-east-1a
+        namespace: openshift-machine-api
+        labels:
+          machine.openshift.io/cluster-api-cluster: c1-x7k2p
+      spec:
+        replicas: 1
+        template:
+          spec:
+            providerSpec:
+              value:
+                apiVersion: machine.openshift.io/v1beta1
+                kind: AWSMachineProviderConfig
+                ami:
+                  id: ami-0a1b2c3d4e5f60718
+                blockDevices:
+                  - ebs:
+                      encrypted: true
+                      iops: 0
+                      kmsKey:
+                        arn: arn:aws:kms:us-east-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab
+                      volumeSize: 120
+                      volumeType: gp3
+                credentialsSecret:
+                  name: aws-cloud-credentials
+                deviceIndex: 0
+                iamInstanceProfile:
+                  id: c1-x7k2p-worker-profile
+                instanceType: m6i.xlarge
+                placement:
+                  availabilityZone: us-east-1a
+                  region: us-east-1
+                securityGroups:
+                  - filters:
+                      - name: tag:Name
+                        values:
+                          - c1-x7k2p-node
+                  - filters:
+                      - name: tag:Name
+                        values:
+                          - c1-x7k2p-lb
+                subnet:
+                  filters:
+                    - name: tag:Name
+                      values:
+                        - c1-x7k2p-subnet-private-us-east-1a
+                tags:
+                  - name: kubernetes.io/cluster/c1-x7k2p
+                    value: owned
+                userDataSecret:
+                  name: worker-user-data
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c1-x7k2p-worker-us-east-1b
+        namespace: openshift-machine-api
+        labels:
+          machine.openshift.io/cluster-api-cluster: c1-x7k2p
+      spec:
+        replicas: 1
+        template:
+          spec:
+            providerSpec:
+              value:
+                apiVersion: machine.openshift.io/v1beta1
+                kind: AWSMachineProviderConfig
+                ami:
+                  id: ami-0a1b2c3d4e5f60718
+                blockDevices:
+                  - ebs:
+                      encrypted: true
+                      iops: 0
+                      kmsKey:
+                        arn: arn:aws:kms:us-east-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab
+                      volumeSize: 120
+                      volumeType: gp3
+                credentialsSecret:
+                  name: aws-cloud-credentials
+                deviceIndex: 0
+                iamInstanceProfile:
+                  id: c1-x7k2p-worker-profile
+                instanceType: m6i.xlarge
+                placement:
+                  availabilityZone: us-east-1b
+                  region: us-east-1
+                securityGroups:
+                  - filters:
+                      - name: tag:Name
+                        values:
+                          - c1-x7k2p-node
+                  - filters:
+                      - name: tag:Name
+                        values:
+                          - c1-x7k2p-lb
+                subnet:
+                  filters:
+                    - name: tag:Name
+                      values:
+                        - c1-x7k2p-subnet-private-us-east-1b
+                tags:
+                  - name: kubernetes.io/cluster/c1-x7k2p
+                    value: owned
+                userDataSecret:
+                  name: worker-user-data
+  # zones empty: one infra MachineSet in the last worker's zone, with infra labels and taints, and the
+  # worker's instance type, AMI, secrets, volume, KMS key, both security groups, subnet and tags.
+  expected:
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-infra-us-east-1b
+          namespace: openshift-machine-api
+          labels:
+            machine.openshift.io/cluster-api-cluster: c1-x7k2p
+        spec:
+          replicas: 3
+          selector:
+            matchLabels:
+              machine.openshift.io/cluster-api-machineset: c1-x7k2p-infra-us-east-1b
+          template:
+            metadata:
+              labels:
+                machine.openshift.io/cluster-api-machine-role: infra
+                machine.openshift.io/cluster-api-machine-type: infra
+                machine.openshift.io/cluster-api-machineset: c1-x7k2p-infra-us-east-1b
+            spec:
+              metadata:
+                labels:
+                  node-role.kubernetes.io/infra: ""
+              taints:
+                - key: node-role.kubernetes.io/infra
+                  effect: NoSchedule
+                - key: node-role.kubernetes.io/infra
+                  effect: NoExecute
+              providerSpec:
+                value:
+                  kind: AWSMachineProviderConfig
+                  instanceType: m6i.xlarge
+                  ami:
+                    id: ami-0a1b2c3d4e5f60718
+                  userDataSecret:
+                    name: worker-user-data
+                  credentialsSecret:
+                    name: aws-cloud-credentials
+                  placement:
+                    availabilityZone: us-east-1b
+                    region: us-east-1
+                  blockDevices:
+                    - ebs:
+                        encrypted: true
+                        volumeType: gp3
+                        volumeSize: 120
+                        kmsKey:
+                          arn: arn:aws:kms:us-east-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab
+                  securityGroups:
+                    - filters:
+                        - name: tag:Name
+                          values:
+                            - c1-x7k2p-node
+                    - filters:
+                        - name: tag:Name
+                          values:
+                            - c1-x7k2p-lb
+                  subnet:
+                    filters:
+                      - name: tag:Name
+                        values:
+                          - c1-x7k2p-subnet-private-us-east-1b
+                  tags:
+                    - name: kubernetes.io/cluster/c1-x7k2p
+                      value: owned
+  # zones empty builds no MachineSet for the other worker zone.
+  absent:
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-infra-us-east-1a
+          namespace: openshift-machine-api
+
+# Explicit zones and sizing override what the worker MachineSet would give.
+- name: aws-zones
+  values:
+    stack:
+      infraNodes:
+        config:
+          replicas: 1
+          zones:
+            - us-east-1b
+            - us-east-1c
+          instanceType: m6i.2xlarge
+          volumeSize: 200
+        policies:
+          aws:
+            enabled: true
+  # An AWS cluster installed before 4.16: one worker MachineSet, "<infraID>-private-<zone>" subnets,
+  # and a security group added by ID (install-config additionalSecurityGroupIDs).
+  cluster:
+    - *aws-infrastructure
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c1-x7k2p-worker-us-east-1a
+        namespace: openshift-machine-api
+        labels:
+          machine.openshift.io/cluster-api-cluster: c1-x7k2p
+      spec:
+        replicas: 2
+        template:
+          spec:
+            providerSpec:
+              value:
+                apiVersion: machine.openshift.io/v1beta1
+                kind: AWSMachineProviderConfig
+                ami:
+                  id: ami-0a1b2c3d4e5f60718
+                blockDevices:
+                  - ebs:
+                      encrypted: true
+                      iops: 0
+                      kmsKey:
+                        arn: ""
+                      volumeSize: 120
+                      volumeType: gp3
+                credentialsSecret:
+                  name: aws-cloud-credentials
+                deviceIndex: 0
+                iamInstanceProfile:
+                  id: c1-x7k2p-worker-profile
+                instanceType: m6i.xlarge
+                placement:
+                  availabilityZone: us-east-1a
+                  region: us-east-1
+                securityGroups:
+                  - filters:
+                      - name: tag:Name
+                        values:
+                          - c1-x7k2p-worker-sg
+                  - id: sg-0a1b2c3d4e5f60718
+                subnet:
+                  filters:
+                    - name: tag:Name
+                      values:
+                        - c1-x7k2p-private-us-east-1a
+                tags:
+                  - name: kubernetes.io/cluster/c1-x7k2p
+                    value: owned
+                userDataSecret:
+                  name: worker-user-data
+  # One infra MachineSet per listed zone, with the configured instance type and volume size, the
+  # legacy "<infraID>-private-<zone>" subnet and the worker's security groups, by tag and by ID.
+  expected:
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-infra-us-east-1b
+          namespace: openshift-machine-api
+        spec:
+          replicas: 1
+          template:
+            spec:
+              providerSpec:
+                value:
+                  instanceType: m6i.2xlarge
+                  placement:
+                    availabilityZone: us-east-1b
+                  blockDevices:
+                    - ebs:
+                        volumeSize: 200
+                  securityGroups:
+                    - filters:
+                        - values:
+                            - c1-x7k2p-worker-sg
+                    - id: sg-0a1b2c3d4e5f60718
+                  subnet:
+                    filters:
+                      - values:
+                          - c1-x7k2p-private-us-east-1b
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-infra-us-east-1c
+          namespace: openshift-machine-api
+        spec:
+          replicas: 1
+          template:
+            spec:
+              providerSpec:
+                value:
+                  instanceType: m6i.2xlarge
+                  placement:
+                    availabilityZone: us-east-1c
+                  blockDevices:
+                    - ebs:
+                        volumeSize: 200
+                  subnet:
+                    filters:
+                      - values:
+                          - c1-x7k2p-private-us-east-1c
+  # Listed zones replace the worker MachineSet's zone.
+  absent:
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c1-x7k2p-infra-us-east-1a
+          namespace: openshift-machine-api
+
+# The vSphere policy on, memory overridden, CPU sizing inherited.
+- name: vsphere
+  values:
+    stack:
+      infraNodes:
+        config:
+          memoryMiB: 32768
+        policies:
+          vmware:
+            enabled: true
+  # A vSphere IPI cluster with two failure domains (one worker MachineSet each), and the infra
+  # MachineSet of the first already created.
+  cluster:
+    - apiVersion: config.openshift.io/v1
+      kind: Infrastructure
+      metadata:
+        name: cluster
+      status:
+        infrastructureName: c2-9fq4z
+        platformStatus:
+          type: VSphere
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c2-9fq4z-worker-0
+        namespace: openshift-machine-api
+        labels:
+          machine.openshift.io/cluster-api-cluster: c2-9fq4z
+      spec:
+        replicas: 2
+        template:
+          spec:
+            providerSpec:
+              value:
+                apiVersion: machine.openshift.io/v1beta1
+                kind: VSphereMachineProviderSpec
+                credentialsSecret:
+                  name: vsphere-cloud-credentials
+                diskGiB: 120
+                memoryMiB: 16384
+                network:
+                  devices:
+                    - networkName: vm-network-a
+                numCPUs: 4
+                numCoresPerSocket: 1
+                snapshot: ""
+                template: c2-9fq4z-rhcos-region-a-zone-a
+                userDataSecret:
+                  name: worker-user-data
+                workspace:
+                  datacenter: dc-a
+                  datastore: /dc-a/datastore/ds-a
+                  folder: /dc-a/vm/c2-9fq4z
+                  resourcePool: /dc-a/host/cluster-a/Resources
+                  server: vcenter.example.com
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c2-9fq4z-worker-1
+        namespace: openshift-machine-api
+        labels:
+          machine.openshift.io/cluster-api-cluster: c2-9fq4z
+      spec:
+        replicas: 2
+        template:
+          spec:
+            providerSpec:
+              value:
+                apiVersion: machine.openshift.io/v1beta1
+                kind: VSphereMachineProviderSpec
+                credentialsSecret:
+                  name: vsphere-cloud-credentials
+                diskGiB: 120
+                memoryMiB: 16384
+                network:
+                  devices:
+                    - networkName: vm-network-b
+                numCPUs: 4
+                numCoresPerSocket: 1
+                snapshot: ""
+                template: c2-9fq4z-rhcos-region-a-zone-b
+                userDataSecret:
+                  name: worker-user-data
+                workspace:
+                  datacenter: dc-b
+                  datastore: /dc-b/datastore/ds-b
+                  folder: /dc-b/vm/c2-9fq4z
+                  resourcePool: /dc-b/host/cluster-b/Resources
+                  server: vcenter.example.com
+    - apiVersion: machine.openshift.io/v1beta1
+      kind: MachineSet
+      metadata:
+        name: c2-9fq4z-infra-0
+        namespace: openshift-machine-api
+        labels:
+          machine.openshift.io/cluster-api-cluster: c2-9fq4z
+      spec:
+        replicas: 3
+        template:
+          spec:
+            providerSpec:
+              value:
+                credentialsSecret:
+                  name: vsphere-cloud-credentials
+                diskGiB: 120
+                memoryMiB: 32768
+                network:
+                  devices:
+                    - networkName: vm-network-a
+                numCPUs: 4
+                numCoresPerSocket: 1
+                snapshot: ""
+                template: c2-9fq4z-rhcos-region-a-zone-a
+                userDataSecret:
+                  name: worker-user-data
+                workspace:
+                  datacenter: dc-a
+                  datastore: /dc-a/datastore/ds-a
+                  folder: /dc-a/vm/c2-9fq4z
+                  resourcePool: /dc-a/host/cluster-a/Resources
+                  server: vcenter.example.com
+  # One infra MachineSet per worker MachineSet, named by its failure-domain suffix, with that worker's
+  # template, workspace and network. memoryMiB from config; numCPUs and disk from the worker.
+  expected:
+    - template: vmware-infra-machinesets
+      objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c2-9fq4z-infra-0
+          namespace: openshift-machine-api
+          labels:
+            machine.openshift.io/cluster-api-cluster: c2-9fq4z
+        spec:
+          replicas: 3
+          selector:
+            matchLabels:
+              machine.openshift.io/cluster-api-machineset: c2-9fq4z-infra-0
+          template:
+            metadata:
+              labels:
+                machine.openshift.io/cluster-api-machine-role: infra
+                machine.openshift.io/cluster-api-machineset: c2-9fq4z-infra-0
+            spec:
+              metadata:
+                labels:
+                  node-role.kubernetes.io/infra: ""
+              taints:
+                - key: node-role.kubernetes.io/infra
+                  effect: NoSchedule
+              providerSpec:
+                value:
+                  numCPUs: 4
+                  numCoresPerSocket: 1
+                  memoryMiB: 32768
+                  diskGiB: 120
+                  template: c2-9fq4z-rhcos-region-a-zone-a
+                  workspace:
+                    datacenter: dc-a
+                    resourcePool: /dc-a/host/cluster-a/Resources
+                  network:
+                    devices:
+                      - networkName: vm-network-a
+                  credentialsSecret:
+                    name: vsphere-cloud-credentials
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c2-9fq4z-infra-1
+          namespace: openshift-machine-api
+        spec:
+          template:
+            spec:
+              providerSpec:
+                value:
+                  template: c2-9fq4z-rhcos-region-a-zone-b
+                  workspace:
+                    datacenter: dc-b
+                  network:
+                    devices:
+                      - networkName: vm-network-b
+    # ready reports on existing infra MachineSets only.
+    - template: ready-infra-replicas
+      objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c2-9fq4z-infra-0
+          namespace: openshift-machine-api
+        status:
+          readyReplicas: 3
+  # Only worker MachineSets are cloned, and they are never modified or reported on.
+  absent:
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c2-9fq4z-worker-0
+          namespace: openshift-machine-api
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c2-9fq4z-worker-1
+          namespace: openshift-machine-api
+    - objectDefinition:
+        apiVersion: machine.openshift.io/v1beta1
+        kind: MachineSet
+        metadata:
+          name: c2-9fq4z-infra-c2-9fq4z-infra-0
+          namespace: openshift-machine-api

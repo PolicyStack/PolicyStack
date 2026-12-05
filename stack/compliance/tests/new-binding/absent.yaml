@@ -1,7 +1,0 @@
-# A binding without scans counts as not DONE, so applyAll waits: moderate's node scans must not run
-# while stig's fixes reboot the pools.
-- apiVersion: compliance.openshift.io/v1alpha1
-  kind: ComplianceRemediation
-  metadata:
-    name: rhcos4-stig-worker-sysctl-kernel-dmesg-restrict
-    namespace: openshift-compliance

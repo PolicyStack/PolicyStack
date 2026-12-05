@@ -6,8 +6,8 @@ import (
 )
 
 // TestOAuthAdminsAbsent: empty clusterAdmins deletes Group and ClusterRoleBinding
-// oauth-cluster-admins by name, set clusterAdmins leaves them to the oauth template, and a hosted
-// guest gets nothing.
+// oauth-cluster-admins by name, and set clusterAdmins leaves them to the oauth template.
+// stack/oauth/tests.yaml covers hosted guests.
 func TestOAuthAdminsAbsent(t *testing.T) {
 	objs := oauth(t, `{clusterAdmins: []}`, "config-oauth-admins-absent")
 	if got, want := names(objs), []string{"ClusterRoleBinding/oauth-cluster-admins", "Group/oauth-cluster-admins"}; !slices.Equal(got, want) {
@@ -21,17 +21,7 @@ func TestOAuthAdminsAbsent(t *testing.T) {
 	if g := find(t, objs, "Group", "oauth-cluster-admins"); g.ObjectDefinition.GetAPIVersion() != "user.openshift.io/v1" {
 		t.Errorf("Group apiVersion %q, want user.openshift.io/v1", g.ObjectDefinition.GetAPIVersion())
 	}
-	for _, tt := range []struct {
-		name, config string
-		live         []string
-	}{
-		{"clusterAdmins set", `{clusterAdmins: [alice]}`, nil},
-		{"hosted guest", `{clusterAdmins: []}`, []string{hostedGuest}},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := oauth(t, tt.config, "config-oauth-admins-absent", tt.live...); len(got) != 0 {
-				t.Errorf("%v, want nothing", names(got))
-			}
-		})
+	if got := oauth(t, `{clusterAdmins: [alice]}`, "config-oauth-admins-absent"); len(got) != 0 {
+		t.Errorf("clusterAdmins set: %v, want nothing", names(got))
 	}
 }

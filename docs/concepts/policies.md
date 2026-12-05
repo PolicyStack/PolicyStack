@@ -1,12 +1,10 @@
 # Placement and naming
 
-Every enabled element renders, for each cluster, its Policies, one Placement and one PlacementBinding, all in `pstack` on the hub. The Placement and PlacementBinding are named `<element>-<cluster>`, which is also the Helm release and the Argo CD Application name ([Applications](architecture.md#applications)). A Placement picks clusters; a PlacementBinding attaches Policies to it ([ACM policies in brief](acm.md)). Here every Placement picks exactly one cluster.
-
-[Rendered names](elements.md#rendered-names) lists every name an element renders; [Naming limits](#naming-limits) covers how long they can be.
+For each cluster, every enabled element renders its Policies, one Placement and one PlacementBinding into `pstack` on the hub. The Placement and PlacementBinding are named `<element>-<cluster>`, like the Application. A Placement picks clusters and a PlacementBinding attaches Policies to it ([ACM policies in brief](acm.md)). Here every Placement picks exactly one cluster.
 
 ## Placement
 
-The `policystack` ApplicationSet knows each Application's cluster from the Argo CD cluster secret it generated it from, so it writes the cluster's selector into the Application's `valuesObject` (Helm values inline in the Application, which outrank every values file, [Order](values.md#order)). policy-library, the Helm library chart every element depends on, turns each entry of the `selector.matchExpressions` map into one expression of the Placement's predicate: `name In (<cluster>)`. ACM sets the `name` label on every ManagedCluster to its own name.
+The `policystack` ApplicationSet knows each Application's cluster, so it injects a `selector` into the Application's `valuesObject` (inline Helm values that outrank every values file). policy-library turns it into the Placement predicate `name In (<cluster>)`; ACM sets the `name` label on every ManagedCluster to its own name.
 
 === "Injected"
 
@@ -53,134 +51,110 @@ The `policystack` ApplicationSet knows each Application's cluster from the Argo 
     subjects: # (2)!
     - apiGroup: policy.open-cluster-management.io
       kind: Policy
-      name: addressing-metallb-nonprod-west-1
-    - apiGroup: policy.open-cluster-management.io
-      kind: Policy
       name: config-metallb-nonprod-west-1
-    - apiGroup: policy.open-cluster-management.io
-      kind: Policy
-      name: install-metallb-nonprod-west-1
+    # ...one entry per Policy: addressing-, install-metallb-nonprod-west-1
     ```
 
     1.  Added unless a layer sets `placement.tolerations` ([Tolerations](#tolerations)).
-    2.  Every Policy this release renders. An element that renders no Policy gets no PlacementBinding.
+    2.  Every Policy this Application renders. An element that renders no Policy gets no PlacementBinding.
 
-A Placement selects one cluster because each Application renders from that cluster's own values cascade at that cluster's own revision. Its Policies carry that cluster's settings, so they must reach that cluster and no other. Group clusters with values layers ([Values cascade](values.md)), never with Placement labels.
+Each Application renders from one cluster's values at that cluster's revision, so its Policies carry that cluster's settings and must reach no other cluster. Group clusters with [values layers](values.md), never with Placement labels.
 
-On the hub, the selector holds the hub's ManagedCluster name, usually `local-cluster`, while the release name uses `hubName`: Placement `metallb-acm-dc1` selects `name In (local-cluster)` ([The hub](architecture.md#the-hub)).
+On the hub, the selector holds the hub's ManagedCluster name, usually `local-cluster`, while the names use `hubName`: Placement `metallb-acm-dc1` selects `name In (local-cluster)` ([The hub](architecture.md#the-hub)). `selector` belongs to the ApplicationSet; CI rejects a values file that sets it.
 
-`selector` belongs to the ApplicationSet. A values file that sets it fails CI with POLICY035 (`top-level key "selector" is read by nothing`).
+??? example "Render one cluster's Placement by hand"
 
-To see the real Placement for a cluster, check out the revision the cluster's fleet file pins, then pass the cluster's layers in fleet-file order: root `values.yaml`, each `valueFiles` entry (here `environments/nonprod.yaml` and `datacenters/dc2.yaml`), then `values/clusters/<cluster>.yaml`. Without the three `--set` lines the render fails with `nil pointer evaluating interface {}.matchExpressions`, because only the ApplicationSet supplies `selector`.
+    Check out the revision the cluster's fleet file pins, then pass its layers in fleet-file order. Without the three `--set` lines the render fails with `nil pointer evaluating interface {}.matchExpressions`, because only the ApplicationSet supplies `selector`.
 
-```sh
-helm dependency update stack/metallb # (1)!
-helm template metallb-nonprod-west-1 stack/metallb \
-  -f values.yaml \
-  -f values/environments/nonprod.yaml \
-  -f values/datacenters/dc2.yaml \
-  -f values/clusters/nonprod-west-1.yaml \
-  --set selector.matchExpressions.name.key=name \
-  --set selector.matchExpressions.name.operator=In \
-  --set 'selector.matchExpressions.name.values={nonprod-west-1}'
-```
+    ```sh
+    helm dependency update stack/metallb # (1)!
+    helm template metallb-nonprod-west-1 stack/metallb \
+      -f values.yaml \
+      -f values/environments/nonprod.yaml \
+      -f values/datacenters/dc2.yaml \
+      -f values/clusters/nonprod-west-1.yaml \
+      --set selector.matchExpressions.name.key=name \
+      --set selector.matchExpressions.name.operator=In \
+      --set 'selector.matchExpressions.name.values={nonprod-west-1}'
+    ```
 
-1.  Packages `lib/policy-library` into the gitignored `charts/`. Re-run it after a change to `lib/`.
+    1.  Packages `lib/policy-library` into the gitignored `charts/`. Re-run it after a change to `lib/`.
 
-The validator's preview (`make -C tools/validator preview ELEMENT=<element>`, [Preview](../develop/validation.md#preview)) supplies `operator: Exists` instead, so its Placement selects every cluster. The preview is meant to do that.
+    The validator's [preview](../develop/validation.md#preview) supplies `operator: Exists` instead, so its Placement selects every cluster on purpose.
 
 ### Tolerations
 
-The default tolerations keep a cluster's Policies bound while ACM taints it `unreachable` (stopped reporting) or `unavailable` (reports itself unavailable), so an outage changes nothing. Without them:
+The default tolerations keep a cluster's Policies bound while ACM taints it `unreachable` (stopped reporting) or `unavailable`, so an outage changes nothing. Without them the Placement drops the cluster, ACM removes its Policies, and on reconnect the cluster deletes them locally before they come back. Templates with `pruneObjectBehavior` then delete their objects and recreate them ([Removal and pruning](removal.md#what-happens-on-the-managed-cluster)); without prune, the cluster only drops out of the compliance view while offline.
 
-1. The Placement drops the cluster and ACM removes its Policies.
-2. When the cluster reconnects, it deletes them locally, then they come back.
-3. Templates with `pruneObjectBehavior` delete their objects on reconnect and recreate them when the Policies return ([Removal and pruning](removal.md#what-happens-on-the-managed-cluster)). Without prune (the default) the objects stay, but the cluster drops out of the hub's compliance view while offline.
-
-Keep them. `placement.tolerations: []` in any layer removes them, and nothing validates it.
+!!! warning
+    `placement.tolerations: []` in any layer removes them, and nothing validates it. Keep them.
 
 ### Cluster sets
 
-A Placement only selects clusters from ManagedClusterSets bound to its own namespace by a ManagedClusterSetBinding. ACM's built-in set `global` contains every ManagedCluster. The [install chart](../reference/install.md) creates ManagedClusterSetBinding `global` in `pstack`, and Argo CD never deletes it (`Delete=false`), so removing PolicyStack doesn't unbind Placements still in use. If it is missing, every Placement selects nothing and no Policy reaches any cluster, while Argo CD still shows every Application Synced.
+A Placement only selects clusters from ManagedClusterSets bound to its namespace. The [install chart](../reference/install.md) creates ManagedClusterSetBinding `global` in `pstack`, binding ACM's built-in set of every ManagedCluster, and Argo CD never deletes it (`Delete=false`).
 
-Check with `oc get managedclustersetbinding global -n pstack`. Without it, each Placement's `PlacementSatisfied` condition is False with reason `NoManagedClusterSetBindings`. Application `policystack` recreates it (self-heal).
+!!! danger "Without the binding, nothing reaches any cluster"
+    Every Placement selects nothing while Argo CD still shows every Application Synced. Each Placement's `PlacementSatisfied` condition is False with reason `NoManagedClusterSetBindings`. Check with `oc get managedclustersetbinding global -n pstack`; Application `policystack` recreates it (self-heal).
 
 ### Overriding the Placement
 
-A top-level `placement:` key in any values layer merges into the generated spec ([policy-library Placement](https://github.com/PolicyStack/PolicyStack/blob/main/lib/policy-library/README.md#placement)). It applies to every element's Placement for every cluster reading that layer. POLICY080 checks the rendered Placement against its CRD (unknown fields, types) and POLICY041 rejects `predicates`. Nothing checks what the other keys select, so a wrong one shows up only on the hub.
+A top-level `placement:` key in a layer merges into the generated spec of every element's Placement for every cluster reading that layer ([policy-library Placement](https://github.com/PolicyStack/PolicyStack/blob/main/lib/policy-library/README.md#placement)). CI checks the result against the Placement CRD, but not what it selects, so a wrong selector shows up only on the hub.
 
 | Key | Effect |
 |---|---|
-| `claimSelector`, `celSelector` | ANDed into the generated predicate. Can only narrow the selection to this cluster or to nothing, so use them as a guard, such as "only on AWS clusters". |
-| `predicates` | Appended as extra predicates, which ACM ORs with the generated one. CI fails it (POLICY041, below). |
-| `tolerations` | Replaces the default tolerations. |
-| Any other `Placement.spec` field | Passed through. Fields such as `numberOfClusters` or `spreadPolicy` change nothing with one cluster. |
+| `claimSelector`, `celSelector` | ANDed into the generated predicate, so they can only narrow it to this cluster or to nothing: a guard such as "only on AWS clusters". |
+| `predicates` | Extra predicates that ACM ORs with the generated one. CI fails it (below). |
+| `tolerations` | Replaces the defaults. |
+| Any other `Placement.spec` field | Passed through. `numberOfClusters` or `spreadPolicy` change nothing with one cluster. |
 
 ```yaml
-# values/platforms/aws.yaml: only place Policies on clusters that really are AWS
+# values/platforms/aws.yaml: place Policies only on clusters that really are AWS
 placement:
   claimSelector:
     matchExpressions:
     - {key: platform.open-cluster-management.io, operator: In, values: [AWS]}
 ```
 
-If the guard excludes the cluster, its Policies stop reaching it, which is a removal ([Removal and pruning](removal.md)).
+A guard that excludes the cluster stops its Policies reaching it, which is a [removal](removal.md).
 
 !!! danger "`placement.predicates` sends one cluster's Policies to other clusters"
-    ```yaml
-    # values/environments/prod.yaml: wrong
-    placement:
-      predicates:
-      - requiredClusterSelector:
-          labelSelector:
-            matchLabels: {environment: prod}
-    ```
-
-    Every Application that reads this layer renders a Placement with two predicates, `name In (<its cluster>)` OR `environment=prod`. Each prod cluster then also receives every other prod cluster's Policies, built from their values. Where both clusters render a template of the same name, ACM rejects the copy (`Template name must be unique`). The rest apply as written, so an unreviewed change on one cluster's branch can reach a cluster pinned to a tag.
-
-    The validator fails it (POLICY041), on the branch and at the commit a promotion pins (POLICY053). policy-library still renders the key, so the check protects only branches whose PRs require `ci`.
+    `predicates: [{requiredClusterSelector: {labelSelector: {matchLabels: {environment: prod}}}}]` in `environments/prod.yaml` gives every Placement `name In (<its cluster>)` OR `environment=prod`. Each prod cluster then receives every other prod cluster's Policies, built from their values. Same-named templates are rejected (`Template name must be unique`); the rest apply, so an unreviewed change on one cluster's branch can reach a cluster pinned to a tag. CI fails the key on the branch and at the commit a promotion pins ([Validator rules](../reference/rules.md)), but policy-library still renders it, so only branches whose PRs require `ci` are protected.
 
 ### Lifecycle
 
-The `lifecycle-<cluster>` Application's Policies build a cluster by creating objects on the hub, so its Placement selects the ManagedCluster of the hub that the fleet file's `hub:` names, not the cluster being built ([Cluster lifecycle](lifecycle.md)). The `policystack-lifecycle` ApplicationSet injects that selector, as for elements.
+`lifecycle-<cluster>` Policies build a cluster by creating objects on the hub, so their Placement selects the hub named by the fleet file's `hub:`, not the cluster being built. `policystack-lifecycle` injects that selector ([Cluster lifecycle](lifecycle.md)).
 
 ## Where Policies live
 
-Argo CD creates every Policy, Placement and PlacementBinding in `pstack` on the hub, the `policyNamespace` set in the root [`values.yaml`](https://github.com/PolicyStack/PolicyStack/blob/main/values.yaml). The install chart creates the namespace and never deletes it. ACM then copies each Policy to every cluster its Placement selects ([ACM policies in brief](acm.md)):
+Every Policy, Placement and PlacementBinding is created in `pstack`, the `policyNamespace` in the root [`values.yaml`](https://github.com/PolicyStack/PolicyStack/blob/main/values.yaml). The install chart creates the namespace and never deletes it. ACM copies each Policy to the cluster its Placement selects:
 
 | Copy | Cluster | Namespace | Name | Look with |
 |---|---|---|---|---|
-| Root Policy, from Git | Hub | `pstack` | `<policy>-<release>` | `oc get policies.policy.open-cluster-management.io -n pstack` |
-| Replicated Policy | Hub | `<cluster>`, `local-cluster` for the hub | `pstack.<policy>-<release>` | `oc get policies.policy.open-cluster-management.io -n <cluster>` |
-| Policy and its ConfigurationPolicies, OperatorPolicies | Managed cluster | `<cluster>`, `local-cluster` on the hub | Policy as above; ConfigurationPolicy `<policy>-<template>`, OperatorPolicy `install-<key>` | `oc get configurationpolicies,operatorpolicies -n <cluster>` |
+| Root Policy, from Git | Hub | `pstack` | `<policy>-<element>-<cluster>` | `oc get policies.policy.open-cluster-management.io -n pstack` |
+| Replicated Policy | Hub | `<cluster>`, `local-cluster` for the hub | `pstack.<policy>-<element>-<cluster>` | `oc get policies.policy.open-cluster-management.io -n <cluster>` |
+| Policy and its templates | Managed cluster | `<cluster>`, `local-cluster` on the hub | ConfigurationPolicy `<policy>-<template>`, OperatorPolicy `install-<key>` | `oc get configurationpolicies,operatorpolicies -n <cluster>` |
 
-Leave `policyNamespace` at `pstack`. Changing it renames every Policy, which deletes and recreates all of them ([Removal and pruning](removal.md)), and shifts the name budget below. `install/values.yaml` must hold the same value, because the install chart creates that namespace and binds the `global` cluster set into it; CI fails POLICY071 if the two differ.
+Leave `policyNamespace` at `pstack`. Changing it renames every Policy, which deletes and recreates all of them, and shifts the name budget below. `install/values.yaml` must hold the same value, because the install chart creates and binds that namespace; CI fails when the two differ.
 
 ## Naming limits
 
-ACM names the replicated copy `<policyNamespace>.<policy>-<release>`. Its admission webhook rejects a root Policy whose namespace and name together exceed 62 characters (63 with the dot), so Argo CD's sync fails with `the combined length of the policy namespace and name cannot exceed 62 characters` and the Policy is never created. CI fails POLICY001 before merge. A ManagedCluster can't be renamed, so a cluster name that is too long means re-importing it under a shorter one.
+ACM names the replicated copy `<policyNamespace>.<policy>-<element>-<cluster>`. Its admission webhook rejects a root Policy whose namespace and name exceed 62 characters together, so the sync fails with `the combined length of the policy namespace and name cannot exceed 62 characters` and the Policy is never created. A ManagedCluster can't be renamed: a cluster name that is too long means re-importing it.
 
 ```text
-pstack.addressing-metallb-nonprod-west-1
+pstack.addressing-metallb-nonprod-west-1     (40 characters)
 │      │          │       └ cluster: you choose it
 │      │          └ element: fixed by the element
 │      └ policy: fixed by the element
 └ policyNamespace (7 with the dot, leaves 56)
 ```
 
-| Policy | Replicated name | Characters |
-|---|---|---|
-| `install` | `pstack.install-metallb-nonprod-west-1` | 37 |
-| `config` | `pstack.config-metallb-nonprod-west-1` | 36 |
-| `addressing` | `pstack.addressing-metallb-nonprod-west-1` | 40 |
-
 !!! warning "Keep cluster names and `hubName` to 30 characters"
-    You only control the last part. `hubName` counts because it takes the cluster's place in the hub's release names. The longest policy and element pair shipped today, `pstack.ingress-cert-cert-manager-`, is 33 characters, which leaves 30. Element authors keep to that: an element name is at most 17 characters, policy plus element at most 24 ([Naming](../develop/elements.md#naming)).
+    You control only the last part. `hubName` counts because it takes the cluster's place on the hub. The longest shipped policy and element pair, `pstack.ingress-cert-cert-manager-`, is 33 characters, which leaves 30. Element authors keep to that budget: element name at most 17 characters, policy plus element at most 24 ([Naming](../develop/elements.md#naming)).
 
-CI (POLICY001) checks every element against a 30-character cluster name, and your fleet files against the elements each one enables ([Fixtures](../develop/validation.md#fixtures)). No check rejects a long cluster name by itself, so a 35-character cluster passes until a PR enables a longer-named element.
+CI checks every element against a 30-character cluster name, and each fleet file against the elements it enables ([Fixtures](../develop/validation.md#fixtures)). Nothing rejects a long cluster name on its own, so a 35-character cluster passes until a PR enables a longer-named element.
 
 ### Template and lifecycle names
 
-ConfigurationPolicy and OperatorPolicy names carry no cluster name, so cluster length doesn't affect them. They must still be unique across every Policy on one cluster: Policy names such as `config`, `install` and `ready` are shared by many elements, so authors pick distinctive template names (`metallb-instance`, not `instance`), and CI fails a clash between two elements (POLICY003, [Rendered names](elements.md#rendered-names)). They are also capped at 63 characters (POLICY001).
+ConfigurationPolicy and OperatorPolicy names carry no cluster name, so cluster length doesn't affect them, but they are capped at 63 characters and must be unique across every Policy on a cluster. Policy names such as `config`, `install` and `ready` are shared by many elements, so authors pick distinctive template names (`metallb-instance`, not `instance`), and CI fails a clash between elements ([Rendered names](elements.md#rendered-names)).
 
-The exception is `lifecycle/`: it places one release per built cluster on the hub, so it appends the cluster (`suffixTemplateNames`): `present-credentials-<cluster>`. Its longest names, `pstack.present-lifecycle-<cluster>` and `present-credentials-<cluster>`, fit a 38-character cluster, but a built cluster also gets element Applications once imported ([Cluster lifecycle](lifecycle.md)), so keep it to 30.
+`lifecycle/` is the exception: every built cluster's release lands on the hub, so it appends the cluster to template names (`present-credentials-<cluster>`). Its longest names fit a 38-character cluster, but a built cluster also gets element Applications once imported, so keep it to 30.

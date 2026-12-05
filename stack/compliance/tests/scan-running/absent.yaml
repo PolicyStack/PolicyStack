@@ -1,6 +1,0 @@
-# While a scan runs the operator rewrites remediations, so neither template writes or reports one.
-- apiVersion: compliance.openshift.io/v1alpha1
-  kind: ComplianceRemediation
-  metadata:
-    name: ocp4-stig-api-server-encryption-provider-cipher
-    namespace: openshift-compliance

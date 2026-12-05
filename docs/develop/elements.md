@@ -404,16 +404,26 @@ spec:
 
 ## Tests
 
-A test case says: with these values, on a cluster holding these objects, the element must apply
-these objects and must not apply those. The validator renders the element locally and compares, so an
-edit that changes the result fails `validate` instead of a cluster. Cases live in
-`stack/<element>/tests.yaml`; `make -C tools/validator validate` runs them, and
-`make -C tools/validator test-element` runs only them.
+A test case checks the instructions an element gives ACM, not the state the cluster ends up in. The
+validator renders the element locally, resolves its ACM templates against the objects you say the
+cluster holds, and gets the list of objects its ConfigurationPolicies hand ACM, each with a
+`complianceType`: `musthave` (create or update), `mustonlyhave` (make it match exactly) or
+`mustnothave` (delete). The case compares that list with what you wrote:
+
+| Key | Means |
+|---|---|
+| `cluster` | What the element can read: objects already on the managed cluster, found by `lookup` and similar functions. Nothing changes them during the test, and an object no template reads has no effect |
+| `expected` | Instructions the element must give: this object, with this `complianceType` and at least these fields |
+| `absent` | Objects the element must not mention at all, not even to delete them |
+
+So a case can't tell you whether the cluster becomes compliant, only whether the element asks for
+the right things given what it found. An edit that changes those instructions fails `validate`
+instead of a cluster. Cases live in `stack/<element>/tests.yaml`; `make -C tools/validator validate`
+runs them, and `make -C tools/validator test-element` runs only them.
 
 Write one when the result depends on values or cluster state and a wrong result would hurt:
-deletions, removals, guards. Cases don't compute compliance (`cluster` only feeds lookups), and
-OperatorPolicies are not expanded: a case sees `install-<operator>-ns` and `-status`, not the
-Subscription.
+deletions, removals, guards. OperatorPolicies are not expanded: a case sees `install-<operator>-ns`
+and `-status`, not the Subscription.
 
 ### Example: machine-health with worker checks off
 
@@ -494,8 +504,8 @@ Leave out `CASE` to run every case of the element, or both variables to run ever
 | `name` | Required. Lowercase letters, digits and `-`, unique in the file. `CASE` selects it |
 | `values` | The values this case sets, written from the top like a file in `values/`: `stack.<elementKey>` (camelCase, `machine-health` is `machineHealth`), or a fleet file key such as `version` |
 | `cluster` | The objects on the managed cluster that `lookup` finds: `oc get <kind> <name> -o yaml`, cut to the fields the templates read. Default: empty |
-| `expected` | [Entries](#entries) the element must apply |
-| `absent` | [Entries](#entries) the element must not apply at all |
+| `expected` | [Entries](#entries) the element must hand ACM |
+| `absent` | [Entries](#entries) the element must not hand ACM at all |
 
 How a case renders:
 

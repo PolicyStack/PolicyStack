@@ -5,10 +5,15 @@ fleet files that set `hub`, and checks the sources and the render against the ru
 connects to a cluster.
 
 ```sh
-make -C tools/validator validate                                          # every check, as CI runs it
-make -C tools/validator preview ELEMENT=<chart> CLUSTER=<fleet file name>  # one element's Policies and the objects they apply
-make -C tools/validator test-element [ELEMENT=<chart>]                    # the element test cases
+mise run validate                                      # every check, as CI runs it
+mise run preview <element> --cluster <fleet file name>  # one element's Policies and the objects they apply
+mise run test [--element <element>]                    # the element test cases
 ```
+
+The tasks run the `validate`, `preview` and `test-element` targets of this directory's `Makefile`.
+The Go source is upstream only: copier leaves it out of a copy, which runs the release binary
+`mise.toml` pins (`policystack-validator` on `PATH` after `mise install`). Upstream, the targets
+build it from source into `bin/` with the Go `mise.upstream.toml` pins.
 
 Needs `helm` on `PATH`, and `curl` for `make crds` only. Targets, variables, flags, output and
 fixtures: [Validation](https://policystk.io/develop/validation/). Terms and retired rule IDs:

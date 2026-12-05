@@ -2,7 +2,7 @@
 
 `fixtures/policy-stack-test` is a consuming chart that renders `policy-library` through `file://`.
 Its name camelCases to the `stack.policyStackTest` key. The [helm-unittest](https://github.com/helm-unittest/helm-unittest)
-suites are in its `tests/`. After `mise install`, CI runs the same two commands:
+suites are in its `tests/`. After `MISE_ENV=upstream mise install`, CI runs the same two commands:
 
 ```bash
 helm dependency update lib/tests/fixtures/policy-stack-test # re-run after every library change

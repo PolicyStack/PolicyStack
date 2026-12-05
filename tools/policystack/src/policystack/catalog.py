@@ -149,9 +149,11 @@ def elements(gitdir: Path, tag: str) -> dict[str, Element]:
 
 
 def examples(gitdir: Path, tag: str, catalog: dict[str, Element]) -> dict[str, dict[str, bool]]:
-    """values/** at tag -> {element: turned on (stack.<key>.enabled: true)} for every element
-    the file names: one it only configures is needed too, or POLICY035 fails the key."""
+    """values/** at tag, except values/clusters/ (each applies only to the cluster it names) ->
+    {element: turned on (stack.<key>.enabled: true)} for every element the file names: one it
+    only configures is needed too, or POLICY035 fails the key."""
     paths = git("ls-tree", "-r", "--name-only", tag, "values/", cwd=gitdir).split()
+    paths = [p for p in paths if not p.startswith("values/clusters/")]
     by_key = {camel(n): n for n in catalog}
     out = {}
     for p, data in read(gitdir, tag, paths).items():

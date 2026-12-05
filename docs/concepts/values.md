@@ -236,7 +236,7 @@ global:
 
 ## Example files
 
-Upstream's [values/](https://github.com/PolicyStack/PolicyStack/tree/main/values) holds the example layers the docs and the validator's test fleet files use. Your `values/` starts with the files you picked at [install](../start/install.md#example-files), and they are yours: updates never merge into them, except an [upgrade step](../reference/launcher.md#upgrade-steps) that renames a key. Each file's header says what it sets and why; read it before you list or copy it.
+Upstream's [values/](https://github.com/PolicyStack/PolicyStack/tree/main/values) holds the example layers the docs and the validator's test fleet files use. Your `values/` starts with the files you picked at [install](../reference/launcher.md#install), which offers every file except those under `clusters/`, and they are yours: updates never merge into them, except an [upgrade step](../reference/launcher.md#upgrade-steps) that renames a key. Each file's header says what it sets and why; read it before you list or copy it.
 
 !!! warning "The examples enforce"
     Listing a layer applies it on the next sync, and the elements it turns on enforce. Start a new cluster with an empty `valueFiles`, or set `global.remediationAction: inform` in its cluster file first.

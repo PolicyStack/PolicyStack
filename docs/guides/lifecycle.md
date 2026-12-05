@@ -27,7 +27,7 @@ On every hub that builds clusters:
 
 ## Values
 
-Lifecycle reads the same [values cascade](../concepts/values.md#order) as Day-2, starting from [`lifecycle/values.yaml`](https://github.com/PolicyStack/PolicyStack/blob/main/lifecycle/values.yaml), with the fleet file's `install` above every layer. The examples below list upstream's platform layers in `valueFiles`. If you did not pick them at [install](../start/install.md#example-files), copy the one you need from [`values/platforms/`](https://github.com/PolicyStack/PolicyStack/tree/main/values/platforms) and read it first.
+Lifecycle reads the same [values cascade](../concepts/values.md#order) as Day-2, starting from [`lifecycle/values.yaml`](https://github.com/PolicyStack/PolicyStack/blob/main/lifecycle/values.yaml), with the fleet file's `install` above every layer. The examples below list upstream's platform layers in `valueFiles`. If you did not pick them at [install](../concepts/values.md#example-files), copy the one you need from [`values/platforms/`](https://github.com/PolicyStack/PolicyStack/tree/main/values/platforms) and read it first.
 
 | Layer | Sets |
 |---|---|

@@ -16,27 +16,24 @@ Order of work: [workstation](#workstation), [mirror](#what-to-mirror), [Git](#gi
 
 ## Workstation
 
-The workstation you run the launcher and `validate` from needs what [Installation](../start/install.md) downloads: upstream's Git repository, the tools mise installs, the launcher's Python packages and the validator's Go modules. Collect them into one folder on a connected machine with the same OS and CPU architecture (most are binaries), after [Your workstation](../start/install.md#your-workstation) steps 1 and 2:
+The workstation you run the launcher and `validate` from needs what [Installation](../start/install.md) downloads: upstream's Git repository, the tools mise installs (the validator among them) and the launcher's Python packages. Collect them into one folder on a connected machine with the same OS and CPU architecture (most are binaries), after [Your workstation](../start/install.md#your-workstation) steps 1 and 2:
 
 <!-- x-release-please-start-version -->
 
 ```sh
 mkdir ~/ps-offline && cd ~/ps-offline
 git clone --mirror https://github.com/PolicyStack/PolicyStack.git
-git -C PolicyStack.git archive v2.0.1 mise.toml tools/policystack tools/validator/go.mod tools/validator/go.sum \
-  | tar -x # (1)!
+git -C PolicyStack.git archive v2.0.1 mise.toml tools/policystack | tar -x # (1)!
 cp "$(command -v mise)" .
-export MISE_DATA_DIR=$PWD/mise-data UV_CACHE_DIR=$PWD/uv-cache GOMODCACHE=$PWD/go-mod
-./mise trust mise.toml && ./mise install
+export MISE_DATA_DIR=$PWD/mise-data UV_CACHE_DIR=$PWD/uv-cache
+./mise trust mise.toml && ./mise install # (2)!
 ./mise x -- uv sync --project tools/policystack
-./mise x -- go -C tools/validator mod download
-rm -rf tools/validator # (2)!
 curl -fsSL https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/stable-4.20/openshift-client-linux.tar.gz \
   | tar -xz oc # (3)!
 ```
 
 1.  The files that name what to download, from the release you will install or a [release candidate](../reference/launcher.md#release-candidates).
-2.  Keeps `mise.toml` and the launcher for the first run on the site. The folder ends up at about 1.3 GB.
+2.  Downloads every tool `mise.toml` pins into `mise-data`, including the validator: the release's prebuilt `policystack-validator_<os>_<arch>` binary, not Go source. `mise.toml` and the launcher stay in the folder for the first run on the site. The folder ends up at roughly 500 MB, most of it Python, Helm, `oc` and the validator.
 3.  `oc` for Linux on x86_64, for a 4.20 hub: match your hub's version.
 
 <!-- x-release-please-end -->
@@ -49,7 +46,7 @@ git config --global url."https://git.example.internal/mirrors/PolicyStack.git".i
   https://github.com/PolicyStack/PolicyStack.git # (2)!
 cat >> ~/.bashrc <<'EOF'
 export PATH=~/ps-offline:$PATH MISE_DATA_DIR=~/ps-offline/mise-data MISE_OFFLINE=1 \
-  UV_CACHE_DIR=~/ps-offline/uv-cache UV_OFFLINE=1 GOMODCACHE=~/ps-offline/go-mod GOPROXY=off
+  UV_CACHE_DIR=~/ps-offline/uv-cache UV_OFFLINE=1
 eval "$(mise activate bash)"
 EOF
 exec bash # (3)!
@@ -58,7 +55,7 @@ oc login https://api.<hub-domain>:6443
 
 1.  An empty repository on your Git server, which now holds upstream's releases. Only the launcher reads it, never Argo CD.
 2.  Sends every fetch of upstream to your mirror. It must be `--global`: the launcher and copier fetch outside your repository. Keep passing the GitHub URL, never the mirror, as `--src`, so your answers files record the GitHub URL.
-3.  mise, uv and Go now read everything from the folder and never reach the network.
+3.  mise and uv now read everything from the folder and never reach the network.
 
 [Create your repository](../start/install.md#create-your-repository) fetches the launcher with uvx, which needs the network. On the site, run the launcher you carried in instead; every flag of [install](../reference/launcher.md#install) works:
 
@@ -70,6 +67,22 @@ cd ~/ps-offline && mise trust && mise run ps -- install ~/<repo> # (1)!
 
 For each new release, repeat the connected steps into a fresh folder and both site steps: the mirror brings the new tags, the folder any tool the release pins. Every other command in Installation and [Upgrading PolicyStack](upgrading.md) works unchanged.
 
+!!! tip "Sites with an internal mirror of GitHub releases"
+    The validator's version moves with every release, so every release needs a new folder. If your artifact repository mirrors GitHub release downloads under the same paths, mise can fetch the validator from it instead. mise downloads it from a fixed URL, `https://github.com/PolicyStack/PolicyStack/releases/download/v<version>/`, with no GitHub API call and no token, and its [`url_replacements`](https://mise.jdx.dev/url-replacements.html) setting rewrites the start of every URL it requests:
+
+    ```sh
+    export MISE_URL_REPLACEMENTS='{"https://github.com/":"https://mirror.example.internal/github/"}'
+    ```
+
+    Or permanently, in `~/.config/mise/config.toml`:
+
+    ```toml
+    [settings.url_replacements]
+    "https://github.com/" = "https://mirror.example.internal/github/"
+    ```
+
+    Mirror each release's `policystack-validator_<os>_<arch>` binaries (`linux` and `darwin`, `amd64` and `arm64`), or only the platforms your workstations and runners use. Mirror its `SHA256SUMS` too if you pin checksums with `mise lock` ([`mise.toml`](https://github.com/PolicyStack/PolicyStack/blob/main/mise.toml) says how): `mise install` alone doesn't read it. Leave `MISE_OFFLINE` unset on machines that use the mirror, or mise never contacts it. Tools already in `mise-data` are not downloaded again; any tool the release pins that is not in `mise-data` is fetched from its own URL, rewritten only if a replacement matches it.
+
 ## Before you start
 
 ### What to mirror
@@ -77,9 +90,8 @@ For each new release, repeat the connected steps into a fresh folder and both si
 The mirrored catalog must hold every package, at the channel, that the elements you enable subscribe to; otherwise that element's `install` OperatorPolicy stays NonCompliant with no operator found in the channel. The validator's `imageset` command renders every element your fleet files enable, as Argo CD would, and writes the whole ImageSetConfiguration. From the repository root:
 
 ```sh
-make -C tools/validator build
-tools/validator/bin/policystack-validator imageset > imageset-config.yaml # (1)!
-tools/validator/bin/policystack-validator imageset acm-dc2 prod-west-1 prod-west-2 > imageset-config.yaml # (2)!
+policystack-validator imageset > imageset-config.yaml # (1)!
+policystack-validator imageset acm-dc2 prod-west-1 prod-west-2 > imageset-config.yaml # (2)!
 ```
 
 1.  Every fleet file in `fleet/` and `fleet/hubs/`.
@@ -154,7 +166,7 @@ mirror:
 
 ### PolicyStack releases
 
-Your repository is created and updated from upstream's Git tags, mirrored in [Workstation](#workstation); there is no chart repository to mirror. CI runners need the same folder and variables on the same OS and architecture, or your own Go module proxy as `GOPROXY`. The validator's CRDs are committed in `tools/validator/crds/`, so it needs nothing else from the internet ([CRD schemas](../develop/validation.md#crd-schemas)).
+Your repository is created and updated from upstream's Git tags, mirrored in [Workstation](#workstation); there is no chart repository to mirror. CI runners install Helm and the validator with mise ([CI workflows](../reference/ci.md)): give them the same folder and variables on the same OS and architecture, or point mise at your mirrors with `url_replacements` ([Workstation](#workstation)). The validator's CRDs are committed in `tools/validator/crds/`, so it needs nothing else from the internet ([CRD schemas](../develop/validation.md#crd-schemas)).
 
 ### Git and the hub's Argo CD
 

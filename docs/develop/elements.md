@@ -9,7 +9,7 @@ reads, with its default, is in the
 
 | Need | For | Without it |
 |---|---|---|
-| `mise install`, then `mise activate` ([Setup](../contributing.md#setup)) | The pinned Go, Helm, uv and prek the validator, hooks and `create-element.sh` use | `make -C tools/validator` can't find `go`, or renders with another Helm than Argo CD. Without uv, `create-element.sh` stops after creating `stack/<name>/` with `README not generated: ...`: run the command it names instead of rerunning the script |
+| `mise install`, then `mise activate` ([Setup](../contributing.md#setup)) | The pinned Helm, uv, prek and `policystack-validator` binary the `mise run` tasks and hooks use | The validator isn't found, or renders with another Helm than Argo CD. Without uv, `mise run new-element` stops after creating `stack/<name>/` with `README not generated: ...`: run the command it names instead of rerunning the task |
 | `prek install` (optional) | Runs the repo hooks, including `element-readmes`, on each commit | A stale README fails CI instead of your commit |
 | A nonprod cluster in your fleet | Step 10 | Stop after step 9 and rely on CI |
 
@@ -18,14 +18,14 @@ reads, with its default, is in the
 1.  **Scaffold.**
 
     ```sh
-    tools/create-element.sh demo "Demo element"
+    mise run new-element demo "Demo element"
     ```
 
-    Copies the [sample element](#sample-element) to `stack/demo/`, renames `my-element` to `demo`
-    and `myElement` to the camelCase values key (`cert-manager` → `certManager`), and generates the
-    README. It refuses a name that isn't kebab-case, is over
-    17 characters, or collides with another element ([Naming](#naming)). In your repository the element
-    is yours (copier never touches it), and it starts as `preview`
+    Runs `tools/create-element.sh`, which copies the [sample element](#sample-element) to
+    `stack/demo/`, renames `my-element` to `demo` and `myElement` to the camelCase values key
+    (`cert-manager` → `certManager`), and generates the README. It refuses a name that isn't
+    kebab-case, is over 17 characters, or collides with another element ([Naming](#naming)). In your
+    repository the element is yours (copier never touches it), and it starts as `preview`
     ([Versions and deprecation](#versions-and-deprecation)).
 
     Operator `demo` points at package `demo-operator`, which doesn't exist, and
@@ -112,12 +112,12 @@ reads, with its default, is in the
 6.  **Preview.**
 
     ```sh
-    make -C tools/validator preview ELEMENT=demo CLUSTER=nonprod-west-1
+    mise run preview demo --cluster nonprod-west-1
     ```
 
     Writes `demo.yaml`, the Policies after Helm, and `demo.evaluated.yaml`, the objects ACM would
-    apply on an empty cluster. `CLUSTER` names one of your fleet files. Only the element itself is
-    forced on: `LAYER` adds a values file (to turn on an optional piece), `OBJECTS` adds cluster
+    apply on an empty cluster. `--cluster` names one of your fleet files. Only the element itself is
+    forced on: `--layer` adds a values file (to turn on an optional piece), `--objects` adds cluster
     objects for `lookup` to find ([Preview](validation.md#preview)). A run with the result you want can
     become a [test case](#tests).
 
@@ -127,7 +127,7 @@ reads, with its default, is in the
 8.  **Validate.**
 
     ```sh
-    make -C tools/validator validate ELEMENT=demo
+    mise run validate --element demo
     ```
 
     Runs every [rule](../reference/rules.md) and the element's test cases
@@ -385,14 +385,14 @@ spec:
     - `schemas/` covers its own element only; `lifecycle/` reads `lifecycle/schemas/` for all
       [engines](../concepts/lifecycle.md). A kind the validator already knows keeps its built-in
       definition.
-    - A declared kind has no objects, so the `lookup` still finds nothing. Objects from `OBJECTS` in
+    - A declared kind has no objects, so the `lookup` still finds nothing. Objects from `--objects` in
       [preview](validation.md#preview) or a test case's `cluster` also make their kind known, but only
       for that run; `validate` passes none, so declare the kind anyway. A `lookup` of the CRD itself
       finds it.
     - A file that isn't a valid `apiextensions.k8s.io/v1` CRD, or a CRD declared twice, makes the
       validator ignore the whole directory with `warning POLICY081 [demo] schemas/ ignored: ...`, and
       the lookup error returns.
-    - The validator's hub holds no objects of these kinds, and `OBJECTS` never reach it, so a hub
+    - The validator's hub holds no objects of these kinds, and `--objects` never reach it, so a hub
       template reading an object an operator creates on the hub fails POLICY081. Adding one means
       changing `hubObjects` in `tools/validator/internal/acmtemplates/acmtemplates.go`; open an issue
       upstream.
@@ -418,8 +418,8 @@ cluster holds, and gets the list of objects its ConfigurationPolicies hand ACM, 
 
 So a case can't tell you whether the cluster becomes compliant, only whether the element asks for
 the right things given what it found. An edit that changes those instructions fails `validate`
-instead of a cluster. Cases live in `stack/<element>/tests.yaml`; `make -C tools/validator validate`
-runs them, and `make -C tools/validator test-element` runs only them.
+instead of a cluster. Cases live in `stack/<element>/tests.yaml`; `mise run validate`
+runs them, and `mise run test` runs only them.
 
 Write one when the result depends on values or cluster state and a wrong result would hurt:
 deletions, removals, guards. OperatorPolicies are not expanded: a case sees `install-<operator>-ns`
@@ -484,7 +484,7 @@ entry):
 ```
 
 ```sh
-make -C tools/validator test-element ELEMENT=machine-health CASE=worker-off
+mise run test --element machine-health --case worker-off
 ```
 
 ```text
@@ -492,7 +492,7 @@ ok   machine-health/worker-off
 1 passed, 0 failed
 ```
 
-Leave out `CASE` to run every case of the element, or both variables to run every case in `stack/`.
+Leave out `--case` to run every case of the element, or both flags to run every case in `stack/`.
 
 ### Case keys
 
@@ -501,7 +501,7 @@ Leave out `CASE` to run every case of the element, or both variables to run ever
 
 | Key | Holds |
 |---|---|
-| `name` | Required. Lowercase letters, digits and `-`, unique in the file. `CASE` selects it |
+| `name` | Required. Lowercase letters, digits and `-`, unique in the file. `--case` selects it |
 | `values` | The values this case sets, written from the top like a file in `values/`: `stack.<elementKey>` (camelCase, `machine-health` is `machineHealth`), or a fleet file key such as `version` |
 | `cluster` | The objects on the managed cluster that `lookup` finds: `oc get <kind> <name> -o yaml`, cut to the fields the templates read. Default: empty |
 | `expected` | [Entries](#entries) the element must hand ACM |
@@ -538,7 +538,7 @@ An `expected` entry passes when an applied object has the same `apiVersion`, `ki
 - a map matches when every key it lists matches;
 - a list matches when each of its items matches some item in the object's list, in any order;
 - any other value must be equal and of the same type: `"1"` doesn't match `1`. Copy values as
-  `PRINT=1` prints them.
+  `--print` prints them.
 
 An `absent` entry fails when any applied object has its `apiVersion`, `kind`, name and, if set,
 namespace and `template`, whatever its `complianceType`.
@@ -551,14 +551,14 @@ namespace and `template`, whatever its `complianceType`.
     An object is applied when a rendered ConfigurationPolicy lists it after its ACM templates run,
     whatever its `complianceType` and `remediationAction`. Not applied: an object `skipObject` drops;
     an object whose template stops because `fromSecret`, `fromConfigMap` or `copySecretData` names
-    an object `cluster` lacks (`PRINT=1` marks these `looks up an object the cluster lacks`); an
+    an object `cluster` lacks (`--print` marks these `looks up an object the cluster lacks`); an
     object whose template fails (POLICY081, which fails the case anyway). A `lookup` that finds
     nothing doesn't stop a template.
 
 ### Matching one template
 
 Without `template`, an entry matches an object from any ConfigurationPolicy. When two list the same
-object, `template` (the ConfigurationPolicy name, `<policy>-<template>`, as `PRINT=1` and the README
+object, `template` (the ConfigurationPolicy name, `<policy>-<template>`, as `--print` and the README
 show it) picks one; a name no rendered ConfigurationPolicy has fails the case. In api-hardening,
 `kubeadmin-absent` reports Secret `kube-system/kubeadmin` with an inform-only `mustnothave`, and
 `kubeadmin-removal` deletes it once its checks pass. Case `kubeadmin-no-idp` checks that without an
@@ -581,7 +581,7 @@ identity provider, removal leaves the Secret while `kubeadmin-absent` still repo
 2.  Print what the element applies:
 
     ```sh
-    make -C tools/validator test-element ELEMENT=machine-health CASE=worker-off PRINT=1
+    mise run test --element machine-health --case worker-off --print
     ```
 
     The case fails with `a case without expected or absent` and above that prints every applied
@@ -591,7 +591,7 @@ identity provider, removal leaves the Secret while `kubeadmin-absent` still repo
 3.  Copy the objects the case is about into `expected`, each under `objectDefinition` with its
     `complianceType`, keeping only the fields the case decides (worker-off keeps the infra check's
     `selector` and drops the timeouts). Objects that must not appear go in `absent`.
-4.  Run it again without `PRINT=1` until it prints `ok`.
+4.  Run it again without `--print` until it prints `ok`.
 
 Keep cases few and small, one per situation the element treats differently: a case that copies whole
 objects breaks on every unrelated change.
@@ -623,7 +623,7 @@ The `at` line is where the entry starts (a PR annotation in CI).
 | `a case without expected or absent` | The case checks nothing yet |
 | `--objects: cluster.yaml: an object without a valid apiVersion, kind or metadata.name`, `... twice` | An object in `cluster` lacks one of those, or appears twice. The case doesn't render |
 | `line 9: ... unknown field "templte"`, `case worker-off twice`, `want a YAML list of cases` | `tests.yaml` is malformed. No case in the file runs |
-| `no test case nope in stack/machine-health/tests.yaml` | `ELEMENT` or `CASE` matches no case |
+| `no test case nope in stack/machine-health/tests.yaml` | `--element` or `--case` matches no case |
 
 Changed on purpose? Update the case. Otherwise fix the converter or its default.
 
@@ -667,7 +667,7 @@ Upstream elements have no version of their own: each release tag `vX.Y.Z` holds 
 every element ([Releases](../contributing.md#releases)). `Chart.yaml` `version` stays `0.1.0`; nothing
 reads it. Stability, `stable` or `preview`, is the `Chart.yaml` annotation `policystk.io/stability`,
 which the README shows ([Element stability](../reference/compatibility.md#element-stability)).
-`create-element.sh` writes `preview`; any other value fails the README generator. An element you wrote
+`mise run new-element` writes `preview`; any other value fails the README generator. An element you wrote
 may keep, change or drop it.
 
 ### Deprecating a key or an element
@@ -704,7 +704,7 @@ in order:
     stays supported ([Contributing](../contributing.md)).
 3.  **Eject** a copy that has diverged for good
     ([Skip, freeze, eject](../guides/upgrading.md#skip-freeze-eject-roll-back)). It is then yours, like
-    an element made with `create-element.sh`, which has no answers file.
+    an element made with `mise run new-element`, which has no answers file.
 
 ## Element reference
 

@@ -107,7 +107,7 @@ You create your repository from an upstream release with the launcher ([Create y
 | `fleet/`, `values/` | You | Fleet files and values layers. Every setting goes here. |
 | `stack/<element>/` with a `.copier-answers.yml` | Upstream, until you edit it | A tracked element, copied from an upstream release no newer than the framework's. |
 | `stack/<element>/` without one | You | An element you wrote or stopped tracking. |
-| `install/`, `lifecycle/`, `lib/`, `tools/`, `.github/workflows/`, hooks, `mise.toml`, `/.copier-answers.yml` | Framework | The hub's install chart, the cluster lifecycle chart, policy-library, the validator and launcher, CI and lint hooks (`.pre-commit-config.yaml`). `mise.toml` pins tool versions and defines the `ps`, `update` and `validate` tasks. Don't edit. |
+| `install/`, `lifecycle/`, `lib/`, `tools/`, `.github/workflows/`, hooks, `mise.toml`, `/.copier-answers.yml` | Framework | The hub's install chart, the cluster lifecycle chart, policy-library, the validator and launcher, CI and lint hooks (`.pre-commit-config.yaml`). `mise.toml` pins tool versions, the validator binary included, and defines the [tasks](../reference/launcher.md#tasks). Don't edit. |
 | `values.yaml` | Framework | Only `policyNamespace: pstack`. Changing it deletes and recreates every Policy ([Where Policies live](policies.md#where-policies-live)). |
 
 `mise run update` merges a newer framework release, and the element updates you pick, into a branch you review and merge like any other change ([Upgrading PolicyStack](../guides/upgrading.md)). Upstream supports the framework and unmodified elements only ([Tiers](../reference/compatibility.md#tiers)): an element you edit is yours to merge on every update, so keep settings in `values/`.

@@ -1,5 +1,5 @@
 # GitLab CI for a PolicyStack fleet repository: the validator, the secret scan and Render Diff, as
-# ci.yml, validate.yml and render-diff.yml run them on GitHub (docs/reference/ci.md#gitlab-ci).
+# ci.yml and render-diff.yml run them on GitHub (docs/reference/ci.md#gitlab-ci).
 # Framework file: copier updates it, so don't edit it. Tool versions come from mise.toml.
 
 workflow:
@@ -22,22 +22,18 @@ default:
 variables:
   # Full history: the scan reads the MR's commits, and .merged merges the MR into its target.
   GIT_DEPTH: "0"
-  GOTOOLCHAIN: local
   DEBIAN_FRONTEND: noninteractive
   # Installs and caches inside the project, where GitLab can cache them. Tools are installed by
   # name below, so mise exec never installs the rest of mise.toml.
   MISE_DATA_DIR: $CI_PROJECT_DIR/.mise
   MISE_CACHE_DIR: $CI_PROJECT_DIR/.mise/cache
   MISE_AUTO_INSTALL: "false"
-  GOMODCACHE: $CI_PROJECT_DIR/.mise/go/mod
-  GOFLAGS: -modcacherw # Go writes the module cache read-only, which the runner then can't clean
-  GOCACHE: $CI_PROJECT_DIR/.mise/go/build
 
 .tools:
   cache:
     key:
       prefix: $CI_JOB_NAME_SLUG
-      files: [mise.toml, tools/validator/go.sum]
+      files: [mise.toml]
     paths: [.mise/]
 
 # The runner fetches only the pipeline's own ref: an MR pipeline has no origin/* branches, a push
@@ -61,12 +57,11 @@ validate:
     DEFAULT_BRANCH: $CI_DEFAULT_BRANCH # POLICY053: Argo CD reads fleet/ there
   script:
     - apt-get update -qq && apt-get install -qq -y --no-install-recommends make >/dev/null
-    - mise install go helm
-    # CI= drops the GitHub annotations, so findings print as text.
+    - mise install helm http:policystack-validator
     # BASE_BRANCH is the MR's target, which GitHub passes as GITHUB_BASE_REF (POLICY052).
-    - mise exec -- make -C tools/validator validate CI= BASE_BRANCH="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}"
+    - mise exec -- make -C tools/validator validate BASE_BRANCH="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}"
 
-# Advisory, as in validate.yml: the next GitOps Helm. Keep the version equal to validate.yml's.
+# Advisory, as in ci.yml validate: the next GitOps Helm. Keep the version equal to ci.yml's.
 validate (helm 4.2.1):
   extends: validate
   variables:
@@ -103,7 +98,7 @@ render-diff:
         - fleet/**/*
         - .gitlab-ci.yml
         - .github/scripts/render-diff.sh
-        - tools/validator/**/*
+        - mise.toml
   allow_failure: true
   variables:
     DEFAULT_BRANCH: $CI_DEFAULT_BRANCH
@@ -115,8 +110,8 @@ render-diff:
   artifacts:
     paths: [render-diff.patch]
   script:
-    - apt-get update -qq && apt-get install -qq -y --no-install-recommends make jq openssl >/dev/null
-    - mise install go helm yq@4.54.3
+    - apt-get update -qq && apt-get install -qq -y --no-install-recommends jq openssl >/dev/null
+    - mise install helm http:policystack-validator yq@4.54.3
     - |
       # The script renders HEAD^1, the target's tip, against HEAD. Without a merge commit the MR
       # adds nothing to the target. As in render-diff.yml, without fleet files there is no cluster.
@@ -127,7 +122,6 @@ render-diff:
       elif [ -z "$fleet" ]; then
         echo "No fleet files, nothing to render."
       else
-        mise exec -- make -C tools/validator build
         : > "$GITHUB_OUTPUT"
         mise exec yq@4.54.3 -- .github/scripts/render-diff.sh
         changed=$(sed -n '/^changed=/{s///p;q}' "$GITHUB_OUTPUT")

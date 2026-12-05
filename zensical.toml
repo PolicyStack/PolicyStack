@@ -175,6 +175,9 @@ pymdownx.superfences.custom_fences = [
 "start/install.md#existing-hub-check-compatibility" = "guides/operators.md#existing-hub-check-compatibility"
 "start/install.md#enable-the-elements" = "guides/operators.md#enable-the-elements"
 "start/install.md#teardown" = "reference/install.md#teardown"
+"start/install.md#example-files" = "concepts/values.md#example-files"
+"start/install.md#add-elements" = "reference/launcher.md#add"
+"start/install.md#turn-elements-on" = "start/first-cluster.md#enable-an-element"
 # Docs consolidation: sections moved to their owning page.
 "concepts/overview.md#what-lives-on-the-hub" = "reference/install.md#objects"
 "concepts/overview.md#your-repositorys-ci" = "reference/ci.md"

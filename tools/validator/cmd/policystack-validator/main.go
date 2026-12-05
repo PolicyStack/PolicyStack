@@ -41,7 +41,6 @@ func realMain() error {
 		valuesDir   = flag.String("values-dir", "", "override values/ (default <repo>/values)")
 		fixturesDir = flag.String("fixtures-dir", "", "fleet files to render, hubs in its hubs/ (default <repo>/tools/validator/testdata/clusters, with tools/sample-element)")
 		github      = flag.Bool("github", false, "emit GitHub Actions ::error/::warning annotations")
-		severity    = flag.String("severity", "error", "fail threshold: error|warning")
 		skipFlag    = flag.String("skip", "", "comma-separated rule IDs to skip")
 		onlyFlag    = flag.String("only", "", "comma-separated rule IDs to run exclusively")
 		extraValues = flag.String("extra-values", "", "comma-separated values files appended (highest precedence) to every cascade but lifecycle's")
@@ -121,7 +120,7 @@ func realMain() error {
 		_ = (reporter.Pretty{}).Write(os.Stdout, res.Findings)
 	}
 
-	if shouldFail(res, *severity) {
+	if res.Errors > 0 {
 		os.Exit(1)
 	}
 	return nil
@@ -202,15 +201,6 @@ func printImageSet(args []string) int {
 	}
 	_, _ = os.Stdout.Write(out)
 	return 0
-}
-
-func shouldFail(r run.Result, threshold string) bool {
-	switch threshold {
-	case "warning":
-		return r.Errors > 0 || r.Warnings > 0
-	default:
-		return r.Errors > 0
-	}
 }
 
 func splitCSV(s string) []string {

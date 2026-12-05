@@ -1,6 +1,26 @@
 # Tools only upstream's own checks use (upstream.yml, docs/contributing.md#setup), loaded on top of
 # mise.toml when MISE_ENV=upstream. copier leaves this file out of a copy.
 [tools]
+# Builds tools/validator, whose Go libraries live in its go.mod.
+go = "1.27.4"
 # helm-unittest as a standalone binary, so no Helm plugin install is needed: `untt <chart>`.
 "github:helm-unittest/helm-unittest" = { version = "1.2.1", rename_exe = "untt" }
 golangci-lint = "2.15.0"
+# Lint the framework's own workflows, scripts and Python, which adopters must not edit
+# (.pre-commit-config.upstream.yaml).
+"aqua:rhysd/actionlint" = "1.7.12"
+shellcheck = "0.11.0"
+zizmor = "1.33.1"
+ruff = "0.17.6"
+
+[settings]
+# Upstream builds the validator from source (tools/validator/Makefile). The release PR pins a
+# version whose binary exists only once that release is cut.
+disable_tools = ["http:policystack-validator"]
+
+[tasks.lint]
+description = "Run both hook files over every file, as ci.yml and upstream.yml do"
+run = [
+  "prek run --all-files",
+  "prek run --all-files --config .pre-commit-config.upstream.yaml",
+]

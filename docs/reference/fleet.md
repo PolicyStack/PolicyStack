@@ -57,7 +57,7 @@ The `policystack` ApplicationSet reads `revision`, `valueFiles`, `version` and `
 
 ### What CI rejects
 
-POLICY050 checks every fleet file in your CI and in `make -C tools/validator validate`: YAML errors, unknown or empty keys, unquoted values Argo CD would misread ([Quote numbers and booleans](#quote-numbers-and-booleans)), bad `valueFiles` entries, a `hub` with no hub file, and every key combination the table above forbids. The full list is the POLICY050 row in [Validator rules](rules.md).
+POLICY050 checks every fleet file in your CI and in `mise run validate`: YAML errors, unknown or empty keys, unquoted values Argo CD would misread ([Quote numbers and booleans](#quote-numbers-and-booleans)), bad `valueFiles` entries, a `hub` with no hub file, and every key combination the table above forbids. The full list is the POLICY050 row in [Validator rules](rules.md).
 
 POLICY052 then checks the `revision` ([Revision](#revision)) and each `installRevision`: it fails one that doesn't resolve, or whose commit has no `install/templates/install.yaml`.
 

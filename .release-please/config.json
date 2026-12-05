@@ -15,6 +15,10 @@
       "extra-files": [
         {
           "type": "generic",
+          "path": "mise.toml"
+        },
+        {
+          "type": "generic",
           "path": "install/Chart.yaml"
         },
         {

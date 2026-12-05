@@ -122,9 +122,9 @@ def test_tag_error_lists_releases():
         cli._check_tag("latest", rows)
 
 
-def test_summary_names_policy011_and_skips_installed(capsys):
-    """ux/D2, D14: deps of disabled policies are named with when POLICY011 fails, and installed
-    ones aren't listed."""
+def test_summary_names_optional_and_skips_installed(capsys):
+    """ux/D2, D14: deps of disabled policies are named with when to add them, and installed ones
+    aren't listed."""
     elements = {
         "ambient-mesh": el("ambient-mesh", optional=("odf", "tempo")),
         "odf": el("odf"),
@@ -132,8 +132,8 @@ def test_summary_names_policy011_and_skips_installed(capsys):
     }
     cli._summary(elements, {"ambient-mesh"}, {}, {}, have={"odf"})
     assert capsys.readouterr().out.splitlines()[-1] == (
-        "  not added, named only by policies that ship disabled; POLICY011 fails once a "
-        "cluster enables one: ambient-mesh -> tempo"
+        "  not added, needed only by policies that ship off; add it before you turn one on: "
+        "ambient-mesh -> tempo"
     )
 
 

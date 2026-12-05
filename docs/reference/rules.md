@@ -16,8 +16,8 @@ that reads the render points at the values layer that set the field, not the ele
 ([Reading the output](../develop/validation.md#reading-the-output)).
 
 !!! note "No opt-out in a PR"
-    CI runs `make -C tools/validator validate`, whose flags are fixed in the Makefile, so a PR can't
-    skip a rule. `--skip`/`--only` work only when you run the binary by hand.
+    CI runs `make -C tools/validator validate`, which `mise run validate` also runs. Its flags are
+    fixed in the Makefile, so a PR can't skip a rule. `--skip`/`--only` work only when you run the binary by hand.
 
 ??? info "Terms the table uses"
     | Term | Meaning |

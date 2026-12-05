@@ -3,18 +3,17 @@
 The GitHub Actions workflows in `.github/workflows/` that check your fleet repository. copier copies
 them with the framework and framework updates change them, so don't edit them
 ([Tiers](compatibility.md#tiers)). The checks that cover real clusters are the `fleet/` pass of
-[Policy Validate](#policy-validate) and [Render Diff](#render-diff); the rest guard the framework. A
+[`validate`](#policy-validate) and [Render Diff](#render-diff); the rest guard the framework. A
 repository on GitLab runs the same checks from `.gitlab-ci.yml` ([GitLab CI](#gitlab-ci)).
 
 | Workflow | Trigger | Fails when |
 | -------- | ------- | ---------- |
-| [CI](#ci) (`ci.yml`) | Every PR and `main` push | A hook, the secret scan or the validator fails |
+| [CI](#ci) (`ci.yml`) | Every PR and `main` push | A hook or the [secret scan](#secret-scan) fails, or [`validate`](#policy-validate): a validator error, a failing element test case, a bad fleet pin, a broken install chart |
 | [PR Title](#pr-title) (`pr-title.yml`) | Every PR, title edits included | The title is not a Conventional Commit |
-| [Policy Validate](#policy-validate) (`validate.yml`) | Called by CI | A validator error, a failing element test case, a bad fleet pin, a broken install chart |
-| [Render Diff](#render-diff) (`render-diff.yml`) | PRs into the default branch changing `stack/`, `lifecycle/`, `lib/`, `install/`, `values/`, `values.yaml`, `fleet/`, `tools/validator/` or Render Diff itself | Never: it only comments, and only when `fleet/` has files |
+| [Render Diff](#render-diff) (`render-diff.yml`) | PRs into the default branch changing `stack/`, `lifecycle/`, `lib/`, `install/`, `values/`, `values.yaml`, `fleet/`, `tools/validator/`, `mise.toml` or Render Diff itself | Never: it only comments, and only when `fleet/` has files |
 
-A new push to a PR cancels its running CI and Render Diff. CI and Policy Validate can also be started
-from the Actions tab. Upstream PolicyStack runs two more workflows that copier leaves out
+A new push to a PR cancels its running CI and Render Diff. CI can also be started from the Actions
+tab. Upstream PolicyStack runs two more workflows that copier leaves out
 ([Upstream CI](../contributing.md#upstream)).
 
 ## Required checks
@@ -60,10 +59,10 @@ Label and `openshift-gitops` Secret rights also change what a cluster runs ([Lab
 | Job | Runs |
 | --- | ---- |
 | `lint` | `prek run --all-files --show-diff-on-failure`: the [hooks](#hooks), with only their tools installed from `mise.toml`. On a PR, then the [secret scan](#secret-scan) of the PR's commits |
-| `validate` | [Policy Validate](#policy-validate) |
+| `validate` | The [validator](#policy-validate), once per Helm version |
 | `ci` | The required check over `lint` and `validate` |
 
-Tool versions come from `mise.toml`.
+Tool versions, the validator's included, come from `mise.toml`.
 
 ### Hooks
 
@@ -73,20 +72,20 @@ prek is a pre-commit-compatible hook runner, installed by `mise install`. It rea
 | Hook | Checks |
 | ---- | ------ |
 | `check-yaml`, `trailing-whitespace`, `end-of-file-fixer`, `check-merge-conflict`, `check-added-large-files` | prek builtins. `check-merge-conflict` runs with `--assume-in-merge`, so it also fails conflict markers committed after an update |
-| `actionlint`, `zizmor` | Workflow syntax, and an offline workflow security audit |
 | `gitleaks` | Staged changes, for secrets ([Secret scan](#secret-scan)). Never the whole tree, even under `--all-files` |
-| `shellcheck` | Shell scripts |
-| `ruff-check`, `ruff-format` | Every Python file (`tools/*.py`, `tools/policystack/`) |
 | `element-readmes` | Regenerates `stack/*/README.md` with `tools/doc-generator.py` (`uv run`), except for elements with a `.copier-answers.yml`, whose README is upstream's ([Element reference](../develop/elements.md#element-reference)) |
 
 Every builtin but `check-merge-conflict` skips `templates/`, `converters/` and `__snapshot__/`, which are
 YAML only once rendered. Every hook skips `tools/validator/crds/`.
 
-A hook that rewrites a file (`trailing-whitespace`, `end-of-file-fixer`, `ruff-format`,
-`element-readmes`) fails. Commit what it wrote:
+Upstream also lints its own workflows, scripts and Python (actionlint, zizmor, shellcheck, ruff) from
+`.pre-commit-config.upstream.yaml`, which copier leaves out. Those files are framework, so your
+repository doesn't lint them, and a workflow or script you add yourself isn't linted either.
+
+A hook that rewrites a file (`trailing-whitespace`, `end-of-file-fixer`, `element-readmes`) fails. Commit what it wrote:
 
 ```sh
-prek run --all-files   # rewrites what it can
+mise run lint          # prek run --all-files, as CI runs it; rewrites what it can
 git add -u             # stage the rewritten files; add a new element's README by path
 prek install           # optional: run the hooks on every commit
 ```
@@ -122,6 +121,33 @@ gitleaks git --log-opts="--diff-merges=first-parent origin/main..HEAD" --redact
     root, one per line, such as `values/clusters/prod.yaml:generic-api-key:12`. It stops matching
     when the line moves.
 
+### Validate { #policy-validate }
+
+The `validate` job runs the [validator](../develop/validation.md): `make -C tools/validator validate`,
+every pass ([What `validate` runs](../develop/validation.md#what-validate-runs)). Findings are
+annotated on the PR at the file and line to fix, a failing element
+[test case](../develop/elements.md#tests) at its entry in `tests.yaml`. Errors fail the job, warnings
+only annotate. mise downloads Helm and the `policystack-validator` binary from the release
+`mise.toml` pins; beyond that the job needs no network: the
+[CRDs](../develop/validation.md#crd-schemas) are committed. Upstream, which has the validator's
+source, builds it with Go instead.
+
+In your repository the `fleet/` pass adds three checks, each defined in
+[Validator rules](rules.md#rules):
+
+| Rule | Fails the PR when |
+|---|---|
+| POLICY052 | A fleet file's `revision` or a hub file's `installRevision` doesn't resolve, lacks what the file uses, or is on a framework release its hub can't render. The pass renders the PR's tree, not each pin, so what a pinned cluster gets is in [Render Diff](#render-diff) |
+| POLICY053 | A changed fleet file pins a commit that fails to render or fails a safety rule |
+| POLICY071 | `install/`, which every hub syncs, is broken. Checked once `fleet/` has a file |
+
+The job runs twice, as two checks:
+
+| Check | Helm | Fails `ci` |
+|---|---|---|
+| `validate (helm floor)` | 3.18.4 from `mise.toml`, what OpenShift GitOps 1.18, the oldest PolicyStack supports, bundles: a pass means the hub renders it too | Yes |
+| `validate (helm 4.2.1)` | 4.2.1, the next GitOps Helm | No (`continue-on-error`) until Argo CD 3.5 ships in OpenShift GitOps or Helm 3 reaches end of life on 2027-02-10, whichever comes first |
+
 ## PR Title
 
 Squash merges make the PR title the commit subject, so it must match:
@@ -144,35 +170,11 @@ Editing the title re-runs the check. Upstream, the titles drive releases
 ([Releases](../contributing.md#releases)); in your repository they only keep history readable. If
 you don't want the check, drop `pr-title` from your ruleset.
 
-## Policy Validate
-
-Runs the [validator](../develop/validation.md): `make -C tools/validator validate`, every pass
-([What `validate` runs](../develop/validation.md#what-validate-runs)). Findings are annotated on the
-PR at the file and line to fix, a failing element [test case](../develop/elements.md#tests) at its
-entry in `tests.yaml`. Errors fail the job, warnings only annotate. The job needs no network beyond Go
-modules: the [CRDs](../develop/validation.md#crd-schemas) are committed.
-
-In your repository the `fleet/` pass adds three checks, each defined in
-[Validator rules](rules.md#rules):
-
-| Rule | Fails the PR when |
-|---|---|
-| POLICY052 | A fleet file's `revision` or a hub file's `installRevision` doesn't resolve, lacks what the file uses, or is on a framework release its hub can't render. The pass renders the PR's tree, not each pin, so what a pinned cluster gets is in [Render Diff](#render-diff) |
-| POLICY053 | A changed fleet file pins a commit that fails to render or fails a safety rule |
-| POLICY071 | `install/`, which every hub syncs, is broken. Checked once `fleet/` has a file |
-
-The job runs twice:
-
-| Leg | Helm | Fails `ci` |
-|---|---|---|
-| Floor | 3.18.4 from `mise.toml`, what OpenShift GitOps 1.18, the oldest PolicyStack supports, bundles: a pass means the hub renders it too | Yes |
-| Next | 4.2.1, the next GitOps Helm | No (`continue-on-error`) until Argo CD 3.5 ships in OpenShift GitOps or Helm 3 reaches end of life on 2027-02-10, whichever comes first |
-
 ## Render Diff
 
 Comments on the PR with what the merge changes in each `fleet/` cluster's rendered Policies, and in
 each hub's `install/`. Upstream ships no fleet files, so it acts only in your repository. It never
-blocks a merge and runs no rules: findings come from Policy Validate.
+blocks a merge and runs no rules: findings come from [`validate`](#policy-validate).
 
 ```markdown
 ### Fleet render: 4 cluster(s) change
@@ -224,19 +226,19 @@ summary. Rendering takes about 30 seconds per distinct commit.
 
 copier copies `.gitlab-ci.yml` into every repository next to `.github/`; each platform ignores the
 other's files. It is framework, so don't edit it. It runs the checks above with the same commands
-and `mise.toml` versions, in `ghcr.io/jdx/mise` pinned by tag and digest, plus `make`, `jq` and
-`openssl` from the image's Debian release and a pinned yq. GitLab caches tools and Go modules in
-`.mise/` per job.
+and `mise.toml` versions, Helm and the validator binary included, in `ghcr.io/jdx/mise` pinned by
+tag and digest, plus `make`, `jq` and `openssl` from the image's Debian release and a pinned yq.
+GitLab caches the tools in `.mise/` per job, keyed on `mise.toml`.
 
 | Job | Pipelines | Same as | Fails the pipeline |
 | --- | --------- | ------- | ------------------ |
-| `validate` | Every MR, every push to the default branch, **Build > Pipelines > New pipeline** | [Policy Validate](#policy-validate), Helm 3.18.4 | Yes |
-| `validate (helm 4.2.1)` | The same | Policy Validate's advisory leg | No (`allow_failure`) |
+| `validate` | Every MR, every push to the default branch, **Build > Pipelines > New pipeline** | [`validate (helm floor)`](#policy-validate), Helm 3.18.4 | Yes |
+| `validate (helm 4.2.1)` | The same | `validate (helm 4.2.1)`, the advisory check | No (`allow_failure`) |
 | `gitleaks` | Every MR | The [secret scan](#secret-scan) of every commit in the MR | Yes |
-| `render-diff` | MRs into the default branch that change the paths in [Render Diff](#render-diff), `.gitlab-ci.yml` included | [Render Diff](#render-diff), as an MR note | No (`allow_failure`) |
+| `render-diff` | MRs into the default branch that change the paths in [Render Diff](#render-diff) but `tools/validator/`, `.gitlab-ci.yml` included | [Render Diff](#render-diff), as an MR note | No (`allow_failure`) |
 
 The [hooks](#hooks) and [PR Title](#pr-title) don't run on GitLab; run the hooks locally with
-`prek install`. The pipeline's own status is the gate, with no `ci` job. **Settings > CI/CD >
+`mise run lint`, or on every commit after `prek install`. The pipeline's own status is the gate, with no `ci` job. **Settings > CI/CD >
 General pipelines > Auto-cancel redundant pipelines** cancels an MR's running pipeline on a new push.
 
 ??? note "Differences from GitHub"
@@ -291,6 +293,6 @@ note by hand.
 
 ## Dependencies
 
-Your repository runs no dependency bot. Tool, Go module, Python package and Action pins reach you
+Your repository runs no dependency bot. Tool, validator, Python package and Action pins reach you
 with framework updates ([Upgrading PolicyStack](../guides/upgrading.md)); upstream bumps them
 ([Dependencies](../contributing.md#dependencies)).

@@ -226,14 +226,24 @@ done
 
 # install/ reaches every hub whose installRevision follows the default branch. The release version
 # line in install/Chart.yaml is left out. --name-status ignores -I, so a file is listed only when
-# --numstat, which honours it, has the file too.
-iflags=(--no-renames -I x-release-please-version "$base" "$head" -- install)
+# --numstat, which honours it, has the file too. A file whose only changes are comments, YAML `#`
+# lines or Helm {{/* */}} blocks, or blank lines, is left out too.
+dflags=(--no-renames -I x-release-please-version "$base" "$head")
+iflags=("${dflags[@]}" -- install)
 touched=$(git -C "$work/head" diff --numstat "${iflags[@]}" | cut -f3)
+# uncommented <rev> <path>: the file at rev without comments and blank lines; empty when it's missing
+uncommented() {
+  git -C "$work/head" show "$1:$2" 2>/dev/null |
+    perl -0pe 's/\{\{-?\s*\/\*.*?\*\/\s*-?\}\}//gs; s/^[ \t]*#.*\n//mg; s/^[ \t]*\n//mg'
+}
+kept=()
 while read -r s f; do
-  [ -z "$f" ] || ! grep -qxF -- "$f" <<< "$touched" || install+=("$(row "$(md <<< "$f")" "$s")")
+  if [ -z "$f" ] || ! grep -qxF -- "$f" <<< "$touched" ||
+    cmp -s <(uncommented "$base" "$f") <(uncommented "$head" "$f"); then continue; fi
+  kept+=("$f") install+=("$(row "$(md <<< "$f")" "$s")")
 done < <(git -C "$work/head" diff --name-status "${iflags[@]}")
 if [ ${#install[@]} -gt 0 ]; then
-  git -C "$work/head" diff "${iflags[@]}" | tee -a "$work/stable-gate.patch" |
+  git -C "$work/head" diff "${dflags[@]}" -- "${kept[@]}" | tee -a "$work/stable-gate.patch" |
     sed -E '/^(diff --git|index|new file|deleted file) /d' > "$work/details/_install"
   sample[_install]=install/
 fi

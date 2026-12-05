@@ -83,8 +83,10 @@ check masked-inputs true '`config.namespace` removed' \
   'y "del(.stack.gitops.config.namespace)" stack/gitops/values.yaml &&
    printf "stack:\n  gitops:\n    config:\n      namespace: openshift-gitops\n" > tools/validator/testdata/profiles/mask.yaml'
 # install/ reaches every hub that follows main; the release version line alone does not.
-check install-changed true '| `install/values.yaml` | M |' 'echo "# x" >> install/values.yaml'
+check install-changed true '| `install/values.yaml` | M |' 'echo "x: 1" >> install/values.yaml'
 check install-version false 'No stable element changes.' 'sed -i "s/^version: [0-9.]*/version: 9.9.9/" install/Chart.yaml'
+check install-comments false 'No stable element changes.' 'sed -i "1s/^# /# Edited. /" install/templates/install.yaml && sed -i "2s/^/  Edited./" install/operators/templates/operators.yaml && printf "\n# x\n" >> install/values.yaml'
+check install-comment-and-code true '| `install/templates/install.yaml` | M |' 'sed -i "1s/^# /# Edited. /" install/templates/install.yaml && echo "# x" >> install/values.yaml && sed -i "s/preserveResourcesOnDeletion: true/preserveResourcesOnDeletion: false/" install/templates/install.yaml'
 check install-version-and-more true '| `install/Chart.yaml` | M |' 'sed -i "s/^version: [0-9.]*/version: 9.9.9/" install/Chart.yaml && echo "# x" >> install/Chart.yaml'
 
 [ "$fails" = 0 ] || { echo "$fails case(s) failed"; exit 1; }

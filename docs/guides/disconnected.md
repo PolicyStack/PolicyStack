@@ -23,7 +23,7 @@ The workstation you run the launcher and `validate` from needs what [Installatio
 ```sh
 mkdir ~/ps-offline && cd ~/ps-offline
 git clone --mirror https://github.com/PolicyStack/PolicyStack.git
-git -C PolicyStack.git archive v2.0.1 mise.toml tools/policystack | tar -x # (1)!
+git -C PolicyStack.git archive v2.1.0 mise.toml tools/policystack | tar -x # (1)!
 cp "$(command -v mise)" .
 export MISE_DATA_DIR=$PWD/mise-data UV_CACHE_DIR=$PWD/uv-cache
 ./mise trust mise.toml && ./mise install # (2)!

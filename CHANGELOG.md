@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.1.0](https://github.com/PolicyStack/PolicyStack/compare/v2.0.1...v2.1.0) (2026-12-06)
+
+
+### Features
+
+* **ci:** Added validator binaries to CI and mise ([#136](https://github.com/PolicyStack/PolicyStack/issues/136)) ([877c8ce](https://github.com/PolicyStack/PolicyStack/commit/877c8ce2b15e4fe3593d14d8cdb983a163a8d209))
+* **tests:** Added yaml tests and schema declarations inside each element ([#131](https://github.com/PolicyStack/PolicyStack/issues/131)) ([c2a0c38](https://github.com/PolicyStack/PolicyStack/commit/c2a0c38f6c1f69edc0f60a72085da9b14f119cb1))
+* **validator:** one element test harness and simplification w/ docs ([#133](https://github.com/PolicyStack/PolicyStack/issues/133)) ([7c1a353](https://github.com/PolicyStack/PolicyStack/commit/7c1a353f6fd759b299ccf7f588ceb30647b26bb8))
+
 ## [2.0.1](https://github.com/PolicyStack/PolicyStack/compare/v2.0.0...v2.0.1) (2026-12-02)
 
 

@@ -1,0 +1,2988 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://policystk.io/2.1/guides/disconnected/">
+      
+      
+      
+      
+        <link rel="prev" href="../upgrades/">
+      
+      
+        <link rel="next" href="../global-hub/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.3">
+    
+    
+      
+        <title>Disconnected clusters - PolicyStack</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.e2cf241e.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="PolicyStack" class="md-header__button md-logo" aria-label="PolicyStack" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            PolicyStack
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Disconnected clusters
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="teal"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="teal"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="teal"  aria-label="Switch to system preference"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/PolicyStack/PolicyStack" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    PolicyStack/PolicyStack
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../start/install/" class="md-tabs__link">
+          
+  
+  Get started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/overview/" class="md-tabs__link">
+          
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../rollout/" class="md-tabs__link">
+          
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../elements/acs/" class="md-tabs__link">
+          
+  
+  Elements
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../develop/elements/" class="md-tabs__link">
+          
+  
+  Develop
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/fleet/" class="md-tabs__link">
+          
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../contributing/" class="md-tabs__link">
+        
+  
+  Contributing
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="PolicyStack" class="md-nav__button md-logo" aria-label="PolicyStack" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>
+
+    </a>
+    PolicyStack
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/PolicyStack/PolicyStack" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    PolicyStack/PolicyStack
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Get started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Get started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/first-cluster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  First cluster
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Concepts
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Concepts
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How PolicyStack works
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/acm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ACM policies in brief
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/elements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How an element is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/values/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Values cascade
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Placement
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Cluster lifecycle
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/removal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Removal and pruning
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ApplicationSets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guides
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guides
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rollout/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rolling out changes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operators/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Operator versions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building clusters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrades/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenShift upgrades
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Disconnected clusters
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Disconnected clusters
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#workstation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Workstation
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#before-you-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Before you start
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Before you start">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-to-mirror" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What to mirror
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#policystack-releases" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        PolicyStack releases
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#git-and-the-hubs-argo-cd" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Git and the hub's Argo CD
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#site-layer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Site layer
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Site layer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#release-signatures" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Release signatures
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#check-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Check it
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-hub" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The hub
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-element-applies" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the element applies
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#changing-the-site-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Changing the site data
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#update-service" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Update Service
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Update Service">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#run-osus" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run OSUS
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Run OSUS">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#registry-ca" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Registry CA
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#point-clusters-at-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Point clusters at it
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#clusters-the-hub-builds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Clusters the hub builds
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Clusters the hub builds">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#hosted-clusters" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Hosted clusters
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hive-clusters" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Hive clusters
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bare-metal" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Bare metal
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../global-hub/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Global Hub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrading/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upgrading PolicyStack
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elements
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elements
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/acs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ACS
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/api-hardening/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API Hardening
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compliance
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/eso/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  External Secrets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/file-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  File Integrity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/global-hub/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Global Hub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/kueue/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Kueue
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/lws/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Leader Worker Set
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/logging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Logging
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/nfd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Node Feature Discovery
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/node-remediation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Node Remediation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/nvidia-gpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  NVIDIA GPU
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/oauth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OAuth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/rhoai/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenShift AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/virtualization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenShift Virtualization
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Develop
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Develop
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../develop/elements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Writing an element
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../develop/validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Validation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/fleet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fleet files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install chart
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/sizing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hub sizing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Lifecycle keys
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/launcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Launcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Validator rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/ci/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CI workflows
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+    <a href="https://github.com/PolicyStack/PolicyStack/edit/main/docs/guides/disconnected.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-file-pen" viewBox="0 0 24 24"><path d="M12.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v9.34"/><path d="M14 2v5a1 1 0 0 0 1 1h5M10.378 12.622a1 1 0 0 1 3 3.003L8.36 20.637a2 2 0 0 1-.854.506l-2.867.837a.5.5 0 0 1-.62-.62l.836-2.869a2 2 0 0 1 .506-.853z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="disconnected-clusters">Disconnected clusters<a class="headerlink" href="#disconnected-clusters" title="Permanent link">&para;</a></h1>
+<p>A disconnected cluster can't reach the internet. PolicyStack normally pulls from five places there, and each is replaced by something you run at the site:</p>
+<table>
+<thead>
+<tr>
+<th>Normally reached</th>
+<th>By</th>
+<th>Disconnected replacement</th>
+<th>Set up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GitHub</td>
+<td>Argo CD on the hub, CI, the launcher</td>
+<td>Internal Git. policy-library is in your repository (<code>lib/</code>), so Git is all Argo CD reads</td>
+<td><a href="#workstation">Workstation</a>, <a href="#before-you-start">Before you start</a></td>
+</tr>
+<tr>
+<td>Container images and operator catalogs</td>
+<td>Every cluster</td>
+<td>oc-mirror's mirror sets and CatalogSources, applied by the <code>disconnected</code> element; <code>global.catalogSources</code> points every operator at the mirrored catalog</td>
+<td><a href="#site-layer">Site layer</a></td>
+</tr>
+<tr>
+<td>Public certificate authorities</td>
+<td>Every cluster</td>
+<td>Your mirror registry's and internal servers' CAs, applied by the <code>disconnected</code> element</td>
+<td><a href="#site-layer">Site layer</a></td>
+</tr>
+<tr>
+<td>Red Hat's upgrade graph</td>
+<td>Every cluster's Cluster Version Operator (CVO)</td>
+<td>Your OpenShift Update Service (OSUS), run by the <code>update-service</code> element</td>
+<td><a href="#update-service">Update Service</a></td>
+</tr>
+<tr>
+<td>Release images and RHCOS ISOs on quay.io and mirror.openshift.com</td>
+<td>The hub, for clusters it builds</td>
+<td><code>install.releaseRepository</code> and per-engine mirror settings</td>
+<td><a href="#clusters-the-hub-builds">Clusters the hub builds</a></td>
+</tr>
+</tbody>
+</table>
+<p><a href="https://docs.redhat.com/en/documentation/openshift_container_platform/latest/html/disconnected_environments/mirroring-in-disconnected-environments">oc-mirror v2</a> copies release images and operator catalogs into your registry and writes the objects that point clusters at it into <code>working-dir/cluster-resources/</code>. You run it; PolicyStack applies its output. A <strong>site layer</strong> is the <a href="../../concepts/values/">values layer</a> holding one datacenter's mirror data, such as <code>values/datacenters/dc2.yaml</code>, listed in the fleet file of every cluster at the site. A <strong>hosted</strong> cluster's control plane runs as pods on the hub, described by a hub HostedCluster object; any other cluster is <strong>standalone</strong>.</p>
+<p>Order of work: <a href="#workstation">workstation</a>, <a href="#what-to-mirror">mirror</a>, <a href="#git-and-the-hubs-argo-cd">Git</a>, <a href="#site-layer">site layer</a>, <a href="#the-hub">hub</a>, then spokes.</p>
+<h2 id="workstation">Workstation<a class="headerlink" href="#workstation" title="Permanent link">&para;</a></h2>
+<p>The workstation you run the launcher and <code>validate</code> from needs what <a href="../../start/install/">Installation</a> downloads: upstream's Git repository, the tools mise installs (the validator among them) and the launcher's Python packages. Collect them into one folder on a connected machine with the same OS and CPU architecture (most are binaries), after <a href="../../start/install/#your-workstation">Your workstation</a> steps 1 and 2:</p>
+<!-- x-release-please-start-version -->
+
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>mkdir<span class="w"> </span>~/ps-offline<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/ps-offline
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>git<span class="w"> </span>clone<span class="w"> </span>--mirror<span class="w"> </span>https://github.com/PolicyStack/PolicyStack.git
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>git<span class="w"> </span>-C<span class="w"> </span>PolicyStack.git<span class="w"> </span>archive<span class="w"> </span>v2.1.0<span class="w"> </span>mise.toml<span class="w"> </span>tools/policystack<span class="w"> </span><span class="p">|</span><span class="w"> </span>tar<span class="w"> </span>-x<span class="w"> </span><span class="c1"># (1)!</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>cp<span class="w"> </span><span class="s2">"</span><span class="k">$(</span><span class="nb">command</span><span class="w"> </span>-v<span class="w"> </span>mise<span class="k">)</span><span class="s2">"</span><span class="w"> </span>.
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nb">export</span><span class="w"> </span><span class="nv">MISE_DATA_DIR</span><span class="o">=</span><span class="nv">$PWD</span>/mise-data<span class="w"> </span><span class="nv">UV_CACHE_DIR</span><span class="o">=</span><span class="nv">$PWD</span>/uv-cache
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>./mise<span class="w"> </span>trust<span class="w"> </span>mise.toml<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>./mise<span class="w"> </span>install<span class="w"> </span><span class="c1"># (2)!</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>./mise<span class="w"> </span>x<span class="w"> </span>--<span class="w"> </span>uv<span class="w"> </span>sync<span class="w"> </span>--project<span class="w"> </span>tools/policystack
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/stable-4.20/openshift-client-linux.tar.gz<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>tar<span class="w"> </span>-xz<span class="w"> </span>oc<span class="w"> </span><span class="c1"># (3)!</span>
+</span></code></pre></div>
+<ol>
+<li>The files that name what to download, from the release you will install or a <a href="../../reference/launcher/#release-candidates">release candidate</a>.</li>
+<li>Downloads every tool <code>mise.toml</code> pins into <code>mise-data</code>, including the validator: the release's prebuilt <code>policystack-validator_&lt;os&gt;_&lt;arch&gt;</code> binary, not Go source. <code>mise.toml</code> and the launcher stay in the folder for the first run on the site. The folder ends up at roughly 500 MB, most of it Python, Helm, <code>oc</code> and the validator.</li>
+<li><code>oc</code> for Linux on x86_64, for a 4.20 hub: match your hub's version.</li>
+</ol>
+<!-- x-release-please-end -->
+
+<p>Carry <code>~/ps-offline</code> to your home directory on the site machine, install git and make from your OS's package repositories (<a href="../../start/install/#your-workstation">Your workstation</a> step 1; the folder replaces steps 2 and 3), then:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>git<span class="w"> </span>-C<span class="w"> </span>~/ps-offline/PolicyStack.git<span class="w"> </span>push<span class="w"> </span>--mirror<span class="w"> </span>https://git.example.internal/mirrors/PolicyStack.git<span class="w"> </span><span class="c1"># (1)!</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>git<span class="w"> </span>config<span class="w"> </span>--global<span class="w"> </span>url.<span class="s2">"https://git.example.internal/mirrors/PolicyStack.git"</span>.insteadOf<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>https://github.com/PolicyStack/PolicyStack.git<span class="w"> </span><span class="c1"># (2)!</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>cat<span class="w"> </span>&gt;&gt;<span class="w"> </span>~/.bashrc<span class="w"> </span><span class="s">&lt;&lt;'EOF'</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="s">export PATH=~/ps-offline:$PATH MISE_DATA_DIR=~/ps-offline/mise-data MISE_OFFLINE=1 \</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="s">  UV_CACHE_DIR=~/ps-offline/uv-cache UV_OFFLINE=1</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="s">eval "$(mise activate bash)"</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="s">EOF</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="nb">exec</span><span class="w"> </span>bash<span class="w"> </span><span class="c1"># (3)!</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>oc<span class="w"> </span>login<span class="w"> </span>https://api.&lt;hub-domain&gt;:6443
+</span></code></pre></div>
+<ol>
+<li>An empty repository on your Git server, which now holds upstream's releases. Only the launcher reads it, never Argo CD.</li>
+<li>Sends every fetch of upstream to your mirror. It must be <code>--global</code>: the launcher and copier fetch outside your repository. Keep passing the GitHub URL, never the mirror, as <code>--src</code>, so your answers files record the GitHub URL.</li>
+<li>mise and uv now read everything from the folder and never reach the network.</li>
+</ol>
+<p><a href="../../start/install/#create-your-repository">Create your repository</a> fetches the launcher with uvx, which needs the network. On the site, run the launcher you carried in instead; every flag of <a href="../../reference/launcher/#install">install</a> works:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">cd</span><span class="w"> </span>~/ps-offline<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>mise<span class="w"> </span>trust<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>mise<span class="w"> </span>run<span class="w"> </span>ps<span class="w"> </span>--<span class="w"> </span>install<span class="w"> </span>~/&lt;repo&gt;<span class="w"> </span><span class="c1"># (1)!</span>
+</span></code></pre></div>
+<ol>
+<li>Give an absolute path outside <code>~/ps-offline</code>: mise runs the task from there.</li>
+</ol>
+<p>For each new release, repeat the connected steps into a fresh folder and both site steps: the mirror brings the new tags, the folder any tool the release pins. Every other command in Installation and <a href="../upgrading/">Upgrading PolicyStack</a> works unchanged.</p>
+<div class="admonition tip">
+<p class="admonition-title">Sites with an internal mirror of GitHub releases</p>
+<p>The validator's version moves with every release, so every release needs a new folder. If your artifact repository mirrors GitHub release downloads under the same paths, mise can fetch the validator from it instead. mise downloads it from a fixed URL, <code>https://github.com/PolicyStack/PolicyStack/releases/download/v&lt;version&gt;/</code>, with no GitHub API call and no token, and its <a href="https://mise.jdx.dev/url-replacements.html"><code>url_replacements</code></a> setting rewrites the start of every URL it requests:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">MISE_URL_REPLACEMENTS</span><span class="o">=</span><span class="s1">'{"https://github.com/":"https://mirror.example.internal/github/"}'</span>
+</span></code></pre></div>
+<p>Or permanently, in <code>~/.config/mise/config.toml</code>:</p>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">[settings.url_replacements]</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="s2">"https://github.com/"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"https://mirror.example.internal/github/"</span>
+</span></code></pre></div>
+<p>Mirror each release's <code>policystack-validator_&lt;os&gt;_&lt;arch&gt;</code> binaries (<code>linux</code> and <code>darwin</code>, <code>amd64</code> and <code>arm64</code>), or only the platforms your workstations and runners use. Mirror its <code>SHA256SUMS</code> too if you pin checksums with <code>mise lock</code> (<a href="https://github.com/PolicyStack/PolicyStack/blob/main/mise.toml"><code>mise.toml</code></a> says how): <code>mise install</code> alone doesn't read it. Leave <code>MISE_OFFLINE</code> unset on machines that use the mirror, or mise never contacts it. Tools already in <code>mise-data</code> are not downloaded again; any tool the release pins that is not in <code>mise-data</code> is fetched from its own URL, rewritten only if a replacement matches it.</p>
+</div>
+<h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
+<h3 id="what-to-mirror">What to mirror<a class="headerlink" href="#what-to-mirror" title="Permanent link">&para;</a></h3>
+<p>The mirrored catalog must hold every package, at the channel, that the elements you enable subscribe to; otherwise that element's <code>install</code> OperatorPolicy stays NonCompliant with no operator found in the channel. The validator's <code>imageset</code> command renders every element your fleet files enable, as Argo CD would, and writes the whole ImageSetConfiguration. From the repository root:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>policystack-validator<span class="w"> </span>imageset<span class="w"> </span>&gt;<span class="w"> </span>imageset-config.yaml<span class="w"> </span><span class="c1"># (1)!</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>policystack-validator<span class="w"> </span>imageset<span class="w"> </span>acm-dc2<span class="w"> </span>prod-west-1<span class="w"> </span>prod-west-2<span class="w"> </span>&gt;<span class="w"> </span>imageset-config.yaml<span class="w"> </span><span class="c1"># (2)!</span>
+</span></code></pre></div>
+<ol>
+<li>Every fleet file in <code>fleet/</code> and <code>fleet/hubs/</code>.</li>
+<li>Only the clusters this mirror serves, hub included. A name matches <code>fleet/&lt;name&gt;.yaml</code> and <code>fleet/hubs/&lt;name&gt;.yaml</code>; <code>--fleet-dir</code> reads another directory.</li>
+</ol>
+<p>Every fleet file needs <code>version</code> or <code>channel</code>, because the OpenShift minor tags the catalogs. The hub's <a href="../../start/install/#add-the-hubs-fleet-file">starter file</a> has neither, so add one before running <code>imageset</code>, and merge the same file later (<a href="#the-hub">The hub</a>, step 5):</p>
+<ul>
+<li><strong>Hub not installed yet:</strong> <code>version: &lt;x.y.z&gt;</code>, the release you will install. Only <code>version</code> adds a release to the image set.</li>
+<li><strong>Hub already installed:</strong> <code>channel: stable-&lt;minor&gt;</code>, the channel it runs on. A <code>version</code> also mirrors that release, and upgrades the hub if newer than what it runs.</li>
+</ul>
+<div class="admonition note">
+<p class="admonition-title">The hub then shows an upgrade Policy</p>
+<p>The <code>upgrade</code> element ships enabled, so once that file merges it enforces <code>channel</code> and upgrades to a newer <code>version</code> (<a href="../upgrades/#the-upgrade-element">OpenShift upgrades</a>). On a hub already on that channel and release it changes nothing.</p>
+</div>
+<p>Hub files always get ACM, MCE and GitOps: the bootstrap installs ACM and GitOps from the mirror before their elements are on (<a href="../operators/#hand-the-operators-to-policystack">Hand the operators to PolicyStack</a>), so <code>imageset</code> renders each hub file a second time with both on, taking channels from the hub's layers. The bootstrap reads only element defaults and the site layer, so if a hub layer changes the <code>acm</code> or <code>gitops</code> channel, also pass the default channel as <code>--package</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Output</th>
+<th>From</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>platform.channels</code></td>
+<td>Each fleet file's <code>channel</code>, <code>stable-&lt;minor&gt;</code> when unset, with <code>minVersion</code> and <code>maxVersion</code> the lowest and highest <code>version</code> on it. No <code>version</code> anywhere means no <code>platform</code> section.</td>
+</tr>
+<tr>
+<td><code>platform.graph</code></td>
+<td><code>true</code>, for your OSUS.</td>
+</tr>
+<tr>
+<td><code>operators[].catalog</code></td>
+<td>The catalog each OperatorPolicy names before <code>global.catalogSources</code> renames it (<code>redhat-operators</code> becomes <code>registry.redhat.io/redhat/redhat-operator-index</code>), tagged with the cluster's OpenShift minor from <code>version</code>, else <code>channel</code>. Clusters on two minors get two catalogs.</td>
+</tr>
+<tr>
+<td><code>packages</code></td>
+<td>Every OperatorPolicy except <code>mustnothave</code> ones, plus the hub packages, with its channel, also written as <code>defaultChannel</code> because oc-mirror rejects a catalog whose listed channels leave out its default. Pins (<a href="../operators/#pinning">Pinning</a>) become <code>minVersion</code> and <code>maxVersion</code>, without <code>maxVersion</code> while any cluster leaves the operator unpinned. No channel: oc-mirror takes the head of every channel.</td>
+</tr>
+<tr>
+<td><code>multicluster-engine</code></td>
+<td>Added beside each <code>advanced-cluster-management</code> channel, at the channel the MultiClusterHub operator subscribes MCE to (<a href="https://github.com/stolostron/multiclusterhub-operator/blob/release-2.17/pkg/multiclusterengine/multiclusterengine.go">pairing</a>): <code>release-2.16</code> pairs with <code>stable-2.11</code>, <code>release-2.17</code> with <code>stable-2.17</code>. For an ACM channel without a known pairing it warns on stderr and leaves MCE out: read the channel from that file and pass <code>--package multicluster-engine:&lt;channel&gt;</code>, which always replaces the derived one.</td>
+</tr>
+</tbody>
+</table>
+<p>It exits 1 with only the error when a fleet file is invalid or sets neither <code>version</code> nor <code>channel</code>, an element fails to render, an OperatorPolicy holds an ACM template, a pin doesn't end in an <code>x.y.z</code> version, or a package is subscribed without a channel and also pinned or subscribed with one. A package from a catalog OpenShift doesn't ship is left out and named in a comment at the top: add that catalog by hand.</p>
+<p>Add by hand what the render can't see:</p>
+<ul>
+<li><strong>Packages no element names</strong>, such as <code>amq-streams</code> that Global Hub installs, or <code>ocs-operator</code> and <code>mcg-operator</code> that ODF pulls in. Take the list from the product's disconnected docs and pass each as <code>--package &lt;name&gt;[:&lt;channel&gt;]</code>; it joins <code>redhat-operators</code> at every minor.</li>
+<li><strong>Architectures.</strong> oc-mirror mirrors <code>amd64</code> unless <code>platform.architectures</code> says otherwise.</li>
+<li><strong>The old minor, during a minor upgrade.</strong> Once a bump to 4.21 merges, the output has only <code>v4.21</code>, while clusters use the <code>v4.20</code> catalog until you <a href="#changing-the-site-data">switch them</a>. Keep the previous <code>v4.20</code> block until every cluster has moved.</li>
+</ul>
+<p>Output for a hub whose layers enable nothing and spokes that enable <code>metallb</code>, with <code>architectures</code> added by hand:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># imageset-config.yaml</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ImageSetConfiguration</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mirror.openshift.io/v2alpha1</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="nt">mirror</span><span class="p">:</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="nt">platform</span><span class="p">:</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">    </span><span class="nt">channels</span><span class="p">:</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stable-4.20</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">        </span><span class="nt">minVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4.20.8</span><span class="w"> </span><span class="c1"># (1)!</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">        </span><span class="nt">maxVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4.20.12</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">    </span><span class="nt">graph</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w"> </span><span class="c1"># (2)!</span>
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">    </span><span class="nt">architectures</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">multi</span><span class="p p-Indicator">]</span><span class="w"> </span><span class="c1"># (3)!</span>
+</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">  </span><span class="nt">operators</span><span class="p">:</span>
+</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">catalog</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">registry.redhat.io/redhat/redhat-operator-index:v4.20</span>
+</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">      </span><span class="nt">packages</span><span class="p">:</span>
+</span><span id="__span-6-15"><a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">advanced-cluster-management</span><span class="w"> </span><span class="c1"># (4)!</span>
+</span><span id="__span-6-16"><a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="w">          </span><span class="nt">defaultChannel</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">release-2.17</span>
+</span><span id="__span-6-17"><a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a><span class="w">          </span><span class="nt">channels</span><span class="p">:</span>
+</span><span id="__span-6-18"><a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a><span class="w">            </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">release-2.17</span>
+</span><span id="__span-6-19"><a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">metallb-operator</span>
+</span><span id="__span-6-20"><a id="__codelineno-6-20" name="__codelineno-6-20" href="#__codelineno-6-20"></a><span class="w">          </span><span class="nt">defaultChannel</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stable</span>
+</span><span id="__span-6-21"><a id="__codelineno-6-21" name="__codelineno-6-21" href="#__codelineno-6-21"></a><span class="w">          </span><span class="nt">channels</span><span class="p">:</span>
+</span><span id="__span-6-22"><a id="__codelineno-6-22" name="__codelineno-6-22" href="#__codelineno-6-22"></a><span class="w">            </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stable</span>
+</span><span id="__span-6-23"><a id="__codelineno-6-23" name="__codelineno-6-23" href="#__codelineno-6-23"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">multicluster-engine</span><span class="w"> </span><span class="c1"># (5)!</span>
+</span><span id="__span-6-24"><a id="__codelineno-6-24" name="__codelineno-6-24" href="#__codelineno-6-24"></a><span class="w">          </span><span class="nt">defaultChannel</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stable-2.17</span>
+</span><span id="__span-6-25"><a id="__codelineno-6-25" name="__codelineno-6-25" href="#__codelineno-6-25"></a><span class="w">          </span><span class="nt">channels</span><span class="p">:</span>
+</span><span id="__span-6-26"><a id="__codelineno-6-26" name="__codelineno-6-26" href="#__codelineno-6-26"></a><span class="w">            </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stable-2.17</span>
+</span><span id="__span-6-27"><a id="__codelineno-6-27" name="__codelineno-6-27" href="#__codelineno-6-27"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openshift-gitops-operator</span>
+</span><span id="__span-6-28"><a id="__codelineno-6-28" name="__codelineno-6-28" href="#__codelineno-6-28"></a><span class="w">          </span><span class="nt">defaultChannel</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">latest</span>
+</span><span id="__span-6-29"><a id="__codelineno-6-29" name="__codelineno-6-29" href="#__codelineno-6-29"></a><span class="w">          </span><span class="nt">channels</span><span class="p">:</span>
+</span><span id="__span-6-30"><a id="__codelineno-6-30" name="__codelineno-6-30" href="#__codelineno-6-30"></a><span class="w">            </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">latest</span>
+</span></code></pre></div>
+<ol>
+<li>The graph needs both ends of an upgrade. Before a bump merges, clusters still run the old release, so lower <code>minVersion</code> to the oldest release a cluster runs. A target outside the range isn't in your OSUS graph, so its bump waits at the guard.</li>
+<li>Mirrors the graph data and makes oc-mirror write <code>updateService.yaml</code>, whose two values go in <code>stack.updateService.config</code> (<a href="#update-service">Update Service</a>).</li>
+<li>The payload your clusters run (<code>amd64</code> is the <code>x86_64</code> release). Clusters built with <code>hypershift</code> or <code>hive</code> run <code>multi</code>, <code>siteconfig</code> clusters <code>amd64</code>, imported ones whatever they were installed with. List both when you have both.</li>
+<li>With <code>openshift-gitops-operator</code>, from the hub's second render.</li>
+<li>Derived from <code>release-2.17</code>.</li>
+</ol>
+<h3 id="policystack-releases">PolicyStack releases<a class="headerlink" href="#policystack-releases" title="Permanent link">&para;</a></h3>
+<p>Your repository is created and updated from upstream's Git tags, mirrored in <a href="#workstation">Workstation</a>; there is no chart repository to mirror. CI runners install Helm and the validator with mise (<a href="../../reference/ci/">CI workflows</a>): give them the same folder and variables on the same OS and architecture, or point mise at your mirrors with <code>url_replacements</code> (<a href="#workstation">Workstation</a>). The validator's CRDs are committed in <code>tools/validator/crds/</code>, so it needs nothing else from the internet (<a href="../../develop/validation/#crd-schemas">CRD schemas</a>).</p>
+<h3 id="git-and-the-hubs-argo-cd">Git and the hub's Argo CD<a class="headerlink" href="#git-and-the-hubs-argo-cd" title="Permanent link">&para;</a></h3>
+<p>Argo CD reads your repository before any Policy exists, and PolicyStack never manages the hub's Argo CD instance (<a href="../../reference/fleet/#hub-file">Hub file</a>), so <code>trustedCA</code> below never reaches it. If your Git server uses a private CA, add it to Argo CD by hand as a <a href="https://argo-cd.readthedocs.io/en/stable/user-guide/private-repositories/">repository TLS certificate</a>.</p>
+<h2 id="site-layer">Site layer<a class="headerlink" href="#site-layer" title="Permanent link">&para;</a></h2>
+<p>Every cluster at the site lists the site layer:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1"># fleet/prod-west-1.yaml</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="nt">revision</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">main</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="nt">valueFiles</span><span class="p">:</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">environments/prod.yaml</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">datacenters/dc2.yaml</span>
+</span></code></pre></div>
+<p>Build <code>clusterResources</code> from oc-mirror's output, under the directory you passed as <code>--workspace</code> or <code>file://</code>, one list item per object:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nb">cd</span><span class="w"> </span>&lt;dir&gt;/working-dir/cluster-resources
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>yq<span class="w"> </span>ea<span class="w"> </span>-p<span class="w"> </span>yaml<span class="w"> </span>-o<span class="w"> </span>yaml<span class="w"> </span>-P<span class="w"> </span><span class="s1">'[.] | map(del(.status)) | {"clusterResources": .}'</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span><span class="k">$(</span>ls<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-v<span class="w"> </span>-e<span class="w"> </span>updateService<span class="w"> </span>-e<span class="w"> </span>signature-configmap<span class="k">)</span><span class="w"> </span><span class="c1"># (1)!</span>
+</span></code></pre></div>
+<ol>
+<li>Leaves out the UpdateService, which needs the OSUS operator and is created by the <code>update-service</code> element (<a href="#update-service">Update Service</a>), and the signature ConfigMap (<code>.json</code> and <code>.yaml</code>), which goes in <code>releaseSignatures</code> (<a href="#release-signatures">Release signatures</a>).</li>
+</ol>
+<p>Paste the output, indented, as <code>stack.disconnected.config.clusterResources</code>:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># values/datacenters/dc2.yaml</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nt">global</span><span class="p">:</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">  </span><span class="nt">catalogSources</span><span class="p">:</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">    </span><span class="nt">redhat-operators</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cs-redhat-operator-index-v4-20</span><span class="w"> </span><span class="c1"># (1)!</span>
+</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>
+</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="nt">stack</span><span class="p">:</span>
+</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">  </span><span class="nt">disconnected</span><span class="p">:</span>
+</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w"> </span><span class="c1"># (2)!</span>
+</span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="w">    </span><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-9-10"><a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="w">      </span><span class="nt">clusterResources</span><span class="p">:</span><span class="w"> </span><span class="c1"># (3)!</span>
+</span><span id="__span-9-11"><a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">config.openshift.io/v1</span>
+</span><span id="__span-9-12"><a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="w">          </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ImageDigestMirrorSet</span>
+</span><span id="__span-9-13"><a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a><span class="w">          </span><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-9-14"><a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a><span class="w">            </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">idms-operator-0</span>
+</span><span id="__span-9-15"><a id="__codelineno-9-15" name="__codelineno-9-15" href="#__codelineno-9-15"></a><span class="w">          </span><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-9-16"><a id="__codelineno-9-16" name="__codelineno-9-16" href="#__codelineno-9-16"></a><span class="w">            </span><span class="nt">imageDigestMirrors</span><span class="p">:</span>
+</span><span id="__span-9-17"><a id="__codelineno-9-17" name="__codelineno-9-17" href="#__codelineno-9-17"></a><span class="w">              </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">mirrors</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">mirror.dc2.example.com</span><span class="p p-Indicator">:</span><span class="nv">8443/redhat</span><span class="p p-Indicator">]</span>
+</span><span id="__span-9-18"><a id="__codelineno-9-18" name="__codelineno-9-18" href="#__codelineno-9-18"></a><span class="w">                </span><span class="nt">source</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">registry.redhat.io/redhat</span>
+</span><span id="__span-9-19"><a id="__codelineno-9-19" name="__codelineno-9-19" href="#__codelineno-9-19"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">operators.coreos.com/v1alpha1</span>
+</span><span id="__span-9-20"><a id="__codelineno-9-20" name="__codelineno-9-20" href="#__codelineno-9-20"></a><span class="w">          </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CatalogSource</span>
+</span><span id="__span-9-21"><a id="__codelineno-9-21" name="__codelineno-9-21" href="#__codelineno-9-21"></a><span class="w">          </span><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-9-22"><a id="__codelineno-9-22" name="__codelineno-9-22" href="#__codelineno-9-22"></a><span class="w">            </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cs-redhat-operator-index-v4-20</span>
+</span><span id="__span-9-23"><a id="__codelineno-9-23" name="__codelineno-9-23" href="#__codelineno-9-23"></a><span class="w">            </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openshift-marketplace</span>
+</span><span id="__span-9-24"><a id="__codelineno-9-24" name="__codelineno-9-24" href="#__codelineno-9-24"></a><span class="w">          </span><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-9-25"><a id="__codelineno-9-25" name="__codelineno-9-25" href="#__codelineno-9-25"></a><span class="w">            </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mirror.dc2.example.com:8443/redhat/redhat-operator-index:v4.20</span>
+</span><span id="__span-9-26"><a id="__codelineno-9-26" name="__codelineno-9-26" href="#__codelineno-9-26"></a><span class="w">            </span><span class="nt">sourceType</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">grpc</span>
+</span><span id="__span-9-27"><a id="__codelineno-9-27" name="__codelineno-9-27" href="#__codelineno-9-27"></a><span class="w">      </span><span class="nt">registryCAs</span><span class="p">:</span>
+</span><span id="__span-9-28"><a id="__codelineno-9-28" name="__codelineno-9-28" href="#__codelineno-9-28"></a><span class="w">        </span><span class="nt">mirror.dc2.example.com..8443</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span><span class="w"> </span><span class="c1"># (4)!</span>
+</span><span id="__span-9-29"><a id="__codelineno-9-29" name="__codelineno-9-29" href="#__codelineno-9-29"></a><span class="w">          </span><span class="no">-----BEGIN CERTIFICATE-----</span>
+</span><span id="__span-9-30"><a id="__codelineno-9-30" name="__codelineno-9-30" href="#__codelineno-9-30"></a><span class="w">          </span><span class="no">...</span>
+</span><span id="__span-9-31"><a id="__codelineno-9-31" name="__codelineno-9-31" href="#__codelineno-9-31"></a><span class="w">      </span><span class="nt">trustedCA</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span><span class="w"> </span><span class="c1"># (5)!</span>
+</span><span id="__span-9-32"><a id="__codelineno-9-32" name="__codelineno-9-32" href="#__codelineno-9-32"></a><span class="w">        </span><span class="no">-----BEGIN CERTIFICATE-----</span>
+</span><span id="__span-9-33"><a id="__codelineno-9-33" name="__codelineno-9-33" href="#__codelineno-9-33"></a><span class="w">        </span><span class="no">...</span>
+</span><span id="__span-9-34"><a id="__codelineno-9-34" name="__codelineno-9-34" href="#__codelineno-9-34"></a><span class="w">  </span><span class="nt">remediations</span><span class="p">:</span>
+</span><span id="__span-9-35"><a id="__codelineno-9-35" name="__codelineno-9-35" href="#__codelineno-9-35"></a><span class="w">    </span><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-9-36"><a id="__codelineno-9-36" name="__codelineno-9-36" href="#__codelineno-9-36"></a><span class="w">      </span><span class="nt">allowedRegistries</span><span class="p">:</span><span class="w"> </span><span class="c1"># (6)!</span>
+</span><span id="__span-9-37"><a id="__codelineno-9-37" name="__codelineno-9-37" href="#__codelineno-9-37"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mirror.dc2.example.com:8443</span>
+</span><span id="__span-9-38"><a id="__codelineno-9-38" name="__codelineno-9-38" href="#__codelineno-9-38"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">quay.io</span>
+</span><span id="__span-9-39"><a id="__codelineno-9-39" name="__codelineno-9-39" href="#__codelineno-9-39"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">registry.redhat.io</span>
+</span><span id="__span-9-40"><a id="__codelineno-9-40" name="__codelineno-9-40" href="#__codelineno-9-40"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">image-registry.openshift-image-registry.svc:5000</span>
+</span><span id="__span-9-41"><a id="__codelineno-9-41" name="__codelineno-9-41" href="#__codelineno-9-41"></a><span class="w">      </span><span class="nt">allowedRegistriesForImport</span><span class="p">:</span>
+</span><span id="__span-9-42"><a id="__codelineno-9-42" name="__codelineno-9-42" href="#__codelineno-9-42"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">domainName</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mirror.dc2.example.com:8443</span>
+</span><span id="__span-9-43"><a id="__codelineno-9-43" name="__codelineno-9-43" href="#__codelineno-9-43"></a><span class="w">          </span><span class="nt">insecure</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</span><span id="__span-9-44"><a id="__codelineno-9-44" name="__codelineno-9-44" href="#__codelineno-9-44"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">domainName</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">quay.io</span>
+</span><span id="__span-9-45"><a id="__codelineno-9-45" name="__codelineno-9-45" href="#__codelineno-9-45"></a><span class="w">          </span><span class="nt">insecure</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</span><span id="__span-9-46"><a id="__codelineno-9-46" name="__codelineno-9-46" href="#__codelineno-9-46"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">domainName</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">registry.redhat.io</span>
+</span><span id="__span-9-47"><a id="__codelineno-9-47" name="__codelineno-9-47" href="#__codelineno-9-47"></a><span class="w">          </span><span class="nt">insecure</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</span><span id="__span-9-48"><a id="__codelineno-9-48" name="__codelineno-9-48" href="#__codelineno-9-48"></a><span class="w">  </span><span class="nt">upgrade</span><span class="p">:</span>
+</span><span id="__span-9-49"><a id="__codelineno-9-49" name="__codelineno-9-49" href="#__codelineno-9-49"></a><span class="w">    </span><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-9-50"><a id="__codelineno-9-50" name="__codelineno-9-50" href="#__codelineno-9-50"></a><span class="w">      </span><span class="nt">upstream</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://osus.dc2.example.com/api/upgrades_info/v1/graph</span><span class="w"> </span><span class="c1"># (7)!</span>
+</span></code></pre></div>
+<ol>
+<li>oc-mirror names the mirrored catalog <code>cs-&lt;index&gt;-&lt;tag&gt;</code>. This map renames the source in every OperatorPolicy the elements render and in the hub's bootstrap Subscriptions. Every shipped element names <code>redhat-operators</code>, except <code>nvidia-gpu</code> (<code>certified-operators</code>): add one key per catalog you mirror.</li>
+<li><code>global</code> applies to every cluster listing this layer, element on or not. Enabling the element in the same file keeps the mapping and its CatalogSource together; a cluster with the mapping but not the catalog installs and upgrades no operator. <a href="../../reference/rules/#rules">POLICY038</a> checks only that a source is a known name.</li>
+<li>Applied as is, with <code>musthave</code>: listed fields are set, nothing else on the object is touched (<a href="../../concepts/acm/#configurationpolicy">ConfigurationPolicy</a>).</li>
+<li>The mirror registry's CA, keyed by host. A ConfigMap key can't contain <code>:</code>, so OpenShift reads <code>..</code> as the port separator.</li>
+<li>CAs of your other internal HTTPS servers: Git, Helm, OSUS, the RHCOS image server.</li>
+<li>Where the <code>remediations</code> element is enabled, its allowlist blocks every registry not on it, the mirror included. Keep the source registries: pods still reference images by source name and the mirror sets redirect the pull. Lists replace across layers (<a href="../../concepts/values/#merge-rules">Merge rules</a>), so restate the element's defaults. The element only adds: revoking a registry is manual (<a href="https://github.com/PolicyStack/PolicyStack/blob/main/stack/remediations/README.md#settings">remediations README</a>).</li>
+<li>Your OSUS graph URL. The <code>upgrade</code> element ships enabled, so this repoints every standalone cluster listing the layer, the hub included, at once (<a href="../upgrades/#update-service">Update service</a>).</li>
+</ol>
+<div class="admonition info">
+<p class="admonition-title">registryCAs or trustedCA</p>
+<p><code>registryCAs</code> becomes ConfigMap <code>openshift-config/registry-cas</code>, referenced by the image config's <code>additionalTrustedCA</code>: trusted for image pulls, builds and imports. <code>trustedCA</code> joins the cluster-wide trust bundle through the Proxy, which the CVO, operators and every ConfigMap labelled <code>config.openshift.io/inject-trusted-cabundle</code> use. Mirror registry CA in <code>registryCAs</code>, every other internal CA in <code>trustedCA</code>, a server used both ways in both. The CVO trusts only the trust bundle, so an OSUS CA in <code>registryCAs</code> alone leaves <code>RetrievedUpdates=False</code>.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Before you enable the element</p>
+<ul>
+<li><strong>Existing image config CA.</strong> An <code>additionalTrustedCA</code> naming another ConfigMap is repointed at <code>registry-cas</code>, and its registries stop being trusted. Copy its keys into <code>registryCAs</code> first: <code>oc get image.config cluster -o jsonpath={.spec.additionalTrustedCA.name}</code>.</li>
+<li><strong>Existing Proxy trustedCA.</strong> A Proxy pointing at a ConfigMap other than <code>user-ca-bundle</code> is repointed, and its CAs leave the bundle. Copy them into <code>trustedCA</code> first.</li>
+<li><strong>Default catalogs disappear.</strong> The <code>operatorhub</code> policy sets <code>disableAllDefaultSources: true</code>. Any Subscription <code>global.catalogSources</code> doesn't rename, including hand-made ones, stops resolving. Add the mapping and the mirrored CatalogSource in the commit that enables the element.</li>
+</ul>
+</div>
+<h3 id="release-signatures">Release signatures<a class="headerlink" href="#release-signatures" title="Permanent link">&para;</a></h3>
+<p>Before an upgrade the CVO checks the release image's signature; a disconnected cluster reads it from ConfigMap <code>openshift-config-managed/mirrored-release-signatures</code>, or the upgrade stops with <code>ReleaseAccepted=False</code>. <code>config.releaseSignatures</code> becomes that ConfigMap's <code>binaryData</code>, keyed as oc-mirror writes them (<code>sha256-&lt;release digest&gt;-&lt;n&gt;</code>, one base64 signature each). Merge each oc-mirror run's signatures into the site layer:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>yq<span class="w"> </span>-i<span class="w"> </span><span class="s1">'.stack.disconnected.config.releaseSignatures *= (load("&lt;dir&gt;/working-dir/cluster-resources/signature-configmap.json").binaryData | ... style="")'</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span>values/datacenters/dc2.yaml<span class="w"> </span><span class="c1"># (1)!</span>
+</span></code></pre></div>
+<ol>
+<li><code>*=</code> keeps earlier runs' keys, so the layer holds every release a cluster may still upgrade to. <code>style=""</code> writes block YAML. <code>yq -i</code> also drops blank lines and normalizes comments, so review the diff, or keep <code>releaseSignatures</code> in a file of its own.</li>
+</ol>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="c1"># values/datacenters/dc2.yaml, after the command</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="nt">stack</span><span class="p">:</span>
+</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span><span class="nt">disconnected</span><span class="p">:</span>
+</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">    </span><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">      </span><span class="nt">releaseSignatures</span><span class="p">:</span>
+</span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="w">        </span><span class="nt">sha256-3c8e...b1f2-1</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">owGbwMvMwMEoOU9...</span><span class="w"> </span><span class="c1"># (1)!</span>
+</span></code></pre></div>
+<ol>
+<li>Shortened. A key that doesn't match <code>sha256-&lt;64 hex&gt;-&lt;n&gt;</code>, or a value that isn't base64, fails the render.</li>
+</ol>
+<p>The <code>signatures</code> policy owns the ConfigMap's <code>binaryData</code> with <code>mustonlyhave</code>: delete a key and the signature leaves every cluster. Its other labels and annotations are untouched. Empty <code>releaseSignatures</code>, the default, renders no policy. If <code>clusterResources</code> still holds <code>mirrored-release-signatures</code>, the render fails (two templates would own one ConfigMap): move its <code>binaryData</code> here and drop it from <code>clusterResources</code> in one commit. To hold upgrades until the signature arrives, turn on the <a href="../upgrades/#release-signature-check">signature check</a> in this layer.</p>
+<h3 id="check-it">Check it<a class="headerlink" href="#check-it" title="Permanent link">&para;</a></h3>
+<p>On the hub, <code>oc get policies.policy.open-cluster-management.io -n &lt;cluster&gt;</code> lists <code>resources</code>, <code>registry-ca</code>, <code>trusted-ca</code>, <code>operatorhub</code> and, with signatures, <code>signatures</code>, as <code>pstack.&lt;policy&gt;-disconnected-&lt;cluster&gt;</code>, all Compliant. A NonCompliant one names the object at fault. On the cluster:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>oc<span class="w"> </span>get<span class="w"> </span>imagedigestmirrorsets,catalogsources<span class="w"> </span>-A
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>oc<span class="w"> </span>get<span class="w"> </span>packagemanifests<span class="w"> </span>-n<span class="w"> </span>openshift-marketplace<span class="w"> </span>-l<span class="w"> </span><span class="nv">catalog</span><span class="o">=</span>cs-redhat-operator-index-v4-20<span class="w"> </span><span class="c1"># the mirrored packages</span>
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>oc<span class="w"> </span>get<span class="w"> </span>mcp<span class="w"> </span><span class="c1"># nodes take new mirror sets through a pool update; wait for UPDATED True</span>
+</span></code></pre></div>
+<h2 id="the-hub">The hub<a class="headerlink" href="#the-hub" title="Permanent link">&para;</a></h2>
+<p>The bootstrap installs ACM and GitOps from the mirrored catalog, so the hub needs it before PolicyStack exists.</p>
+<ol>
+<li>Install the hub disconnected, following Red Hat's docs, with the mirror registry's CA in the install-config <code>additionalTrustBundle</code>. The steps below apply no CA.</li>
+<li>
+<p>Apply oc-mirror's output by hand, except the UpdateService:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nb">cd</span><span class="w"> </span>working-dir/cluster-resources
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="k">for</span><span class="w"> </span>f<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="k">$(</span>ls<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-v<span class="w"> </span>updateService<span class="k">)</span><span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>oc<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span><span class="s2">"</span><span class="nv">$f</span><span class="s2">"</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
+</span></code></pre></div>
+</li>
+<li>
+<p><a href="../../start/install/#install-the-operators">Install the operators</a> with <code>-f values/datacenters/dc2.yaml</code> before the hub's own layer, so <code>global.catalogSources</code> points the Subscriptions at the mirror.</p>
+</li>
+<li><a href="../../start/install/#install-policystack">Install PolicyStack</a> with <code>--set-string gitRepo=&lt;your internal Git URL&gt;</code>, once Argo CD can <a href="#git-and-the-hubs-argo-cd">reach Git</a>.</li>
+<li>
+<p>List the site layer in <code>fleet/hubs/&lt;hubName&gt;.yaml</code>, with the <code>version</code> or <code>channel</code> you mirrored for. The <code>disconnected</code> element then adopts the objects you applied by name, and changes any that differ from <code>clusterResources</code>.</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1"># fleet/hubs/acm-dc2.yaml</span>
+</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="nt">revision</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">main</span>
+</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="nt">channel</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stable-4.20</span>
+</span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="nt">valueFiles</span><span class="p">:</span>
+</span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">datacenters/dc2.yaml</span>
+</span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">topologies/single-node.yaml</span>
+</span></code></pre></div>
+</li>
+</ol>
+<h2 id="what-the-element-applies">What the element applies<a class="headerlink" href="#what-the-element-applies" title="Permanent link">&para;</a></h2>
+<p>Every policy is on; turn one off with <code>policies.&lt;policy&gt;.enabled: false</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Policy</th>
+<th>Applies</th>
+<th>With empty input</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>resources</code></td>
+<td><code>config.clusterResources</code>, as is.</td>
+<td>Checks nothing, which <a href="../../reference/rules/">POLICY082</a> fails.</td>
+</tr>
+<tr>
+<td><code>registry-ca</code></td>
+<td>ConfigMap <code>openshift-config/registry-cas</code> and <code>additionalTrustedCA</code> on <code>image.config.openshift.io/cluster</code>. With <code>update-service</code> enabled, also key <code>updateservice-registry</code> (<a href="#registry-ca">Registry CA</a>).</td>
+<td>Only its <code>stale</code> check (below).</td>
+</tr>
+<tr>
+<td><code>trusted-ca</code></td>
+<td>ConfigMap <code>openshift-config/trusted-cas</code> = <code>user-ca-bundle</code> (the installer's <code>additionalTrustBundle</code>, read by an ACM template on every check and never written) + <code>config.trustedCA</code>, with the Proxy's <code>trustedCA</code> pointing at it. Lands in every injected trust bundle, including the repo server of an Argo CD instance the <code>gitops</code> element manages.</td>
+<td>Only its <code>stale</code> check.</td>
+</tr>
+<tr>
+<td><code>signatures</code></td>
+<td>ConfigMap <code>openshift-config-managed/mirrored-release-signatures</code> (<a href="#release-signatures">Release signatures</a>).</td>
+<td>Not rendered.</td>
+</tr>
+<tr>
+<td><code>operatorhub</code></td>
+<td><code>OperatorHub</code> <code>disableAllDefaultSources: true</code>.</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>The <code>stale</code> checks are InformOnly: NonCompliant while <code>registry-cas</code> or <code>trusted-cas</code>, left from an earlier value and still trusted, exists (<a href="#changing-the-site-data">Changing the site data</a>). Turning the policy off removes its <code>stale</code> check too.</p>
+<h2 id="changing-the-site-data">Changing the site data<a class="headerlink" href="#changing-the-site-data" title="Permanent link">&para;</a></h2>
+<p>No template sets <code>pruneObjectBehavior</code> (<a href="../../concepts/removal/">Removal and pruning</a>), so an object dropped from <code>clusterResources</code>, a policy turned off, or the element disabled stays on the cluster: an old CatalogSource keeps its pod, the OperatorHub stays disabled. The CA and signature ConfigMaps are <code>mustonlyhave</code>, so a removed key disappears, but emptying <code>registryCAs</code>, <code>trustedCA</code> or <code>releaseSignatures</code> leaves the last ConfigMap, and for the CAs the reference to it. Clean up by hand:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1"># registry-cas</span>
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>oc<span class="w"> </span>patch<span class="w"> </span>image.config.openshift.io<span class="w"> </span>cluster<span class="w"> </span>--type<span class="o">=</span>json<span class="w"> </span>-p<span class="w"> </span><span class="s1">'[{"op":"remove","path":"/spec/additionalTrustedCA"}]'</span>
+</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>oc<span class="w"> </span>delete<span class="w"> </span>configmap<span class="w"> </span>registry-cas<span class="w"> </span>-n<span class="w"> </span>openshift-config
+</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="c1"># trusted-cas ("name":"" if user-ca-bundle doesn't exist)</span>
+</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>oc<span class="w"> </span>patch<span class="w"> </span>proxy/cluster<span class="w"> </span>--type<span class="w"> </span>merge<span class="w"> </span>-p<span class="w"> </span><span class="s1">'{"spec":{"trustedCA":{"name":"user-ca-bundle"}}}'</span>
+</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>oc<span class="w"> </span>delete<span class="w"> </span>configmap<span class="w"> </span>trusted-cas<span class="w"> </span>-n<span class="w"> </span>openshift-config
+</span></code></pre></div>
+<ul>
+<li><strong>A new oc-mirror run.</strong> Regenerate and replace <code>clusterResources</code> whole: oc-mirror v2's mirror sets cover the whole image set every run, and a list in a later layer replaces, not adds.</li>
+<li><strong>Old signatures.</strong> Each run's <code>signature-configmap.json</code> holds only its releases; the <a href="#release-signatures">yq command</a> keeps earlier ones. Delete a release's keys once no cluster will upgrade to it.</li>
+<li><strong>A new catalog version</strong> (<code>v4-20</code> to <code>v4-21</code>, when clusters move minor):<ol>
+<li>Mirror the new index and add its CatalogSource to <code>clusterResources</code>, next to the old one.</li>
+<li>Once a cluster finishes its upgrade to 4.21, set <code>global.catalogSources.redhat-operators: cs-redhat-operator-index-v4-21</code> in <code>values/clusters/&lt;cluster&gt;.yaml</code> (the new index may hold bundles that need 4.21). Maps merge, so this key overrides the site's.</li>
+<li>Once every cluster has moved, change the site mapping, drop the overrides and the old CatalogSource, then <code>oc delete catalogsource cs-redhat-operator-index-v4-20 -n openshift-marketplace</code> on each cluster.</li>
+</ol>
+</li>
+</ul>
+<h2 id="update-service">Update Service<a class="headerlink" href="#update-service" title="Permanent link">&para;</a></h2>
+<p>A disconnected cluster gets no upgrade graph unless <code>stack.upgrade.config.upstream</code> points at your OSUS, so every <code>version</code> bump waits forever at the <a href="../upgrades/#the-upgrade-element">guard</a>. Hosted clusters take it from the HostedCluster instead (<a href="#hosted-clusters">Hosted clusters</a>).</p>
+<h3 id="run-osus">Run OSUS<a class="headerlink" href="#run-osus" title="Permanent link">&para;</a></h3>
+<p>The <a href="https://github.com/PolicyStack/PolicyStack/tree/main/stack/update-service"><code>update-service</code></a> element follows Red Hat's <a href="https://docs.redhat.com/en/documentation/openshift_container_platform/latest/html/disconnected_environments/updating-a-cluster-in-a-disconnected-environment">disconnected update procedure</a>: it installs the OpenShift Update Service Operator (<code>cincinnati-operator</code>, channel <code>v1</code>) and creates UpdateService <code>update-service</code> with 2 replicas from the two values in oc-mirror's <code>updateService.yaml</code>. Enable it on one cluster, usually the hub; one instance serves a whole site. Run a second, on another cluster, only when an environment must get different update recommendations.</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="c1"># values/clusters/&lt;hubName&gt;.yaml</span>
+</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="nt">stack</span><span class="p">:</span>
+</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="w">  </span><span class="nt">updateService</span><span class="p">:</span>
+</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="w">    </span><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="w">      </span><span class="nt">releases</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mirror.dc2.example.com:8443/openshift/release-images</span><span class="w"> </span><span class="c1"># (1)!</span>
+</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="w">      </span><span class="nt">graphDataImage</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mirror.dc2.example.com:8443/openshift/graph-image:latest</span><span class="w"> </span><span class="c1"># (2)!</span>
+</span></code></pre></div>
+<ol>
+<li><code>spec.releases</code>: the repository of mirrored release images, with no tag or digest. A tag, a digest or an empty value fails the render. Red Hat requires a repository of their own, or OSUS uses excessive memory.</li>
+<li><code>spec.graphDataImage</code>. oc-mirror pushes a new one every run, and the operator re-resolves the tag every 5 minutes, so a new graph needs no values change.</li>
+</ol>
+<p><code>ready-update-service-&lt;cluster&gt;</code> is NonCompliant until UpdateService <code>ReconcileCompleted</code> is True, Deployment <code>update-service</code> is Available and Route <code>update-service-route</code> is admitted: the operator sets <code>ReconcileCompleted</code> even when the Route failed. The namespace gets <code>openshift.io/node-selector: ""</code>, so a cluster default node selector doesn't restrict the pods.</p>
+<h4 id="registry-ca">Registry CA<a class="headerlink" href="#registry-ca" title="Permanent link">&para;</a></h4>
+<p>The operator reads the release registry's CA only from key <code>updateservice-registry</code> of the ConfigMap the image config's <code>additionalTrustedCA</code> names, which is <code>registry-cas</code> with the <code>disconnected</code> element on. While <code>update-service</code> is enabled, <code>disconnected</code> copies the <code>registryCAs</code> entry for the <code>releases</code> host into that key, and removes it when you disable <code>update-service</code>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Enable <code>disconnected</code> on the same cluster, with the <code>releases</code> host in <code>registryCAs</code> as <code>host..port</code> and the full chain to the root CA. Otherwise UpdateService <code>RegistryCACertFound</code> is False and, for a private CA, the graph builder can't read the release images.</p>
+</div>
+<h3 id="point-clusters-at-it">Point clusters at it<a class="headerlink" href="#point-clusters-at-it" title="Permanent link">&para;</a></h3>
+<p>Once <code>ready-update-service-&lt;hubName&gt;</code> is Compliant, read the graph URL on that cluster:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>oc<span class="w"> </span>get<span class="w"> </span>updateservice<span class="w"> </span>update-service<span class="w"> </span>-n<span class="w"> </span>openshift-update-service<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="w">  </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.status.policyEngineURI}/api/upgrades_info/v1/graph{"\n"}'</span>
+</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>curl<span class="w"> </span>-sk<span class="w"> </span>--header<span class="w"> </span>Accept:application/json<span class="w"> </span><span class="s1">'&lt;url&gt;?channel=stable-4.20'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">'.nodes | length'</span><span class="w"> </span><span class="c1"># (1)!</span>
+</span></code></pre></div>
+<ol>
+<li>Releases OSUS offers in that channel. 0 means none of the mirrored releases are in it.</li>
+</ol>
+<p>Set the URL as <code>stack.upgrade.config.upstream</code> in the site layer and as <code>install.hostedCluster.spec.updateService</code> for <a href="#hosted-clusters">hosted clusters</a>. The Route serves the OSUS cluster's default ingress certificate: every standalone cluster whose CVO doesn't trust it, the OSUS cluster included, needs its CA in <code>trustedCA</code>.</p>
+<details class="failure">
+<summary><code>availableUpdates</code> empty or missing the target</summary>
+<p>OSUS only offers mirrored releases:</p>
+<ul>
+<li>The target is outside the mirrored <code>minVersion</code>/<code>maxVersion</code>.</li>
+<li>oc-mirror didn't mirror the cluster's payload architecture (<a href="#what-to-mirror">What to mirror</a>).</li>
+<li>The CVO can't reach or trust OSUS: <code>oc get clusterversion version -o jsonpath='{.status.conditions[?(@.type=="RetrievedUpdates")]}'</code> says why.</li>
+</ul>
+</details>
+<details class="info">
+<summary>Removing OSUS</summary>
+<p>No template prunes, so disabling the element leaves the operator and UpdateService running. Repoint <code>upstream</code> first, run <code>oc delete updateservice update-service -n openshift-update-service</code> (Red Hat deletes it before the operator), then follow <a href="../operators/#stopping-and-uninstalling">Stopping and uninstalling</a>.</p>
+</details>
+<h2 id="clusters-the-hub-builds">Clusters the hub builds<a class="headerlink" href="#clusters-the-hub-builds" title="Permanent link">&para;</a></h2>
+<p>For every engine, the hub Secret named by <code>install.credential</code> (<a href="../../reference/lifecycle/#install-keys">Install keys</a>) needs the mirror registry's auth in its <code>pullSecret</code>. Every engine pulls the release image by tag, <code>&lt;install.releaseRepository&gt;:&lt;version&gt;-&lt;arch&gt;</code>, which an ImageDigestMirrorSet doesn't redirect, so point <code>releaseRepository</code> at oc-mirror's release repository:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="c1"># values/datacenters/dc2.yaml</span>
+</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="nt">install</span><span class="p">:</span>
+</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="w">  </span><span class="nt">releaseRepository</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mirror.dc2.example.com:8443/openshift/release-images</span>
+</span></code></pre></div>
+<p>Only a built cluster's <code>lifecycle-&lt;cluster&gt;</code> Application reads <code>install</code>, so imported clusters ignore it. Set it before the hub builds a cluster: on a running <code>hypershift</code> cluster a new value changes the release image, which rolls the control plane and replaces or updates every node. Each engine also needs mirrors and the mirror CA for the install itself, below.</p>
+<h3 id="hosted-clusters">Hosted clusters<a class="headerlink" href="#hosted-clusters" title="Permanent link">&para;</a></h3>
+<p>HyperShift writes a hosted cluster's image config, Proxy, node mirrors and, with the default <code>olmCatalogPlacement: management</code>, its OperatorHub from the HostedCluster, so policies writing them in the guest would fight it. Set them through <code>install.hostedCluster</code>; on the guest, <code>disconnected</code> keeps only the CatalogSource. For the same reason, turn off the <code>remediations</code> element's <code>registries</code> policy on guests and set the allowlist in <code>install.hostedCluster.spec.configuration.image</code> (<code>registrySources</code>, <code>allowedRegistriesForImport</code>).</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="c1"># values/datacenters/dc2.yaml</span>
+</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="nt">install</span><span class="p">:</span>
+</span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="w">  </span><span class="nt">releaseRepository</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mirror.dc2.example.com:8443/openshift/release-images</span>
+</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="w">  </span><span class="nt">hostedCluster</span><span class="p">:</span>
+</span><span id="__span-19-5"><a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="w">    </span><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-19-6"><a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="w">      </span><span class="nt">imageContentSources</span><span class="p">:</span><span class="w"> </span><span class="c1"># (1)!</span>
+</span><span id="__span-19-7"><a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">source</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">quay.io/openshift-release-dev/ocp-release</span>
+</span><span id="__span-19-8"><a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a><span class="w">          </span><span class="nt">mirrors</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">mirror.dc2.example.com</span><span class="p p-Indicator">:</span><span class="nv">8443/openshift/release-images</span><span class="p p-Indicator">]</span>
+</span><span id="__span-19-9"><a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">source</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">quay.io/openshift-release-dev/ocp-v4.0-art-dev</span>
+</span><span id="__span-19-10"><a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a><span class="w">          </span><span class="nt">mirrors</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">mirror.dc2.example.com</span><span class="p p-Indicator">:</span><span class="nv">8443/openshift/release</span><span class="p p-Indicator">]</span>
+</span><span id="__span-19-11"><a id="__codelineno-19-11" name="__codelineno-19-11" href="#__codelineno-19-11"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">source</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">registry.redhat.io/redhat</span>
+</span><span id="__span-19-12"><a id="__codelineno-19-12" name="__codelineno-19-12" href="#__codelineno-19-12"></a><span class="w">          </span><span class="nt">mirrors</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">mirror.dc2.example.com</span><span class="p p-Indicator">:</span><span class="nv">8443/redhat</span><span class="p p-Indicator">]</span>
+</span><span id="__span-19-13"><a id="__codelineno-19-13" name="__codelineno-19-13" href="#__codelineno-19-13"></a><span class="w">        </span><span class="c1"># ...one entry per imageDigestMirrors item in oc-mirror's idms-oc-mirror.yaml</span>
+</span><span id="__span-19-14"><a id="__codelineno-19-14" name="__codelineno-19-14" href="#__codelineno-19-14"></a><span class="w">      </span><span class="nt">configuration</span><span class="p">:</span>
+</span><span id="__span-19-15"><a id="__codelineno-19-15" name="__codelineno-19-15" href="#__codelineno-19-15"></a><span class="w">        </span><span class="nt">operatorhub</span><span class="p">:</span>
+</span><span id="__span-19-16"><a id="__codelineno-19-16" name="__codelineno-19-16" href="#__codelineno-19-16"></a><span class="w">          </span><span class="nt">disableAllDefaultSources</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w"> </span><span class="c1"># (2)!</span>
+</span><span id="__span-19-17"><a id="__codelineno-19-17" name="__codelineno-19-17" href="#__codelineno-19-17"></a><span class="w">      </span><span class="nt">updateService</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://osus.dc2.example.com/api/upgrades_info/v1/graph</span><span class="w"> </span><span class="c1"># (3)!</span>
+</span></code></pre></div>
+<ol>
+<li>Every entry of oc-mirror's ImageDigestMirrorSets, same shape. Without <code>ocp-v4.0-art-dev</code> the install fails pulling payload images.</li>
+<li>Replaces the guest's <code>operatorhub</code> policy, turned off below.</li>
+<li>The hosted CVO runs on the hub, so use a URL the hub reaches. Without it, a <code>version</code> bump with <code>channel</code> set holds forever. <code>hive</code> and <code>siteconfig</code> clusters ignore <code>install.hostedCluster</code>.</li>
+</ol>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="c1"># values/clusters/hcp-agent.yaml</span>
+</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="nt">install</span><span class="p">:</span>
+</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="w">  </span><span class="nt">hostedCluster</span><span class="p">:</span>
+</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="w">    </span><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-20-5"><a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="w">      </span><span class="nt">additionalTrustBundle</span><span class="p">:</span>
+</span><span id="__span-20-6"><a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hcp-agent-mirror-ca</span><span class="w"> </span><span class="c1"># (1)!</span>
+</span><span id="__span-20-7"><a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="w">  </span><span class="nt">manifests</span><span class="p">:</span><span class="w"> </span><span class="c1"># (2)!</span>
+</span><span id="__span-20-8"><a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
+</span><span id="__span-20-9"><a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="w">      </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ConfigMap</span>
+</span><span id="__span-20-10"><a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a><span class="w">      </span><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-20-11"><a id="__codelineno-20-11" name="__codelineno-20-11" href="#__codelineno-20-11"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hcp-agent-mirror-ca</span>
+</span><span id="__span-20-12"><a id="__codelineno-20-12" name="__codelineno-20-12" href="#__codelineno-20-12"></a><span class="w">        </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">clusters</span><span class="w"> </span><span class="c1"># (3)!</span>
+</span><span id="__span-20-13"><a id="__codelineno-20-13" name="__codelineno-20-13" href="#__codelineno-20-13"></a><span class="w">      </span><span class="nt">data</span><span class="p">:</span>
+</span><span id="__span-20-14"><a id="__codelineno-20-14" name="__codelineno-20-14" href="#__codelineno-20-14"></a><span class="w">        </span><span class="nt">ca-bundle.crt</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+</span><span id="__span-20-15"><a id="__codelineno-20-15" name="__codelineno-20-15" href="#__codelineno-20-15"></a><span class="w">          </span><span class="no">-----BEGIN CERTIFICATE-----</span>
+</span><span id="__span-20-16"><a id="__codelineno-20-16" name="__codelineno-20-16" href="#__codelineno-20-16"></a><span class="w">          </span><span class="no">...</span>
+</span><span id="__span-20-17"><a id="__codelineno-20-17" name="__codelineno-20-17" href="#__codelineno-20-17"></a><span class="nt">stack</span><span class="p">:</span>
+</span><span id="__span-20-18"><a id="__codelineno-20-18" name="__codelineno-20-18" href="#__codelineno-20-18"></a><span class="w">  </span><span class="nt">disconnected</span><span class="p">:</span>
+</span><span id="__span-20-19"><a id="__codelineno-20-19" name="__codelineno-20-19" href="#__codelineno-20-19"></a><span class="w">    </span><span class="nt">policies</span><span class="p">:</span>
+</span><span id="__span-20-20"><a id="__codelineno-20-20" name="__codelineno-20-20" href="#__codelineno-20-20"></a><span class="w">      </span><span class="nt">registry-ca</span><span class="p">:</span>
+</span><span id="__span-20-21"><a id="__codelineno-20-21" name="__codelineno-20-21" href="#__codelineno-20-21"></a><span class="w">        </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</span><span id="__span-20-22"><a id="__codelineno-20-22" name="__codelineno-20-22" href="#__codelineno-20-22"></a><span class="w">      </span><span class="nt">trusted-ca</span><span class="p">:</span>
+</span><span id="__span-20-23"><a id="__codelineno-20-23" name="__codelineno-20-23" href="#__codelineno-20-23"></a><span class="w">        </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</span><span id="__span-20-24"><a id="__codelineno-20-24" name="__codelineno-20-24" href="#__codelineno-20-24"></a><span class="w">      </span><span class="nt">operatorhub</span><span class="p">:</span>
+</span><span id="__span-20-25"><a id="__codelineno-20-25" name="__codelineno-20-25" href="#__codelineno-20-25"></a><span class="w">        </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</span><span id="__span-20-26"><a id="__codelineno-20-26" name="__codelineno-20-26" href="#__codelineno-20-26"></a><span class="w">      </span><span class="nt">signatures</span><span class="p">:</span><span class="w"> </span><span class="c1"># (4)!</span>
+</span><span id="__span-20-27"><a id="__codelineno-20-27" name="__codelineno-20-27" href="#__codelineno-20-27"></a><span class="w">        </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</span><span id="__span-20-28"><a id="__codelineno-20-28" name="__codelineno-20-28" href="#__codelineno-20-28"></a><span class="w">    </span><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-20-29"><a id="__codelineno-20-29" name="__codelineno-20-29" href="#__codelineno-20-29"></a><span class="w">      </span><span class="nt">clusterResources</span><span class="p">:</span><span class="w"> </span><span class="c1"># (5)!</span>
+</span><span id="__span-20-30"><a id="__codelineno-20-30" name="__codelineno-20-30" href="#__codelineno-20-30"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">operators.coreos.com/v1alpha1</span>
+</span><span id="__span-20-31"><a id="__codelineno-20-31" name="__codelineno-20-31" href="#__codelineno-20-31"></a><span class="w">          </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CatalogSource</span>
+</span><span id="__span-20-32"><a id="__codelineno-20-32" name="__codelineno-20-32" href="#__codelineno-20-32"></a><span class="w">          </span><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-20-33"><a id="__codelineno-20-33" name="__codelineno-20-33" href="#__codelineno-20-33"></a><span class="w">            </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cs-redhat-operator-index-v4-20</span>
+</span><span id="__span-20-34"><a id="__codelineno-20-34" name="__codelineno-20-34" href="#__codelineno-20-34"></a><span class="w">            </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openshift-marketplace</span>
+</span><span id="__span-20-35"><a id="__codelineno-20-35" name="__codelineno-20-35" href="#__codelineno-20-35"></a><span class="w">          </span><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-20-36"><a id="__codelineno-20-36" name="__codelineno-20-36" href="#__codelineno-20-36"></a><span class="w">            </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mirror.dc2.example.com:8443/redhat/redhat-operator-index:v4.20</span>
+</span><span id="__span-20-37"><a id="__codelineno-20-37" name="__codelineno-20-37" href="#__codelineno-20-37"></a><span class="w">            </span><span class="nt">sourceType</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">grpc</span>
+</span></code></pre></div>
+<ol>
+<li>A hub ConfigMap with key <code>ca-bundle.crt</code> in the HostedCluster's namespace. Name it per cluster: <code>install.manifests</code> are deleted with their cluster, so a shared one disappears with the first.</li>
+<li>Hub objects created before the cluster (<a href="../../reference/lifecycle/#install-keys">Install keys</a>). A list, so it replaces <code>manifests</code> from other layers, and the fleet file's <code>install</code> overrides this file's: keep a cluster's manifests in one place.</li>
+<li><code>install.namespace</code>, <code>clusters</code> by default.</li>
+<li><code>releaseSignatures</code> is a map, so the guest inherits the site's; HyperShift upgrades the guest from the HostedCluster.</li>
+<li>Replaces the site's list with CatalogSources only, restated in full; otherwise the guest inherits the site's mirror sets.</li>
+</ol>
+<h3 id="hive-clusters">Hive clusters<a class="headerlink" href="#hive-clusters" title="Permanent link">&para;</a></h3>
+<p>The installer takes mirrors and the mirror CA from the install-config, into which <code>install.hive.installConfig</code> is merged as is:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="c1"># values/platforms/vmware.yaml, or the cluster's own file</span>
+</span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="nt">install</span><span class="p">:</span>
+</span><span id="__span-21-3"><a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="w">  </span><span class="nt">hive</span><span class="p">:</span>
+</span><span id="__span-21-4"><a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="w">    </span><span class="nt">installConfig</span><span class="p">:</span>
+</span><span id="__span-21-5"><a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="w">      </span><span class="nt">imageDigestSources</span><span class="p">:</span><span class="w"> </span><span class="c1"># (1)!</span>
+</span><span id="__span-21-6"><a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">source</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">quay.io/openshift-release-dev/ocp-release</span>
+</span><span id="__span-21-7"><a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="w">          </span><span class="nt">mirrors</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">mirror.dc2.example.com</span><span class="p p-Indicator">:</span><span class="nv">8443/openshift/release-images</span><span class="p p-Indicator">]</span>
+</span><span id="__span-21-8"><a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">source</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">quay.io/openshift-release-dev/ocp-v4.0-art-dev</span>
+</span><span id="__span-21-9"><a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="w">          </span><span class="nt">mirrors</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">mirror.dc2.example.com</span><span class="p p-Indicator">:</span><span class="nv">8443/openshift/release</span><span class="p p-Indicator">]</span>
+</span><span id="__span-21-10"><a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a><span class="w">        </span><span class="c1"># ...one entry per imageDigestMirrors item in oc-mirror's idms-oc-mirror.yaml</span>
+</span><span id="__span-21-11"><a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a><span class="w">      </span><span class="nt">additionalTrustBundle</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+</span><span id="__span-21-12"><a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a><span class="w">        </span><span class="no">-----BEGIN CERTIFICATE-----</span>
+</span><span id="__span-21-13"><a id="__codelineno-21-13" name="__codelineno-21-13" href="#__codelineno-21-13"></a><span class="w">        </span><span class="no">...</span>
+</span></code></pre></div>
+<ol>
+<li>Every entry of oc-mirror's ImageDigestMirrorSets, same shape. Without <code>ocp-v4.0-art-dev</code> the install fails pulling payload images. Once built and imported, the cluster's mirror sets are managed by <code>disconnected</code> like any other's.</li>
+</ol>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Keep <code>install.hive</code> out of layers other engines read. The lifecycle schema rejects it on a <code>hypershift</code> or <code>siteconfig</code> cluster: <code>lifecycle-&lt;cluster&gt;</code> shows <code>install.hive: Must have at most 0 properties</code>.</p>
+</div>
+<h3 id="bare-metal">Bare metal<a class="headerlink" href="#bare-metal" title="Permanent link">&para;</a></h3>
+<p><code>siteconfig</code> clusters install through the hub's assisted service, which builds the discovery ISO each host boots (<a href="../../concepts/lifecycle/#pick-an-engine">Pick an engine</a>), so the hub holds their mirrors. The <a href="https://github.com/PolicyStack/PolicyStack/tree/main/stack/cim"><code>cim</code></a> element, which configures AgentServiceConfig <code>agent</code>, reads the <code>disconnected</code> config from the hub's own layers, enabled there or not:</p>
+<table>
+<thead>
+<tr>
+<th>From</th>
+<th>To</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ImageDigestMirrorSets in <code>clusterResources</code> (ImageTagMirrorSets are ignored: the installer pulls by digest)</td>
+<td><code>registries.conf</code> in ConfigMap <code>multicluster-engine/assisted-mirror</code>, the AgentServiceConfig <code>mirrorRegistryRef</code></td>
+</tr>
+<tr>
+<td><code>registryCAs</code></td>
+<td><code>ca-bundle.crt</code> in the same ConfigMap</td>
+</tr>
+<tr>
+<td><code>trustedCA</code>, only when <code>osImages</code> is set, for downloading your ISOs over HTTPS</td>
+<td>ConfigMap <code>image-service-additional-ca</code>, the <code>OSImageCACertRef</code></td>
+</tr>
+</tbody>
+</table>
+<p>Assisted writes them into the discovery ISO and each spoke's install-config, so the spoke installs from the mirror with its ImageDigestMirrorSet in place.</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="c1"># values/clusters/&lt;hubName&gt;.yaml</span>
+</span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="nt">stack</span><span class="p">:</span>
+</span><span id="__span-22-3"><a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="w">  </span><span class="nt">cim</span><span class="p">:</span>
+</span><span id="__span-22-4"><a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-22-5"><a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a><span class="w">    </span><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-22-6"><a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a><span class="w">      </span><span class="nt">osImages</span><span class="p">:</span><span class="w"> </span><span class="c1"># (1)!</span>
+</span><span id="__span-22-7"><a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a><span class="w">        </span><span class="s">"4.20"</span><span class="p p-Indicator">:</span>
+</span><span id="__span-22-8"><a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a><span class="w">          </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">9.6.20251015-1</span><span class="w"> </span><span class="c1"># (2)!</span>
+</span><span id="__span-22-9"><a id="__codelineno-22-9" name="__codelineno-22-9" href="#__codelineno-22-9"></a><span class="w">          </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://images.dc2.example.com/rhcos-4.20-x86_64-live.iso</span>
+</span></code></pre></div>
+<ol>
+<li>Replaces the default list, which points at mirror.openshift.com. List every version the hub's <code>siteconfig</code> clusters install, and host the ISOs yourself.</li>
+<li>RHCOS version of the ISO.</li>
+</ol>
+<div class="admonition note">
+<p class="admonition-title">Limits of hub-side mirrors</p>
+<ul>
+<li>One mirror set per hub: every <code>siteconfig</code> cluster it builds gets the hub's mirrors, even at another site.</li>
+<li><code>ibi</code> (image-based install) doesn't use the assisted service. Put an ImageDigestMirrorSet in a ConfigMap through <code>install.manifests</code> and list it in <code>siteconfig.extraManifests</code>.</li>
+<li>The AgentServiceConfig is <code>musthave</code>, which never removes fields: remove a dropped <code>osImages</code> entry, or <code>mirrorRegistryRef</code> once no mirrors remain, with <code>oc edit agentserviceconfig agent</code>.</li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../upgrades/" class="md-footer__link md-footer__link--prev" aria-label="Previous: OpenShift upgrades">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                OpenShift upgrades
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../global-hub/" class="md-footer__link md-footer__link--next" aria-label="Next: Global Hub">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Global Hub
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+      
+<div class="md-progress" data-md-component="progress" role="progressbar" aria-label="Loading"></div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+          
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.edit","content.code.annotate","content.code.copy","content.code.select","content.tabs.link","content.tooltips","navigation.footer","navigation.instant","navigation.instant.progress","navigation.sections","navigation.tabs","navigation.tabs.sticky","navigation.top","search.highlight","toc.integrate"],"redirect":"../../redirect.json","search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"alias":true,"provider":"mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.9e76c64c.min.js"></script>
+      
+      
+    
+  </body>
+</html>

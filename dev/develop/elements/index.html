@@ -1,0 +1,3287 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://policystk.io/dev/develop/elements/">
+      
+      
+      
+      
+        <link rel="prev" href="../../elements/virtualization/">
+      
+      
+        <link rel="next" href="../validation/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.3">
+    
+    
+      
+        <title>Writing an element - PolicyStack</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.e2cf241e.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="PolicyStack" class="md-header__button md-logo" aria-label="PolicyStack" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            PolicyStack
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Writing an element
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="teal"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="teal"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="teal"  aria-label="Switch to system preference"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/PolicyStack/PolicyStack" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    PolicyStack/PolicyStack
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../start/install/" class="md-tabs__link">
+          
+  
+  Get started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/overview/" class="md-tabs__link">
+          
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guides/rollout/" class="md-tabs__link">
+          
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../elements/acs/" class="md-tabs__link">
+          
+  
+  Elements
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="././" class="md-tabs__link">
+          
+  
+  Develop
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/fleet/" class="md-tabs__link">
+          
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../contributing/" class="md-tabs__link">
+        
+  
+  Contributing
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="PolicyStack" class="md-nav__button md-logo" aria-label="PolicyStack" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>
+
+    </a>
+    PolicyStack
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/PolicyStack/PolicyStack" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    PolicyStack/PolicyStack
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Get started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Get started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/first-cluster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  First cluster
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Concepts
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Concepts
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How PolicyStack works
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/acm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ACM policies in brief
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/elements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How an element is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/values/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Values cascade
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Placement
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Cluster lifecycle
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/removal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Removal and pruning
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ApplicationSets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guides
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guides
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/rollout/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rolling out changes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/operators/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Operator versions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building clusters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/upgrades/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenShift upgrades
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/disconnected/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Disconnected clusters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/global-hub/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Global Hub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/upgrading/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upgrading PolicyStack
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elements
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elements
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/acs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ACS
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/api-hardening/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API Hardening
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compliance
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/eso/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  External Secrets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/file-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  File Integrity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/global-hub/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Global Hub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/kueue/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Kueue
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/lws/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Leader Worker Set
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/logging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Logging
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/nfd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Node Feature Discovery
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/node-remediation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Node Remediation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/nvidia-gpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  NVIDIA GPU
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/oauth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OAuth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/rhoai/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenShift AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/virtualization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenShift Virtualization
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Develop
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Develop
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Writing an element
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Writing an element
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#before-you-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Before you start
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Workflow
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sample-element" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sample element
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#converter-shapes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Converter shapes
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Converter shapes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#raw-lists" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Raw lists
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#escaping" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Escaping
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#optional-pieces" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Optional pieces
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Secrets
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#schemas" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Schemas
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Schemas">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#declaring-a-kind" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Declaring a kind
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tests
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tests">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#example-machine-health-with-worker-checks-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Example: machine-health with worker checks off
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#case-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Case keys
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Entries
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#matching-one-template" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Matching one template
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#writing-a-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Writing a case
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-a-case-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When a case fails
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#naming" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Naming
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#good-practices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Good practices
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#versions-and-deprecation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Versions and deprecation
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Versions and deprecation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#deprecating-a-key-or-an-element" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Deprecating a key or an element
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#eject-or-contribute" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Eject or contribute
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#element-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Element reference
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Validation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/fleet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fleet files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install chart
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/sizing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hub sizing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Lifecycle keys
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/launcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Launcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Validator rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/ci/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CI workflows
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+    <a href="https://github.com/PolicyStack/PolicyStack/edit/main/docs/develop/elements.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-file-pen" viewBox="0 0 24 24"><path d="M12.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v9.34"/><path d="M14 2v5a1 1 0 0 0 1 1h5M10.378 12.622a1 1 0 0 1 3 3.003L8.36 20.637a2 2 0 0 1-.854.506l-2.867.837a.5.5 0 0 1-.62-.62l.836-2.869a2 2 0 0 1 .506-.853z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="writing-an-element">Writing an element<a class="headerlink" href="#writing-an-element" title="Permanent link">&para;</a></h1>
+<p>The procedure for adding an element. Read <a href="../../concepts/elements/">How an element is built</a> first
+for the model, and <a href="../../concepts/acm/">ACM policies in brief</a> for ACM terms. Every key the library
+reads, with its default, is in the
+<a href="https://github.com/PolicyStack/PolicyStack/blob/main/lib/policy-library/README.md#reference">policy-library reference</a>.</p>
+<h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Need</th>
+<th>For</th>
+<th>Without it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mise install</code>, then <code>mise activate</code> (<a href="../../contributing/#setup">Setup</a>)</td>
+<td>The pinned Helm, uv, prek and <code>policystack-validator</code> binary the <code>mise run</code> tasks and hooks use</td>
+<td>The validator isn't found, or renders with another Helm than Argo CD. Without uv, <code>mise run new-element</code> stops after creating <code>stack/&lt;name&gt;/</code> with <code>README not generated: ...</code>: run the command it names instead of rerunning the task</td>
+</tr>
+<tr>
+<td><code>prek install</code> (optional)</td>
+<td>Runs the repo hooks, including <code>element-readmes</code>, on each commit</td>
+<td>A stale README fails CI instead of your commit</td>
+</tr>
+<tr>
+<td>A nonprod cluster in your fleet</td>
+<td>Step 9</td>
+<td>Stop after step 8 and rely on CI</td>
+</tr>
+</tbody>
+</table>
+<h2 id="workflow">Workflow<a class="headerlink" href="#workflow" title="Permanent link">&para;</a></h2>
+<ol>
+<li>
+<p><strong>Scaffold.</strong></p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>mise<span class="w"> </span>run<span class="w"> </span>new-element<span class="w"> </span>demo<span class="w"> </span><span class="s2">"Demo element"</span>
+</span></code></pre></div>
+<p>Runs <code>tools/create-element.sh</code>, which copies the <a href="#sample-element">sample element</a> to
+<code>stack/demo/</code>, renames <code>my-element</code> to <code>demo</code> and <code>myElement</code> to the camelCase values key
+(<code>cert-manager</code> → <code>certManager</code>), and generates the README. It refuses a name that isn't
+kebab-case, is over 17 characters, or collides with another element (<a href="#naming">Naming</a>). In your
+repository the element is yours (copier never touches it), and it starts as <code>preview</code>
+(<a href="#versions-and-deprecation">Versions and deprecation</a>).</p>
+<p>The element has the shape shipped operator elements use. Policy <code>install</code> holds only the
+operator. Policy <code>config</code> holds what needs it: a CR, or anything in a namespace or CRD the
+operator creates. <code>config</code> depends on <code>install</code>, and its template sets <code>waitForOperator</code>, so it
+waits for <code>install-demo-status</code>. <code>install</code> then means "operator installed", which other elements
+can wait on, and a layer can turn <code>config</code> off without unmanaging the operator.</p>
+<p>Operator <code>demo</code> points at package <code>demo-operator</code>, which doesn't exist, and
+<code>converters/config/demo-instance.yaml</code> is a sample ConfigMap: replace or delete both in steps 2
+and 3. Leave <code>Chart.yaml</code> alone except to raise the library floor to <code>^4.N.0</code> for a feature
+added in 4.N (<a href="../../contributing/#library-changes">Library changes</a>), and <code>templates/policy.yaml</code>
+alone except to add a validation include (step 4).</p>
+</li>
+<li>
+<p><strong>Write converters.</strong> Put the manifests you want on the cluster in
+    <code>converters/&lt;policy&gt;/&lt;template&gt;.yaml</code>, separated by <code>---</code> (<a href="#converter-shapes">Converter shapes</a>).
+    Each object becomes a <code>musthave</code> entry of ConfigurationPolicy <code>&lt;policy&gt;-&lt;template&gt;</code>: the fields you
+    list must match, others are left alone. Shared named templates go in <code>templates/_helpers.tpl</code>
+    (<code>stack/compliance</code> <code>compliance.waivedRules</code>); to reuse a whole converter, use <code>file</code>
+    (<a href="../../concepts/elements/#partials-and-reuse">Partials and reuse</a>).</p>
+<div class="admonition warning">
+<p class="admonition-title">Pasting <code>oc get -o yaml</code> output</p>
+<p>Strip <code>status</code> and every server-set metadata field: <code>uid</code>, <code>resourceVersion</code>, <code>generation</code>,
+<code>creationTimestamp</code>, <code>managedFields</code>, <code>ownerReferences</code> and the
+<code>kubectl.kubernetes.io/last-applied-configuration</code> annotation. ACM compares every field you
+list and can't set these, so a copied one keeps the template NonCompliant forever or ties it
+to one instance of the object.</p>
+</div>
+</li>
+<li>
+<p><strong>Declare operators.</strong> Operators need no converter: set <code>namespace</code>, <code>subscription.name</code>,
+    <code>subscription.channel</code> and <code>displayName</code> under <code>operatorPolicies.&lt;key&gt;</code>
+    (<a href="../../concepts/elements/#the-install-policy">The install Policy</a>). Find the values on a cluster:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>oc<span class="w"> </span>get<span class="w"> </span>packagemanifests<span class="w"> </span>-n<span class="w"> </span>openshift-marketplace<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>-o<span class="w"> </span>custom-columns<span class="o">=</span>NAME:.metadata.name,SOURCE:.status.catalogSource,DEFAULT:.status.defaultChannel<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-i<span class="w"> </span>&lt;product&gt;
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="c1"># NAME is subscription.name, SOURCE subscription.source, DEFAULT the channel most clusters want</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>oc<span class="w"> </span>get<span class="w"> </span>packagemanifest<span class="w"> </span>&lt;package&gt;<span class="w"> </span>-n<span class="w"> </span>openshift-marketplace<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{range .status.channels[*]}{.name}: {.currentCSVDesc.displayName} {.currentCSVDesc.installModes[?(@.supported==true)].type}{"\n"}{end}'</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="c1"># per channel: displayName, then the supported install modes</span>
+</span></code></pre></div>
+<div class="admonition danger">
+<p class="admonition-title">A wrong <code>displayName</code> never goes green</p>
+<p>It defaults to <code>subscription.name</code>, rarely the display name. The status check then stays
+NonCompliant and every template waiting for the operator stays Pending (shown as Compliant by
+<code>ignorePending</code>). Symptom: <code>install-&lt;key&gt;-status</code> NonCompliant on the hub while
+<code>oc get csv -n &lt;namespace&gt;</code> shows the operator <code>Succeeded</code>. Copy that CSV's <code>spec.displayName</code>.</p>
+</div>
+<ul>
+<li>Without <code>operatorGroup.targetNamespaces</code> the OperatorGroup watches all namespaces. An operator
+  whose install modes lack <code>AllNamespaces</code> then fails to install: set
+  <code>targetNamespaces: [&lt;namespace&gt;]</code> (<code>stack/compliance</code>).</li>
+<li>Installing into <code>openshift-operators</code>? Set <code>operatorGroup.name: global-operators</code> to reuse the
+  existing one: a second OperatorGroup in a namespace breaks OLM.</li>
+<li>No operator? Delete <code>operatorPolicies</code>, <code>policies.install</code>, and <code>config</code>'s <code>dependencies</code> and
+  <code>waitForOperator</code>. <code>mise run validate</code> fails a leftover with POLICY011, such as
+  <code>dependency "install" is not a policy of this element</code>, and preview fails while
+  <code>policies.install</code> is left: <code>policies.install has no templates</code>.</li>
+</ul>
+</li>
+<li>
+<p><strong>Move site data into <code>config</code>.</strong> Anything that differs between clusters becomes a named key
+    with a working default, and the converter builds the manifest
+    (<a href="../../concepts/elements/#settings-config-and-config">Settings</a>): the sample's
+    <code>config.logLevel: info</code> feeds <code>logLevel: {{ .Config.logLevel | quote }}</code>, so a layer sets
+    <code>logLevel: debug</code> instead of copying a CR spec. A map of name to spec is fine when the object is
+    nothing but site data (<code>stack/metallb</code> <code>ipAddressPools</code>). The element's <code>config</code> is the contract:</p>
+<ul>
+<li>Every top-level key a converter reads is declared there, under the element's <code>config</code> or the
+  <code>config</code> of each template that renders the converter (<code>stack/compliance</code> declares <code>severity</code>
+  only per template). An undeclared key renders as null, and POLICY022 fails the PR.</li>
+<li>A layer may only set declared top-level keys (POLICY035). Deeper keys are not checked.</li>
+<li>The comment above each key becomes its row in the README.</li>
+<li>The schema doesn't type-check <code>config</code>; POLICY080 catches a wrong type only in a rendered
+  object's field. To reject a bad setting at render time, define <code>&lt;element&gt;.validate</code> with <code>fail</code>
+  calls in <code>templates/_helpers.tpl</code> and include it from <code>templates/policy.yaml</code> or the converter,
+  as <code>stack/nfd</code> does.</li>
+</ul>
+</li>
+<li>
+<p><strong>Preview.</strong></p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>mise<span class="w"> </span>run<span class="w"> </span>preview<span class="w"> </span>demo<span class="w"> </span>--cluster<span class="w"> </span>nonprod-west-1
+</span></code></pre></div>
+<p>Writes <code>demo.yaml</code>, the Policies after Helm, and <code>demo.evaluated.yaml</code>, the objects ACM would
+apply on an empty cluster. <code>--cluster</code> names one of your fleet files. Only the element itself is
+forced on: <code>--layer</code> adds a values file (to turn on an optional piece), <code>--objects</code> adds cluster
+objects for <code>lookup</code> to find (<a href="../validation/#preview">Preview</a>). A run with the result you want can
+become a <a href="#tests">test case</a>.</p>
+</li>
+<li>
+<p><strong>Write test cases</strong> for anything whose result depends on values or on what is on the cluster
+    (<a href="#tests">Tests</a>).</p>
+</li>
+<li>
+<p><strong>Validate.</strong></p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>mise<span class="w"> </span>run<span class="w"> </span>validate<span class="w"> </span>--element<span class="w"> </span>demo
+</span></code></pre></div>
+<p>Runs every <a href="../../reference/rules/">rule</a> and the element's test cases
+(<a href="../validation/#reading-the-output">Reading the output</a>).</p>
+<div class="admonition note">
+<p class="admonition-title">Upstream only: all-on inputs</p>
+<p>Upstream CI renders a new element in the all-on run, with every <code>enabled: false</code> entry on. A
+converter ranging over an empty <code>config</code> map fails POLICY082 there: add a sample entry to
+<code>tools/validator/testdata/inputs.yaml</code> (<a href="../validation/#profiles">Profiles</a>).</p>
+</div>
+</li>
+<li>
+<p><strong>Regenerate the README</strong> after any change to <code>Chart.yaml</code>, <code>values.yaml</code> or <code>converters/</code>:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>uv<span class="w"> </span>run<span class="w"> </span>tools/doc-generator.py<span class="w"> </span>--element<span class="w"> </span>demo
+</span></code></pre></div>
+<p>With <code>prek install</code>, the <code>element-readmes</code> hook rewrites a stale README and fails the commit:
+<code>git add</code> it and commit again. CI fails a stale README (<a href="#element-reference">Element reference</a>).</p>
+</li>
+<li>
+<p><strong>Turn it on</strong> with <code>stack.demo.enabled: true</code> in a layer, such as
+    <code>values/clusters/nonprod-west-1.yaml</code>. To try it on one cluster before it merges, and to choose
+    between <code>inform</code> and <code>enforce</code> as the element's default, follow
+    <a href="../../guides/rollout/#trying-a-branch-on-one-cluster">Trying a branch on one cluster</a>.</p>
+</li>
+</ol>
+<h2 id="sample-element">Sample element<a class="headerlink" href="#sample-element" title="Permanent link">&para;</a></h2>
+<p>The tabs show the live files in <code>tools/sample-element/</code>: Policy <code>install</code> with one operator, and
+Policy <code>config</code> with one converter reading <code>.Config</code> and one optional template. <code>versions: []</code> follows the channel; pin per environment in layers
+(<a href="../../guides/operators/">Operator versions</a>).</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:4"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">values.yaml</label><label for="__tabbed_1_2">converters/config/my-element-instance.yaml</label><label for="__tabbed_1_3">converters/config/my-element-netpol.yaml</label><label for="__tabbed_1_4">Chart.yaml</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">stack</span><span class="p">:</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">myElement</span><span class="p">:</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">    </span><span class="nt">default</span><span class="p">:</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">      </span><span class="nt">remediationAction</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">inform</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">      </span><span class="nt">severity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">medium</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="c1"># Settings the converters read as `.Config`.</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">    </span><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">      </span><span class="c1"># Log level the operator reads from its ConfigMap</span>
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">      </span><span class="nt">logLevel</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">info</span>
+</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>
+</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">    </span><span class="nt">policies</span><span class="p">:</span>
+</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">      </span><span class="nt">install</span><span class="p">:</span>
+</span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">        </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"Install</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">example</span><span class="nv"> </span><span class="s">operator"</span>
+</span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a>
+</span><span id="__span-5-18"><a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="w">      </span><span class="c1"># Configuration that needs the operator. Kept out of install so install means "operator</span>
+</span><span id="__span-5-19"><a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="w">      </span><span class="c1"># installed", which other elements can wait on, and a layer can turn config off without</span>
+</span><span id="__span-5-20"><a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a><span class="w">      </span><span class="c1"># unmanaging the operator.</span>
+</span><span id="__span-5-21"><a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a><span class="w">      </span><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-5-22"><a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a><span class="w">        </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"Configure</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">example</span><span class="nv"> </span><span class="s">operator"</span>
+</span><span id="__span-5-23"><a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a><span class="w">        </span><span class="nt">dependencies</span><span class="p">:</span>
+</span><span id="__span-5-24"><a id="__codelineno-5-24" name="__codelineno-5-24" href="#__codelineno-5-24"></a><span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">install</span>
+</span><span id="__span-5-25"><a id="__codelineno-5-25" name="__codelineno-5-25" href="#__codelineno-5-25"></a><span class="w">        </span><span class="nt">templates</span><span class="p">:</span>
+</span><span id="__span-5-26"><a id="__codelineno-5-26" name="__codelineno-5-26" href="#__codelineno-5-26"></a><span class="w">          </span><span class="nt">my-element-instance</span><span class="p">:</span>
+</span><span id="__span-5-27"><a id="__codelineno-5-27" name="__codelineno-5-27" href="#__codelineno-5-27"></a><span class="w">            </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"Operator</span><span class="nv"> </span><span class="s">configuration"</span>
+</span><span id="__span-5-28"><a id="__codelineno-5-28" name="__codelineno-5-28" href="#__codelineno-5-28"></a><span class="w">            </span><span class="nt">waitForOperator</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-element</span>
+</span><span id="__span-5-29"><a id="__codelineno-5-29" name="__codelineno-5-29" href="#__codelineno-5-29"></a><span class="w">          </span><span class="nt">my-element-netpol</span><span class="p">:</span>
+</span><span id="__span-5-30"><a id="__codelineno-5-30" name="__codelineno-5-30" href="#__codelineno-5-30"></a><span class="w">            </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</span><span id="__span-5-31"><a id="__codelineno-5-31" name="__codelineno-5-31" href="#__codelineno-5-31"></a><span class="w">            </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"Allow</span><span class="nv"> </span><span class="s">ingress</span><span class="nv"> </span><span class="s">from</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">same</span><span class="nv"> </span><span class="s">namespace</span><span class="nv"> </span><span class="s">only"</span>
+</span><span id="__span-5-32"><a id="__codelineno-5-32" name="__codelineno-5-32" href="#__codelineno-5-32"></a>
+</span><span id="__span-5-33"><a id="__codelineno-5-33" name="__codelineno-5-33" href="#__codelineno-5-33"></a><span class="w">    </span><span class="nt">operatorPolicies</span><span class="p">:</span>
+</span><span id="__span-5-34"><a id="__codelineno-5-34" name="__codelineno-5-34" href="#__codelineno-5-34"></a><span class="w">      </span><span class="nt">my-element</span><span class="p">:</span>
+</span><span id="__span-5-35"><a id="__codelineno-5-35" name="__codelineno-5-35" href="#__codelineno-5-35"></a><span class="w">        </span><span class="nt">displayName</span><span class="p">:</span><span class="w"> </span><span class="s">"Example</span><span class="nv"> </span><span class="s">Operator"</span>
+</span><span id="__span-5-36"><a id="__codelineno-5-36" name="__codelineno-5-36" href="#__codelineno-5-36"></a><span class="w">        </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-element</span>
+</span><span id="__span-5-37"><a id="__codelineno-5-37" name="__codelineno-5-37" href="#__codelineno-5-37"></a><span class="w">        </span><span class="nt">subscription</span><span class="p">:</span>
+</span><span id="__span-5-38"><a id="__codelineno-5-38" name="__codelineno-5-38" href="#__codelineno-5-38"></a><span class="w">          </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-element-operator</span>
+</span><span id="__span-5-39"><a id="__codelineno-5-39" name="__codelineno-5-39" href="#__codelineno-5-39"></a><span class="w">          </span><span class="nt">channel</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stable</span>
+</span><span id="__span-5-40"><a id="__codelineno-5-40" name="__codelineno-5-40" href="#__codelineno-5-40"></a><span class="w">        </span><span class="c1"># Allowed CSV names, pinned per layer; empty follows the channel</span>
+</span><span id="__span-5-41"><a id="__codelineno-5-41" name="__codelineno-5-41" href="#__codelineno-5-41"></a><span class="w">        </span><span class="nt">versions</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span>
+</span></code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ConfigMap</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-element</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-element</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="nt">data</span><span class="p">:</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span><span class="nt">logLevel</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{{</span><span class="w"> </span><span class="nv">.Config.logLevel | quote</span><span class="w"> </span><span class="p p-Indicator">}}</span>
+</span></code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">networking.k8s.io/v1</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NetworkPolicy</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">same-namespace</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-element</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">  </span><span class="nt">podSelector</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">  </span><span class="nt">ingress</span><span class="p">:</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">from</span><span class="p">:</span>
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">podSelector</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
+</span></code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v2</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-element</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Teaching example that tools/create-element.sh copies.</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.1.0</span>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="nt">annotations</span><span class="p">:</span>
+</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">  </span><span class="nt">policystk.io/stability</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">preview</span>
+</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="nt">dependencies</span><span class="p">:</span>
+</span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">policy-library</span>
+</span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="w">    </span><span class="nt">alias</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stack</span>
+</span><span id="__span-8-10"><a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"^4.0.0"</span>
+</span><span id="__span-8-11"><a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="w">    </span><span class="nt">repository</span><span class="p">:</span><span class="w"> </span><span class="s">"file://../../lib/policy-library"</span>
+</span></code></pre></div>
+</div>
+</div>
+</div>
+<h2 id="converter-shapes">Converter shapes<a class="headerlink" href="#converter-shapes" title="Permanent link">&para;</a></h2>
+<p>A converter sees the usual <code>.Values</code>, <code>.Release</code> and <code>.Files</code>, plus <code>.Config</code>. The library picks the
+ConfigurationPolicy field from the trimmed <strong>output</strong>, not your source:</p>
+<table>
+<thead>
+<tr>
+<th>Output starts with</th>
+<th>Rendered as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-</code>, <code>[</code> or <code>{{</code> (an escaped ACM template)</td>
+<td><code>object-templates-raw</code>, verbatim: a <a href="#raw-lists">raw list</a></td>
+</tr>
+<tr>
+<td>Nothing (empty)</td>
+<td><code>object-templates-raw: []</code></td>
+</tr>
+<tr>
+<td>Anything else</td>
+<td><code>object-templates</code>, one entry per <code>---</code> document</td>
+</tr>
+</tbody>
+</table>
+<p>A Helm <code>range</code> or <code>if</code> is never a reason for a raw list: Helm consumes the action, so the output
+starts with <code>---</code>. With <code>config.maps: {a: {k: "1"}, b: {k: "2"}}</code> this renders two entries:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="p p-Indicator">{{</span><span class="nv">- range $name</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">$data</span><span class="w"> </span><span class="p p-Indicator">:</span><span class="nv">= .Config.maps</span><span class="w"> </span><span class="p p-Indicator">}}</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nn">---</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ConfigMap</span>
+</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{{</span><span class="w"> </span><span class="nv">$name</span><span class="w"> </span><span class="p p-Indicator">}}</span>
+</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-element</span>
+</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="nt">data</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{{</span><span class="nv">- toYaml $data | nindent 2</span><span class="w"> </span><span class="p p-Indicator">}}</span>
+</span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="p p-Indicator">{{</span><span class="nv">- end</span><span class="w"> </span><span class="p p-Indicator">}}</span>
+</span></code></pre></div>
+<ul>
+<li>Put <code>---</code> first inside a <code>range</code> or <code>if</code>, and between objects elsewhere. Empty documents are
+  dropped, so <code>{{- if }}</code> around a whole document is safe.</li>
+<li>The template's <code>complianceType</code>, <code>metadataComplianceType</code>, <code>recordDiff</code>, <code>recreateOption</code> and
+  <code>objectSelector</code> apply to every document: set them on <code>policies.&lt;p&gt;.templates.&lt;t&gt;</code>, as
+  <code>stack/metallb</code> does with <code>complianceType: mustonlyhave</code>.</li>
+<li><code>---</code> separates documents only at the start of a line, alone on it. <code>--- # c</code> first in the file makes the output
+  start with <code>-</code>, so it becomes raw; between objects it fails the render with a YAML parse error. Put
+  the comment on its own line: full-line <code>#</code> comments don't pick the shape, and a document of only
+  comments is dropped.</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Empty output reads Compliant</p>
+<p>ACM reports a ConfigurationPolicy with no objects as Compliant without checking anything, and
+POLICY082 fails a Policy whose templates are all empty. Usual cause: a converter ranging over a
+<code>config</code> map that defaults to <code>{}</code> (<code>stack/metallb</code> <code>ipAddressPools</code>). Give the map an entry
+wherever the template is enabled.</p>
+</div>
+<h3 id="raw-lists">Raw lists<a class="headerlink" href="#raw-lists" title="Permanent link">&para;</a></h3>
+<p><code>object-templates-raw</code> is one string ACM evaluates on the managed cluster as a whole. Use it only
+when:</p>
+<ul>
+<li>the cluster decides how many objects there are (an ACM <code>range</code> over a <code>lookup</code>);</li>
+<li>the cluster decides whether an object exists and the condition takes more than a line. A short
+  condition is <code>skipObject</code> inside one of the object's fields (<code>stack/acs/converters/central/console.yaml</code>);</li>
+<li>the cluster decides whether a field exists (an ACM <code>if</code> around a key,
+  <code>stack/cim/converters/hub/cim-provisioning.yaml</code>);</li>
+<li>several ACM statements compute a number or boolean (<code>podsPerCore</code> in the kubelet converters);</li>
+<li>one object must not apply unless another's lookups succeed, or objects share ACM variables
+  (documents resolve independently);</li>
+<li>objects in one template need different <code>complianceType</code> or other entry options.</li>
+</ul>
+<p>Say which in the converter's header comment.</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="p p-Indicator">{{</span><span class="w"> </span><span class="s">"{{-"</span><span class="w"> </span><span class="p p-Indicator">}}</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">range (lookup "v1" "Namespace" "" "" "team=a").items {{ "}}" }}</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="l l-Scalar l-Scalar-Plain">- complianceType</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">musthave</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">  </span><span class="l l-Scalar l-Scalar-Plain">objectDefinition</span><span class="p p-Indicator">:</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">    </span><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">    </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ConfigMap</span>
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="w">    </span><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-element</span>
+</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="w">      </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{{</span><span class="w"> </span><span class="s">"{{"</span><span class="w"> </span><span class="p p-Indicator">}}</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">.metadata.name {{ "}}" }}</span>
+</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="p p-Indicator">{{</span><span class="w"> </span><span class="s">"{{-"</span><span class="w"> </span><span class="p p-Indicator">}}</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">end {{ "}}" }}</span>
+</span></code></pre></div>
+<p>You write each <code>complianceType</code> yourself; the template's entry options don't apply. A raw list must be
+the template's only output: next to another document or in a <code>file</code> list it fails with
+<code>renders a raw object list next to other documents</code>. With <code>disableTemplating</code> it fails with
+<code>sets disableTemplating but renders a raw object list</code>, since ACM would never evaluate it.</p>
+<h3 id="escaping">Escaping<a class="headerlink" href="#escaping" title="Permanent link">&para;</a></h3>
+<p>Every ACM <code>{{ }}</code> in a converter is escaped as <code>{{ "{{" }} ... {{ "}}" }}</code>
+(<a href="../../concepts/elements/#helm-templates-and-acm-templates">why</a>). Leave a setting inside an ACM
+expression unescaped so Helm fills it in first:
+<code>'{{ "{{" }} lookup "v1" "ConfigMap" "{{ .Config.namespace }}" "x" {{ "}}" }}'</code> reaches ACM as
+<code>{{ lookup "v1" "ConfigMap" "my-ns" "x" }}</code>. Escaped, ACM receives <code>.Config</code>, which it doesn't have,
+and POLICY081 fails. <code>preview</code> shows both stages.</p>
+<p>Keep ACM logic that feeds one value inside that value, so the object stays a document: one quoted
+action (<code>stack/user-monitoring/converters/ready/statefulsets.yaml</code>), or for longer logic a block
+scalar of <code>{{-</code> lines ending in one undashed action that prints the value
+(<code>stack/user-monitoring/converters/config/enable.yaml</code>):</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nt">data</span><span class="p">:</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span><span class="nt">config.yaml</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">    </span><span class="no">{{ "{{" }}- $cm := lookup "v1" "ConfigMap" "openshift-monitoring" "cluster-monitoring-config" {{ "}}" }}</span>
+</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">    </span><span class="no">{{ "{{" }}- $existing := index ($cm.data | default dict) "config.yaml" | default "" | fromYaml | default dict {{ "}}" }}</span>
+</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">    </span><span class="no">{{ "{{" }} set $existing "enableUserWorkload" true | toYaml | autoindent {{ "}}" }}</span>
+</span></code></pre></div>
+<p>Each <code>{{-</code> removes the line break before it, so the value is only the last action's output, always a
+string. A number or boolean needs one quoted action ending in <code>| toInt</code> or <code>| toBool</code>, which ACM
+unquotes; if that doesn't fit on a line, use a raw list.</p>
+<h2 id="optional-pieces">Optional pieces<a class="headerlink" href="#optional-pieces" title="Permanent link">&para;</a></h2>
+<p>Ship a policy, template or operator <code>enabled: false</code> when only some clusters want it. A layer turns it
+on by its full path, which the README lists under <em>Optional pieces</em>:</p>
+<div class="language-yaml highlight"><span class="filename">values/clusters/nonprod-west-1.yaml</span><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nt">stack</span><span class="p">:</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="w">  </span><span class="nt">demo</span><span class="p">:</span>
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="w">    </span><span class="nt">policies</span><span class="p">:</span>
+</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="w">      </span><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="w">        </span><span class="nt">templates</span><span class="p">:</span>
+</span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="w">          </span><span class="nt">demo-netpol</span><span class="p">:</span>
+</span><span id="__span-12-7"><a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="w">            </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span></code></pre></div>
+<p>Give every input it reads a working default. A <code>config</code> map with no sensible default stays <code>{}</code>: say
+in its comment that the layer turning the piece on must fill it, or POLICY082 fails for that cluster.</p>
+<h2 id="secrets">Secrets<a class="headerlink" href="#secrets" title="Permanent link">&para;</a></h2>
+<p>Secrets stay out of Git: a converter copies them from the hub with a hub template
+(<a href="../../concepts/acm/#hub-and-managed-cluster-templates">Hub and managed-cluster templates</a>), re-resolved
+when the Secret changes, so a rotation needs no commit. <code>stack/acs/converters/secured/tls.yaml</code>:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Secret</span>
+</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">'{{</span><span class="nv"> </span><span class="s">"{{"</span><span class="nv"> </span><span class="s">}}hub</span><span class="nv"> </span><span class="s">if</span><span class="nv"> </span><span class="s">eq</span><span class="nv"> </span><span class="s">(index</span><span class="nv"> </span><span class="s">.ManagedClusterLabels</span><span class="nv"> </span><span class="s">"local-cluster")</span><span class="nv"> </span><span class="s">"true"</span><span class="nv"> </span><span class="s">hub{{</span><span class="nv"> </span><span class="s">"}}"</span><span class="nv"> </span><span class="s">}}{{</span><span class="nv"> </span><span class="s">"{{"</span><span class="nv"> </span><span class="s">}}</span><span class="nv"> </span><span class="s">skipObject</span><span class="nv"> </span><span class="s">{{</span><span class="nv"> </span><span class="s">"}}"</span><span class="nv"> </span><span class="s">}}{{</span><span class="nv"> </span><span class="s">"{{"</span><span class="nv"> </span><span class="s">}}hub</span><span class="nv"> </span><span class="s">end</span><span class="nv"> </span><span class="s">hub{{</span><span class="nv"> </span><span class="s">"}}"</span><span class="nv"> </span><span class="s">}}cluster-registration-secret'</span><span class="w"> </span><span class="c1"># (1)!</span>
+</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stackrox</span>
+</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Opaque</span>
+</span><span id="__span-13-7"><a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a><span class="nt">data</span><span class="p">:</span><span class="w"> </span><span class="s">'{{</span><span class="nv"> </span><span class="s">"{{"</span><span class="nv"> </span><span class="s">}}hub</span><span class="nv"> </span><span class="s">copySecretData</span><span class="nv"> </span><span class="s">"stackrox"</span><span class="nv"> </span><span class="s">"cluster-registration-secret"</span><span class="nv"> </span><span class="s">hub{{</span><span class="nv"> </span><span class="s">"}}"</span><span class="nv"> </span><span class="s">}}'</span><span class="w"> </span><span class="c1"># (2)!</span>
+</span></code></pre></div>
+<ol>
+<li>On the hub itself (label <code>local-cluster: "true"</code>) the hub template emits <code>{{ skipObject }}</code>, which
+    the cluster then runs: the source Secret already lives there, and copying it onto itself would
+    overwrite it.</li>
+<li>Copies every key of the hub Secret's <code>data</code>, not its type, labels or annotations.
+    <code>fromSecret &lt;ns&gt; &lt;name&gt; &lt;key&gt;</code> returns one key's base64 value instead, so it belongs under <code>data</code>;
+    a missing key returns <code>''</code>, a missing Secret is a template error.</li>
+</ol>
+<p>By default hub templates may only read the policy namespace (<code>pstack</code>). <code>stack/acs</code> reads <code>stackrox</code>,
+so its Policy runs them as a ServiceAccount:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nt">policies</span><span class="p">:</span>
+</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">  </span><span class="nt">secured</span><span class="p">:</span>
+</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="w">    </span><span class="nt">hubTemplateOptions</span><span class="p">:</span>
+</span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="w">      </span><span class="nt">serviceAccountName</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">acs-hub-templates</span>
+</span></code></pre></div>
+<p>You create that ServiceAccount in <code>pstack</code> with read access to exactly what the templates read: ACS's
+<code>central</code> Policy, on only in the hub's layer, grants get/list/watch on the one Secret and Route plus
+ManagedClusters (<code>stack/acs/converters/central/hub-access.yaml</code>). Without <code>serviceAccountName</code>
+POLICY081 fails; without the RBAC the hub denies the lookup.</p>
+<h2 id="schemas">Schemas<a class="headerlink" href="#schemas" title="Permanent link">&para;</a></h2>
+<p>Needed only when a converter's ACM template calls <code>lookup</code> on a kind the validator doesn't know.
+<code>preview</code> and <code>validate</code> resolve ACM templates on a pretend cluster
+(<a href="../validation/#acm-templates">ACM templates</a>) that knows the Kubernetes and OpenShift built-in kinds
+and the operator kinds upstream elements already look up. Common kinds such as MachineConfigPool can
+still be missing: add one when you see this error.</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>error POLICY081 [demo] config-pools (managed template): at &lt;lookup "machineconfiguration.openshift.io/v1" "MachineConfigPool" "" "worker"&gt;: error calling lookup: one or more API resources are not installed on the API server: a kind an element looks up and the validator does not know goes in the element's schemas/ (https://policystk.io/develop/elements/#schemas)
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>    at /path/to/policystack/stack/demo/converters/config/pools.yaml:7
+</span></code></pre></div>
+<p>The first two <code>lookup</code> arguments name the kind; <code>config-pools</code> is the ConfigurationPolicy doing the
+lookup.</p>
+<h3 id="declaring-a-kind">Declaring a kind<a class="headerlink" href="#declaring-a-kind" title="Permanent link">&para;</a></h3>
+<p>Add a CustomResourceDefinition (CRD) stub to the element's <code>schemas/</code> directory, with values from
+<code>oc api-resources | grep -i machineconfigpool</code> on a cluster that has the kind:</p>
+<div class="language-yaml highlight"><span class="filename">stack/demo/schemas/machineconfigpools.machineconfiguration.openshift.io.yaml</span><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">apiextensions.k8s.io/v1</span>
+</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CustomResourceDefinition</span>
+</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">machineconfigpools.machineconfiguration.openshift.io</span><span class="w"> </span><span class="c1"># (1)!</span>
+</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="w">  </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">machineconfiguration.openshift.io</span>
+</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="w">  </span><span class="nt">names</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="nv">MachineConfigPool</span><span class="p p-Indicator">,</span><span class="nt"> plural</span><span class="p">:</span><span class="w"> </span><span class="nv">machineconfigpools</span><span class="p p-Indicator">}</span><span class="w"> </span><span class="c1"># (2)!</span>
+</span><span id="__span-16-8"><a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="w">  </span><span class="nt">scope</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Cluster</span><span class="w"> </span><span class="c1"># (3)!</span>
+</span><span id="__span-16-9"><a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="w">  </span><span class="nt">versions</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">v1</span><span class="p p-Indicator">,</span><span class="nt"> served</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="p p-Indicator">,</span><span class="nt"> storage</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="p p-Indicator">}]</span><span class="w"> </span><span class="c1"># (4)!</span>
+</span></code></pre></div>
+<ol>
+<li><code>&lt;plural&gt;.&lt;group&gt;</code>: <code>NAME</code> and the group of <code>APIVERSION</code>.</li>
+<li><code>plural</code> is optional.</li>
+<li><code>Cluster</code> when <code>NAMESPACED</code> is <code>false</code>, <code>Namespaced</code> when it is <code>true</code>.</li>
+<li>Every version a <code>lookup</code> uses, with <code>served: true</code>. Leave out <code>openAPIV3Schema</code>: the validator
+    doesn't read it (a full CRD from <code>oc get crd &lt;name&gt; -o yaml</code> also works).</li>
+</ol>
+<details class="note">
+<summary>Rules and edge cases</summary>
+<ul>
+<li>Only <code>.yaml</code> files are read; <code>.yml</code> is ignored silently. One CRD per file, named after its
+  <code>metadata.name</code>, by convention.</li>
+<li><code>schemas/</code> covers its own element only; <code>lifecycle/</code> reads <code>lifecycle/schemas/</code> for all
+  <a href="../../concepts/lifecycle/">engines</a>. A kind the validator already knows keeps its built-in
+  definition.</li>
+<li>A declared kind has no objects, so the <code>lookup</code> still finds nothing. Objects from <code>--objects</code> in
+  <a href="../validation/#preview">preview</a> or a test case's <code>cluster</code> also make their kind known, but only
+  for that run; <code>validate</code> passes none, so declare the kind anyway. A <code>lookup</code> of the CRD itself
+  finds it.</li>
+<li>A file that isn't a valid <code>apiextensions.k8s.io/v1</code> CRD, or a CRD declared twice, makes the
+  validator ignore the whole directory with <code>warning POLICY081 [demo] schemas/ ignored: ...</code>, and
+  the lookup error returns.</li>
+<li>The validator's hub holds no objects of these kinds, and <code>--objects</code> never reach it, so a hub
+  template reading an object an operator creates on the hub fails POLICY081. Adding one means
+  changing <code>hubObjects</code> in <code>tools/validator/internal/acmtemplates/acmtemplates.go</code>; open an issue
+  upstream.</li>
+</ul>
+</details>
+<div class="admonition warning">
+<p class="admonition-title">Call it <code>schemas/</code>, never <code>crds/</code></p>
+<p>Helm installs every file in a chart's <code>crds/</code>, so Argo CD would install the stubs on the hub.
+Only the validator reads <code>schemas/</code>. It is unrelated to <a href="../validation/#crd-schemas">CRD schemas</a>,
+which check rendered Policies against ACM's CRDs.</p>
+</div>
+<h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>
+<p>A test case checks the instructions an element gives ACM, not the state the cluster ends up in. The
+validator renders the element locally, resolves its ACM templates against the objects you say the
+cluster holds, and gets the list of objects its ConfigurationPolicies hand ACM, each with a
+<code>complianceType</code>: <code>musthave</code> (create or update), <code>mustonlyhave</code> (make it match exactly) or
+<code>mustnothave</code> (delete). The case compares that list with what you wrote:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cluster</code></td>
+<td>What the element can read: objects already on the managed cluster, found by <code>lookup</code> and similar functions. Nothing changes them during the test, and an object no template reads has no effect</td>
+</tr>
+<tr>
+<td><code>expected</code></td>
+<td>Instructions the element must give: this object, with this <code>complianceType</code> and at least these fields</td>
+</tr>
+<tr>
+<td><code>absent</code></td>
+<td>Objects the element must not mention at all, not even to delete them</td>
+</tr>
+</tbody>
+</table>
+<p>So a case can't tell you whether the cluster becomes compliant, only whether the element asks for
+the right things given what it found. An edit that changes those instructions fails <code>validate</code>
+instead of a cluster. Cases live in <code>stack/&lt;element&gt;/tests.yaml</code>; <code>mise run validate</code>
+runs them, and <code>mise run test</code> runs only them.</p>
+<p>Write one when the result depends on values or cluster state and a wrong result would hurt:
+deletions, removals, guards. OperatorPolicies are not expanded: a case sees <code>install-&lt;operator&gt;-ns</code>
+and <code>-status</code>, not the Subscription.</p>
+<h3 id="example-machine-health-with-worker-checks-off">Example: machine-health with worker checks off<a class="headerlink" href="#example-machine-health-with-worker-checks-off" title="Permanent link">&para;</a></h3>
+<p>machine-health creates a MachineHealthCheck per MachineSet it finds. <code>config.worker.enabled: false</code>
+turns the worker checks into <code>mustnothave</code>, so ACM deletes them. Case <code>worker-off</code> checks that on a
+cluster with a worker and an infra MachineSet (the file also has a storage MachineSet and an <code>absent</code>
+entry):</p>
+<div class="language-yaml highlight"><span class="filename">stack/machine-health/tests.yaml (excerpt)</span><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">worker-off</span>
+</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="w">  </span><span class="nt">values</span><span class="p">:</span>
+</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="w">    </span><span class="nt">stack</span><span class="p">:</span>
+</span><span id="__span-17-4"><a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="w">      </span><span class="nt">machineHealth</span><span class="p">:</span>
+</span><span id="__span-17-5"><a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="w">        </span><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-17-6"><a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="w">          </span><span class="nt">worker</span><span class="p">:</span>
+</span><span id="__span-17-7"><a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a><span class="w">            </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</span><span id="__span-17-8"><a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a><span class="w">  </span><span class="nt">cluster</span><span class="p">:</span>
+</span><span id="__span-17-9"><a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">machine.openshift.io/v1beta1</span>
+</span><span id="__span-17-10"><a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a><span class="w">      </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">MachineSet</span>
+</span><span id="__span-17-11"><a id="__codelineno-17-11" name="__codelineno-17-11" href="#__codelineno-17-11"></a><span class="w">      </span><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-17-12"><a id="__codelineno-17-12" name="__codelineno-17-12" href="#__codelineno-17-12"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">c1-worker-a</span>
+</span><span id="__span-17-13"><a id="__codelineno-17-13" name="__codelineno-17-13" href="#__codelineno-17-13"></a><span class="w">        </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openshift-machine-api</span>
+</span><span id="__span-17-14"><a id="__codelineno-17-14" name="__codelineno-17-14" href="#__codelineno-17-14"></a><span class="w">      </span><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-17-15"><a id="__codelineno-17-15" name="__codelineno-17-15" href="#__codelineno-17-15"></a><span class="w">        </span><span class="nt">template</span><span class="p">:</span>
+</span><span id="__span-17-16"><a id="__codelineno-17-16" name="__codelineno-17-16" href="#__codelineno-17-16"></a><span class="w">          </span><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-17-17"><a id="__codelineno-17-17" name="__codelineno-17-17" href="#__codelineno-17-17"></a><span class="w">            </span><span class="nt">labels</span><span class="p">:</span>
+</span><span id="__span-17-18"><a id="__codelineno-17-18" name="__codelineno-17-18" href="#__codelineno-17-18"></a><span class="w">              </span><span class="nt">machine.openshift.io/cluster-api-machine-role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">worker</span>
+</span><span id="__span-17-19"><a id="__codelineno-17-19" name="__codelineno-17-19" href="#__codelineno-17-19"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">machine.openshift.io/v1beta1</span>
+</span><span id="__span-17-20"><a id="__codelineno-17-20" name="__codelineno-17-20" href="#__codelineno-17-20"></a><span class="w">      </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">MachineSet</span>
+</span><span id="__span-17-21"><a id="__codelineno-17-21" name="__codelineno-17-21" href="#__codelineno-17-21"></a><span class="w">      </span><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-17-22"><a id="__codelineno-17-22" name="__codelineno-17-22" href="#__codelineno-17-22"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">c1-infra-a</span>
+</span><span id="__span-17-23"><a id="__codelineno-17-23" name="__codelineno-17-23" href="#__codelineno-17-23"></a><span class="w">        </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openshift-machine-api</span>
+</span><span id="__span-17-24"><a id="__codelineno-17-24" name="__codelineno-17-24" href="#__codelineno-17-24"></a><span class="w">      </span><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-17-25"><a id="__codelineno-17-25" name="__codelineno-17-25" href="#__codelineno-17-25"></a><span class="w">        </span><span class="nt">template</span><span class="p">:</span>
+</span><span id="__span-17-26"><a id="__codelineno-17-26" name="__codelineno-17-26" href="#__codelineno-17-26"></a><span class="w">          </span><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-17-27"><a id="__codelineno-17-27" name="__codelineno-17-27" href="#__codelineno-17-27"></a><span class="w">            </span><span class="nt">labels</span><span class="p">:</span>
+</span><span id="__span-17-28"><a id="__codelineno-17-28" name="__codelineno-17-28" href="#__codelineno-17-28"></a><span class="w">              </span><span class="nt">machine.openshift.io/cluster-api-machine-role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">infra</span>
+</span><span id="__span-17-29"><a id="__codelineno-17-29" name="__codelineno-17-29" href="#__codelineno-17-29"></a><span class="w">  </span><span class="c1"># worker off deletes the worker MachineSets' checks; infra keeps its own.</span>
+</span><span id="__span-17-30"><a id="__codelineno-17-30" name="__codelineno-17-30" href="#__codelineno-17-30"></a><span class="w">  </span><span class="nt">expected</span><span class="p">:</span>
+</span><span id="__span-17-31"><a id="__codelineno-17-31" name="__codelineno-17-31" href="#__codelineno-17-31"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">complianceType</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mustnothave</span>
+</span><span id="__span-17-32"><a id="__codelineno-17-32" name="__codelineno-17-32" href="#__codelineno-17-32"></a><span class="w">      </span><span class="nt">objectDefinition</span><span class="p">:</span>
+</span><span id="__span-17-33"><a id="__codelineno-17-33" name="__codelineno-17-33" href="#__codelineno-17-33"></a><span class="w">        </span><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">machine.openshift.io/v1beta1</span>
+</span><span id="__span-17-34"><a id="__codelineno-17-34" name="__codelineno-17-34" href="#__codelineno-17-34"></a><span class="w">        </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">MachineHealthCheck</span>
+</span><span id="__span-17-35"><a id="__codelineno-17-35" name="__codelineno-17-35" href="#__codelineno-17-35"></a><span class="w">        </span><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-17-36"><a id="__codelineno-17-36" name="__codelineno-17-36" href="#__codelineno-17-36"></a><span class="w">          </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">c1-worker-a</span>
+</span><span id="__span-17-37"><a id="__codelineno-17-37" name="__codelineno-17-37" href="#__codelineno-17-37"></a><span class="w">          </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openshift-machine-api</span>
+</span><span id="__span-17-38"><a id="__codelineno-17-38" name="__codelineno-17-38" href="#__codelineno-17-38"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">complianceType</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">musthave</span>
+</span><span id="__span-17-39"><a id="__codelineno-17-39" name="__codelineno-17-39" href="#__codelineno-17-39"></a><span class="w">      </span><span class="nt">objectDefinition</span><span class="p">:</span>
+</span><span id="__span-17-40"><a id="__codelineno-17-40" name="__codelineno-17-40" href="#__codelineno-17-40"></a><span class="w">        </span><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">machine.openshift.io/v1beta1</span>
+</span><span id="__span-17-41"><a id="__codelineno-17-41" name="__codelineno-17-41" href="#__codelineno-17-41"></a><span class="w">        </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">MachineHealthCheck</span>
+</span><span id="__span-17-42"><a id="__codelineno-17-42" name="__codelineno-17-42" href="#__codelineno-17-42"></a><span class="w">        </span><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-17-43"><a id="__codelineno-17-43" name="__codelineno-17-43" href="#__codelineno-17-43"></a><span class="w">          </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">c1-infra-a</span>
+</span><span id="__span-17-44"><a id="__codelineno-17-44" name="__codelineno-17-44" href="#__codelineno-17-44"></a><span class="w">          </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openshift-machine-api</span>
+</span><span id="__span-17-45"><a id="__codelineno-17-45" name="__codelineno-17-45" href="#__codelineno-17-45"></a><span class="w">        </span><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-17-46"><a id="__codelineno-17-46" name="__codelineno-17-46" href="#__codelineno-17-46"></a><span class="w">          </span><span class="nt">selector</span><span class="p">:</span>
+</span><span id="__span-17-47"><a id="__codelineno-17-47" name="__codelineno-17-47" href="#__codelineno-17-47"></a><span class="w">            </span><span class="nt">matchLabels</span><span class="p">:</span>
+</span><span id="__span-17-48"><a id="__codelineno-17-48" name="__codelineno-17-48" href="#__codelineno-17-48"></a><span class="w">              </span><span class="nt">machine.openshift.io/cluster-api-machineset</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">c1-infra-a</span>
+</span></code></pre></div>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>mise<span class="w"> </span>run<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--element<span class="w"> </span>machine-health<span class="w"> </span>--case<span class="w"> </span>worker-off
+</span></code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>ok   machine-health/worker-off
+</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>1 passed, 0 failed
+</span></code></pre></div>
+<p>Leave out <code>--case</code> to run every case of the element, or both flags to run every case in <code>stack/</code>.</p>
+<h3 id="case-keys">Case keys<a class="headerlink" href="#case-keys" title="Permanent link">&para;</a></h3>
+<p><code>tests.yaml</code> is a YAML list of cases; any key not listed is an error. A case needs <code>expected</code>,
+<code>absent</code> or both.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>Required. Lowercase letters, digits and <code>-</code>, unique in the file. <code>--case</code> selects it</td>
+</tr>
+<tr>
+<td><code>values</code></td>
+<td>The values this case sets, written from the top like a file in <code>values/</code>: <code>stack.&lt;elementKey&gt;</code> (camelCase, <code>machine-health</code> is <code>machineHealth</code>), or a fleet file key such as <code>version</code></td>
+</tr>
+<tr>
+<td><code>cluster</code></td>
+<td>The objects on the managed cluster that <code>lookup</code> finds: <code>oc get &lt;kind&gt; &lt;name&gt; -o yaml</code>, cut to the fields the templates read. Default: empty</td>
+</tr>
+<tr>
+<td><code>expected</code></td>
+<td><a href="#entries">Entries</a> the element must hand ACM</td>
+</tr>
+<tr>
+<td><code>absent</code></td>
+<td><a href="#entries">Entries</a> the element must not hand ACM at all</td>
+</tr>
+</tbody>
+</table>
+<p>How a case renders:</p>
+<ul>
+<li>Only this element renders, with <code>enabled: true</code> set for you; entries shipped <code>enabled: false</code> stay
+  off unless <code>values</code> turns them on.</li>
+<li>Values are the element's <code>values.yaml</code>, then the case's <code>values</code>, never your <code>values/</code>, so a case
+  gives the same result in every repository. Put every setting it depends on in <code>values</code>.</li>
+<li>The cluster is called <code>test</code>, with the values Argo CD injects
+  (<a href="../validation/#injected-values">Injected values</a>).</li>
+<li>ACM templates resolve as in preview: managed templates against <code>cluster</code> and the kinds in
+  <a href="#schemas"><code>schemas/</code></a>, hub templates on a hub that never sees <code>cluster</code>.</li>
+<li>YAML anchors (<code>&amp;name</code>) and aliases (<code>*name</code>) work across cases, anchor first
+  (<code>stack/api-hardening/tests.yaml</code> shares objects and values across ten cases). Values decode as
+  Helm decodes them, YAML 1.1 included: quote <code>on</code>, <code>yes</code> and <code>y</code> when you mean a string.</li>
+</ul>
+<h3 id="entries">Entries<a class="headerlink" href="#entries" title="Permanent link">&para;</a></h3>
+<p><code>expected</code> and <code>absent</code> hold entries written as in a ConfigurationPolicy's <code>object-templates</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>objectDefinition</code></td>
+<td>Required. The object, with at least <code>apiVersion</code>, <code>kind</code> and <code>metadata.name</code></td>
+</tr>
+<tr>
+<td><code>complianceType</code></td>
+<td><code>expected</code> only. Default <code>musthave</code>; set it for an object applied as <code>mustonlyhave</code> or <code>mustnothave</code></td>
+</tr>
+<tr>
+<td><code>template</code></td>
+<td>Only objects of the ConfigurationPolicy of this name count (<a href="#matching-one-template">Matching one template</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>An <code>expected</code> entry passes when an applied object has the same <code>apiVersion</code>, <code>kind</code>, name,
+<code>complianceType</code>, namespace (any, if the entry sets none) and every field the entry lists. As with
+<code>musthave</code>, unlisted fields aren't checked, so list only what the case is about:</p>
+<ul>
+<li>a map matches when every key it lists matches;</li>
+<li>a list matches when each of its items matches some item in the object's list, in any order;</li>
+<li>any other value must be equal and of the same type: <code>"1"</code> doesn't match <code>1</code>. Copy values as
+  <code>--print</code> prints them.</li>
+</ul>
+<p>An <code>absent</code> entry fails when any applied object has its <code>apiVersion</code>, <code>kind</code>, name and, if set,
+namespace and <code>template</code>, whatever its <code>complianceType</code>.</p>
+<div class="admonition warning">
+<p class="admonition-title"><code>absent</code> doesn't mean deleted</p>
+<p>A <code>mustnothave</code> object, which ACM deletes, counts as applied and fails <code>absent</code>. To check that the
+element deletes something, put a <code>mustnothave</code> entry in <code>expected</code>, as worker-off does.</p>
+</div>
+<details class="note">
+<summary>What \"applied\" means</summary>
+<p>An object is applied when a rendered ConfigurationPolicy lists it after its ACM templates run,
+whatever its <code>complianceType</code> and <code>remediationAction</code>. Not applied: an object <code>skipObject</code> drops;
+an object whose template stops because <code>fromSecret</code>, <code>fromConfigMap</code> or <code>copySecretData</code> names
+an object <code>cluster</code> lacks (<code>--print</code> marks these <code>looks up an object the cluster lacks</code>); an
+object whose template fails (POLICY081, which fails the case anyway). A <code>lookup</code> that finds
+nothing doesn't stop a template.</p>
+</details>
+<h3 id="matching-one-template">Matching one template<a class="headerlink" href="#matching-one-template" title="Permanent link">&para;</a></h3>
+<p>Without <code>template</code>, an entry matches an object from any ConfigurationPolicy. When two list the same
+object, <code>template</code> (the ConfigurationPolicy name, <code>&lt;policy&gt;-&lt;template&gt;</code>, as <code>--print</code> and the README
+show it) picks one; a name no rendered ConfigurationPolicy has fails the case. In api-hardening,
+<code>kubeadmin-absent</code> reports Secret <code>kube-system/kubeadmin</code> with an inform-only <code>mustnothave</code>, and
+<code>kubeadmin-removal</code> deletes it once its checks pass. Case <code>kubeadmin-no-idp</code> checks that without an
+identity provider, removal leaves the Secret while <code>kubeadmin-absent</code> still reports it:</p>
+<div class="language-yaml highlight"><span class="filename">stack/api-hardening/tests.yaml, kubeadmin-no-idp with the Secret written out</span><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="w">  </span><span class="nt">expected</span><span class="p">:</span>
+</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">template</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kubeadmin-absent</span>
+</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="w">      </span><span class="nt">complianceType</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mustnothave</span>
+</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="w">      </span><span class="nt">objectDefinition</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="nv">v1</span><span class="p p-Indicator">,</span><span class="nt"> kind</span><span class="p">:</span><span class="w"> </span><span class="nv">Secret</span><span class="p p-Indicator">,</span><span class="nt"> metadata</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">kubeadmin</span><span class="p p-Indicator">,</span><span class="nt"> namespace</span><span class="p">:</span><span class="w"> </span><span class="nv">kube-system</span><span class="p p-Indicator">}}</span>
+</span><span id="__span-20-5"><a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="w">  </span><span class="nt">absent</span><span class="p">:</span>
+</span><span id="__span-20-6"><a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">template</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kubeadmin-removal</span>
+</span><span id="__span-20-7"><a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="w">      </span><span class="nt">objectDefinition</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="nv">v1</span><span class="p p-Indicator">,</span><span class="nt"> kind</span><span class="p">:</span><span class="w"> </span><span class="nv">Secret</span><span class="p p-Indicator">,</span><span class="nt"> metadata</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">kubeadmin</span><span class="p p-Indicator">,</span><span class="nt"> namespace</span><span class="p">:</span><span class="w"> </span><span class="nv">kube-system</span><span class="p p-Indicator">}}</span>
+</span></code></pre></div>
+<h3 id="writing-a-case">Writing a case<a class="headerlink" href="#writing-a-case" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Add a case with its <code>name</code>, <code>values</code> and the <code>cluster</code> objects the templates read. Leave
+    <code>expected</code> out for now.</li>
+<li>
+<p>Print what the element applies:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>mise<span class="w"> </span>run<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--element<span class="w"> </span>machine-health<span class="w"> </span>--case<span class="w"> </span>worker-off<span class="w"> </span>--print
+</span></code></pre></div>
+<p>The case fails with <code>a case without expected or absent</code> and above that prints every applied
+object, each headed by its ConfigurationPolicy name and <code>complianceType</code>, such as
+<code># config-checks (mustnothave)</code>.</p>
+</li>
+<li>
+<p>Copy the objects the case is about into <code>expected</code>, each under <code>objectDefinition</code> with its
+    <code>complianceType</code>, keeping only the fields the case decides (worker-off keeps the infra check's
+    <code>selector</code> and drops the timeouts). Objects that must not appear go in <code>absent</code>.</p>
+</li>
+<li>Run it again without <code>--print</code> until it prints <code>ok</code>.</li>
+</ol>
+<p>Keep cases few and small, one per situation the element treats differently: a case that copies whole
+objects breaks on every unrelated change.</p>
+<h3 id="when-a-case-fails">When a case fails<a class="headerlink" href="#when-a-case-fails" title="Permanent link">&para;</a></h3>
+<p>A case fails on any finding: a mismatch (<code>TEST</code>), a chart that doesn't render (RENDER000) or a
+template that fails (POLICY081, warnings included). Without its <code>values</code>, worker-off keeps the worker
+checks on:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>FAIL machine-health/worker-off
+</span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>error TEST [machine-health/worker-off] MachineHealthCheck openshift-machine-api/c1-worker-a: applied as musthave, want mustnothave
+</span><span id="__span-22-3"><a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>    at /path/to/policystack/stack/machine-health/tests.yaml:40
+</span><span id="__span-22-4"><a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a>
+</span><span id="__span-22-5"><a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a>1 error(s), 0 warning(s)
+</span><span id="__span-22-6"><a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a>0 passed, 1 failed
+</span></code></pre></div>
+<p>The <code>at</code> line is where the entry starts (a PR annotation in CI).</p>
+<table>
+<thead>
+<tr>
+<th>Message</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;kind&gt; &lt;ns&gt;/&lt;name&gt;: applied as musthave, want mustnothave</code></td>
+<td>Applied with another <code>complianceType</code></td>
+</tr>
+<tr>
+<td><code>&lt;kind&gt; &lt;ns&gt;/&lt;name&gt; (musthave): .spec.maxUnhealthy: got "40%", want "30%"</code></td>
+<td>The first differing field; <code>got</code> is what the element applies. <code>&lt;field&gt;: missing</code>: the applied object lacks it</td>
+</tr>
+<tr>
+<td><code>&lt;kind&gt; &lt;ns&gt;/&lt;name&gt; (musthave): not applied</code></td>
+<td>No applied object has that <code>apiVersion</code>, <code>kind</code>, name and namespace (and <code>template</code>)</td>
+</tr>
+<tr>
+<td><code>&lt;kind&gt; &lt;ns&gt;/&lt;name&gt;: applied as musthave, want absent</code></td>
+<td>An <code>absent</code> object is applied</td>
+</tr>
+<tr>
+<td><code>no template config-chekcs in the render</code></td>
+<td>No ConfigurationPolicy has that name: a typo, or the template is off. Nothing else in the case is compared</td>
+</tr>
+<tr>
+<td><code>a case without expected or absent</code></td>
+<td>The case checks nothing yet</td>
+</tr>
+<tr>
+<td><code>--objects: cluster.yaml: an object without a valid apiVersion, kind or metadata.name</code>, <code>... twice</code></td>
+<td>An object in <code>cluster</code> lacks one of those, or appears twice. The case doesn't render</td>
+</tr>
+<tr>
+<td><code>line 9: ... unknown field "templte"</code>, <code>case worker-off twice</code>, <code>want a YAML list of cases</code></td>
+<td><code>tests.yaml</code> is malformed. No case in the file runs</td>
+</tr>
+<tr>
+<td><code>no test case nope in stack/machine-health/tests.yaml</code></td>
+<td><code>--element</code> or <code>--case</code> matches no case</td>
+</tr>
+</tbody>
+</table>
+<p>Changed on purpose? Update the case. Otherwise fix the converter or its default.</p>
+<div class="admonition note">
+<p class="admonition-title">Cases in upstream elements</p>
+<p>Upstream elements ship their <code>tests.yaml</code>, and copier updates it with the element. If you edit an
+upstream element, update or delete the cases it breaks. Editing or deleting <code>tests.yaml</code> or
+<code>schemas/</code> doesn't make the element yours under the
+<a href="../../reference/compatibility/#tiers">compatibility contract</a>.</p>
+</div>
+<h2 id="naming">Naming<a class="headerlink" href="#naming" title="Permanent link">&para;</a></h2>
+<p>Element, policy and template names end up in every object name, and ACM caps names at 63 characters
+(<a href="../../concepts/elements/#naming-limits">Naming limits</a>).</p>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lowercase kebab-case, directory name equal to the chart <code>name</code></td>
+<td>The library recovers the cluster from the release name (<a href="../../concepts/elements/#anatomy">Anatomy</a>). The values key is its camelCase</td>
+</tr>
+<tr>
+<td>Element at most 17 characters; policy plus element at most 24, not counting hyphens (<code>ingress-cert</code> + <code>cert-manager</code>)</td>
+<td><code>pstack.&lt;policy&gt;-&lt;element&gt;-</code> must leave 30 characters for the cluster name (POLICY001)</td>
+</tr>
+<tr>
+<td>Not <code>&lt;another element&gt;-...</code>, and no other element <code>&lt;yours&gt;-...</code></td>
+<td><code>gitops</code> on cluster <code>dev-c</code> and <code>gitops-dev</code> on cluster <code>c</code> would both be release <code>gitops-dev-c</code> (POLICY091). <code>lifecycle</code> is taken: the <code>lifecycle/</code> chart's releases are <code>lifecycle-&lt;cluster&gt;</code></td>
+</tr>
+<tr>
+<td>Template names that name the product (<code>metallb-instance</code>, not <code>instance</code>), operator keys included</td>
+<td><code>&lt;policy&gt;-&lt;template&gt;</code> must be unique on a cluster across all elements (POLICY002)</td>
+</tr>
+<tr>
+<td>No <code>openshift-</code> prefix or <code>-operator</code> suffix</td>
+<td>Both spend the budget for nothing</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition warning">
+<p class="admonition-title">Renaming recreates Policies</p>
+<p>Renaming an element or policy deletes its Policies on every cluster and creates new ones; renaming
+a template replaces its ConfigurationPolicy. Objects on the cluster stay unless the template sets
+<code>pruneObjectBehavior</code> (<a href="../../concepts/removal/#what-happens-on-the-managed-cluster">Removal and pruning</a>).</p>
+</div>
+<h2 id="good-practices">Good practices<a class="headerlink" href="#good-practices" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>One product per element.</strong> Clusters turn an element on as a unit.</li>
+<li><strong><code>categories</code>, <code>controls</code>, <code>standards</code> only for controls the element implements.</strong> The library
+  adds none, and the Governance dashboard reports what you claim
+  (<a href="../../concepts/acm/#how-a-policy-reaches-a-cluster">annotations</a>).</li>
+<li><strong><code>pruneObjectBehavior</code> in its own commit, before any removal</strong>: landed together, the cluster never
+  sees prune and deletes nothing. Never on a template with dependencies (POLICY033,
+  <a href="../../concepts/removal/#setting-prune">why</a>).</li>
+</ul>
+<h2 id="versions-and-deprecation">Versions and deprecation<a class="headerlink" href="#versions-and-deprecation" title="Permanent link">&para;</a></h2>
+<p>Upstream elements have no version of their own: each release tag <code>vX.Y.Z</code> holds the framework and
+every element (<a href="../../contributing/#releases">Releases</a>). <code>Chart.yaml</code> <code>version</code> stays <code>0.1.0</code>; nothing
+reads it. Stability, <code>stable</code> or <code>preview</code>, is the <code>Chart.yaml</code> annotation <code>policystk.io/stability</code>,
+which the README shows (<a href="../../reference/compatibility/#element-stability">Element stability</a>).
+<code>mise run new-element</code> writes <code>preview</code>; any other value fails the README generator. An element you wrote
+may keep, change or drop it.</p>
+<h3 id="deprecating-a-key-or-an-element">Deprecating a key or an element<a class="headerlink" href="#deprecating-a-key-or-an-element" title="Permanent link">&para;</a></h3>
+<p>To retire a values key, keep it working and end the comment above it with one line in exactly this
+form:</p>
+<div class="language-yaml highlight"><span class="filename">stack/metallb/values.yaml</span><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="w">    </span><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="w">      </span><span class="c1"># Address pools by name.</span>
+</span><span id="__span-23-3"><a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a><span class="w">      </span><span class="c1"># Deprecated: use config.ipAddressPools; removed in 2.0.0</span>
+</span><span id="__span-23-4"><a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="w">      </span><span class="nt">pools</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
+</span></code></pre></div>
+<p>The README shows it, and POLICY039 warns on every layer and fleet file that sets the key while still
+accepting it. A <code>Deprecated:</code> line in another form is reported at the <code>values.yaml</code>.
+Deprecate a <code>lifecycle/values.yaml</code> key the same way, at every maturity; <code>removed in</code> names a
+framework major.</p>
+<p>To retire an element, set <code>deprecated: true</code> in its <code>Chart.yaml</code> and keep it working; POLICY092 warns
+on every values file that turns it on. Never rename an element directory: add the new element and
+deprecate the old one. How long either must keep working, for each stability and for <code>lifecycle/</code>
+keys: <a href="../../reference/compatibility/#deprecation">Deprecation</a>.</p>
+<h3 id="eject-or-contribute">Eject or contribute<a class="headerlink" href="#eject-or-contribute" title="Permanent link">&para;</a></h3>
+<p>An element copied from upstream is tracked by its <code>.copier-answers.yml</code>, and each update merges
+upstream's changes with your edits (<a href="../../guides/upgrading/#element-updates">Element updates</a>). Prefer,
+in order:</p>
+<ol>
+<li><strong>Values.</strong> Every <code>config</code> key, policy, template and operator can be set or turned off from a
+    layer, and layers never conflict with updates.</li>
+<li><strong>Contribute</strong> a change every adopter needs; the next element update brings it back and the element
+    stays supported (<a href="../../contributing/">Contributing</a>).</li>
+<li><strong>Eject</strong> a copy that has diverged for good
+    (<a href="../../guides/upgrading/#skip-freeze-eject-roll-back">Skip, freeze, eject</a>). It is then yours, like
+    an element made with <code>mise run new-element</code>, which has no answers file.</li>
+</ol>
+<h2 id="element-reference">Element reference<a class="headerlink" href="#element-reference" title="Permanent link">&para;</a></h2>
+<p><code>stack/&lt;element&gt;/README.md</code> is generated; don't edit it.</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>uv<span class="w"> </span>run<span class="w"> </span>tools/doc-generator.py<span class="w">                   </span><span class="c1"># every untracked element (no .copier-answers.yml)</span>
+</span><span id="__span-24-2"><a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>uv<span class="w"> </span>run<span class="w"> </span>tools/doc-generator.py<span class="w"> </span>--element<span class="w"> </span>&lt;name&gt;<span class="w">  </span><span class="c1"># one element</span>
+</span><span id="__span-24-3"><a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a>uv<span class="w"> </span>run<span class="w"> </span>tools/doc-generator.py<span class="w"> </span>--check<span class="w">           </span><span class="c1"># report stale ones, write nothing</span>
+</span></code></pre></div>
+<p>Tracked elements get their README with each release, so a newer generator doesn't make them count as
+modified. If you edit one, run <code>--element &lt;name&gt;</code>; the README then merges with upstream's on update.</p>
+<p>What feeds each README section:</p>
+<ul>
+<li>the lead paragraph: <code>Chart.yaml</code> <code>description</code>, plus a link from <code>home</code> (the element's docs page, if
+  any) and a <code>Stability:</code> line from the <code>policystk.io/stability</code> annotation;</li>
+<li><em>Settings</em>: the comment above <code>config:</code> as intro, and the comment above each key under it as that
+  key's row;</li>
+<li><em>Policies</em>: the <code>description:</code> of each policy, template and operator;</li>
+<li><em>Optional pieces</em>: every <code>enabled: false</code> entry.</li>
+</ul>
+<p>A blank line between a comment and its key keeps the comment out, for maintainer notes. When the hook
+and CI run the generator: <a href="../../reference/ci/#hooks">Hooks</a>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../../elements/virtualization/" class="md-footer__link md-footer__link--prev" aria-label="Previous: OpenShift Virtualization">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                OpenShift Virtualization
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../validation/" class="md-footer__link md-footer__link--next" aria-label="Next: Validation">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Validation
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+      
+<div class="md-progress" data-md-component="progress" role="progressbar" aria-label="Loading"></div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+          
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.edit","content.code.annotate","content.code.copy","content.code.select","content.tabs.link","content.tooltips","navigation.footer","navigation.instant","navigation.instant.progress","navigation.sections","navigation.tabs","navigation.tabs.sticky","navigation.top","search.highlight","toc.integrate"],"redirect":"../../redirect.json","search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"alias":true,"provider":"mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.9e76c64c.min.js"></script>
+      
+      
+    
+  </body>
+</html>

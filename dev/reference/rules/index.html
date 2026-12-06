@@ -1,0 +1,2531 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://policystk.io/dev/reference/rules/">
+      
+      
+      
+      
+        <link rel="prev" href="../launcher/">
+      
+      
+        <link rel="next" href="../ci/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.3">
+    
+    
+      
+        <title>Validator rules - PolicyStack</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.e2cf241e.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="PolicyStack" class="md-header__button md-logo" aria-label="PolicyStack" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            PolicyStack
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Validator rules
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="teal"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="teal"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="teal"  aria-label="Switch to system preference"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/PolicyStack/PolicyStack" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    PolicyStack/PolicyStack
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../start/install/" class="md-tabs__link">
+          
+  
+  Get started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/overview/" class="md-tabs__link">
+          
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guides/rollout/" class="md-tabs__link">
+          
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../elements/acs/" class="md-tabs__link">
+          
+  
+  Elements
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../develop/elements/" class="md-tabs__link">
+          
+  
+  Develop
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../fleet/" class="md-tabs__link">
+          
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../contributing/" class="md-tabs__link">
+        
+  
+  Contributing
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="PolicyStack" class="md-nav__button md-logo" aria-label="PolicyStack" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>
+
+    </a>
+    PolicyStack
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/PolicyStack/PolicyStack" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    PolicyStack/PolicyStack
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Get started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Get started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/first-cluster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  First cluster
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Concepts
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Concepts
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How PolicyStack works
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/acm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ACM policies in brief
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/elements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How an element is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/values/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Values cascade
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Placement
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Cluster lifecycle
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/removal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Removal and pruning
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ApplicationSets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guides
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guides
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/rollout/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rolling out changes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/operators/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Operator versions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building clusters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/upgrades/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenShift upgrades
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/disconnected/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Disconnected clusters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/global-hub/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Global Hub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/upgrading/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upgrading PolicyStack
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elements
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elements
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/acs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ACS
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/api-hardening/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API Hardening
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compliance
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/eso/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  External Secrets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/file-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  File Integrity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/global-hub/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Global Hub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/kueue/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Kueue
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/lws/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Leader Worker Set
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/logging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Logging
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/nfd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Node Feature Discovery
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/node-remediation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Node Remediation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/nvidia-gpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  NVIDIA GPU
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/oauth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OAuth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/rhoai/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenShift AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../elements/virtualization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenShift Virtualization
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Develop
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Develop
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../develop/elements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Writing an element
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../develop/validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Validation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fleet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fleet files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install chart
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sizing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hub sizing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Lifecycle keys
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../launcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Launcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Validator rules
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Validator rules
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Rules
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Rules">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#retired-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Retired rules
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CI workflows
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+    <a href="https://github.com/PolicyStack/PolicyStack/edit/main/docs/reference/rules.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-file-pen" viewBox="0 0 24 24"><path d="M12.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v9.34"/><path d="M14 2v5a1 1 0 0 0 1 1h5M10.378 12.622a1 1 0 0 1 3 3.003L8.36 20.637a2 2 0 0 1-.854.506l-2.867.837a.5.5 0 0 1-.62-.62l.836-2.869a2 2 0 0 1 .506-.853z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="validator-rules">Validator rules<a class="headerlink" href="#validator-rules" title="Permanent link">&para;</a></h1>
+<p>Every rule the validator (<code>tools/validator</code>) runs, by ID, with its fix. You land here from a finding
+such as <code>error POLICY033 [metallb] ...</code> in your terminal or on a PR line. How to run the validator
+and read a finding: <a href="../../develop/validation/">Validation</a>.</p>
+<ul>
+<li><code>POLICYnnn</code> rules check element sources, values layers, fleet files and the render.</li>
+<li><code>RENDER000</code> means <code>helm template</code> failed, so no rule that reads the render ran for that element and
+  cluster. Fix it first.</li>
+<li><code>TEST</code> is not a rule: it marks an element test case whose result doesn't match
+  (<a href="../../develop/elements/#when-a-case-fails">When a case fails</a>).</li>
+</ul>
+<p>An <code>error</code> fails the run (exit 1) and the <code>ci</code> check, which blocks the merge once your repository
+requires it (<a href="../ci/#required-checks">Required checks</a>). A <code>warning</code> is reported and passes. A rule
+that reads the render points at the values layer that set the field, not the element
+(<a href="../../develop/validation/#reading-the-output">Reading the output</a>).</p>
+<div class="admonition note">
+<p class="admonition-title">No opt-out in a PR</p>
+<p>CI runs <code>make -C tools/validator validate</code>, which <code>mise run validate</code> also runs. Its flags are
+fixed in the Makefile, so a PR can't skip a rule. <code>--skip</code>/<code>--only</code> work only when you run the binary by hand.</p>
+</div>
+<details class="info">
+<summary>Terms the table uses</summary>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Element</td>
+<td>A chart under <code>stack/</code> (<a href="../../concepts/elements/">How an element is built</a>)</td>
+</tr>
+<tr>
+<td>Entry</td>
+<td>A key under <code>policies</code>, <code>policies.&lt;p&gt;.templates</code> or <code>operatorPolicies</code> in an element's values</td>
+</tr>
+<tr>
+<td>Policy-template, sub-policy</td>
+<td>A ConfigurationPolicy, OperatorPolicy or CertificatePolicy inside a Policy's <code>spec.policy-templates</code> (<a href="../../concepts/acm/">ACM policies in brief</a>)</td>
+</tr>
+<tr>
+<td>Converter</td>
+<td>A file under an element's <code>converters/</code>, rendered into a template</td>
+</tr>
+<tr>
+<td>Partial</td>
+<td>A converter whose file or directory name starts with <code>_</code>: rendered only when a template's <code>file</code> names it or another chart file reads it</td>
+</tr>
+<tr>
+<td>Values layer</td>
+<td>A file under <code>values/</code> a cluster reads: listed in its fleet file's <code>valueFiles</code>, or its own <code>values/clusters/&lt;cluster&gt;.yaml</code> (<a href="../../concepts/values/">Values cascade</a>)</td>
+</tr>
+<tr>
+<td>Fleet file</td>
+<td><code>fleet/&lt;cluster&gt;.yaml</code> or <code>fleet/hubs/&lt;hub&gt;.yaml</code> (<a href="../fleet/">Fleet files</a>)</td>
+</tr>
+<tr>
+<td>Replicated name</td>
+<td><code>&lt;namespace&gt;.&lt;Policy name&gt;</code>, the name of ACM's copy of a Policy in the cluster's namespace on the hub</td>
+</tr>
+<tr>
+<td><code>InformOnly</code>, gate</td>
+<td>A template <code>remediationAction</code> ACM never enforces. A gate is an <code>InformOnly</code> template other steps wait on</td>
+</tr>
+<tr>
+<td>Release</td>
+<td><code>&lt;element&gt;-&lt;cluster&gt;</code> (<code>&lt;element&gt;-&lt;hubName&gt;</code> on the hub): the Application and Helm release name. Policy and Placement names end with it</td>
+</tr>
+<tr>
+<td>PolicySet</td>
+<td>An ACM object grouping Policies for reporting</td>
+</tr>
+<tr>
+<td><code>object-templates-raw</code></td>
+<td>A ConfigurationPolicy's objects as one templated string (<a href="../../develop/elements/#converter-shapes">Converter shapes</a>)</td>
+</tr>
+<tr>
+<td>Dry run</td>
+<td><code>global.remediationAction: inform</code> in a layer: every Policy reports instead of changing (<a href="../../guides/rollout/#dry-run">Dry run</a>)</td>
+</tr>
+<tr>
+<td>Fake cluster</td>
+<td>The stand-in API server ACM templates resolve against (<a href="../../develop/validation/#acm-templates">ACM templates</a>)</td>
+</tr>
+<tr>
+<td>Engine</td>
+<td>A lifecycle builder (<code>hypershift</code>, <code>hive</code>, <code>siteconfig</code>), one <code>stack.&lt;engine&gt;</code> block in <code>lifecycle/values.yaml</code> (<a href="../../concepts/lifecycle/">Cluster lifecycle</a>)</td>
+</tr>
+</tbody>
+</table>
+</details>
+<h2 id="rules">Rules<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Severity</th>
+<th>What it catches</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>POLICY001</td>
+<td>error</td>
+<td>A rendered Policy or PolicySet whose replicated name <code>&lt;ns&gt;.&lt;name&gt;-&lt;release&gt;</code> is over 63 characters, or a policy-template (ConfigurationPolicy, OperatorPolicy with its <code>-ns</code>/<code>-status</code> templates, CertificatePolicy) whose <code>metadata.name</code> is. Reads the render, so a values layer that adds an entry is caught</td>
+<td>Shorten the policy or template name so it fits a 30-character cluster name (<a href="https://policystk.io/concepts/elements/#naming-limits">Naming limits</a>)</td>
+</tr>
+<tr>
+<td>POLICY002</td>
+<td>error/warning</td>
+<td>A name that renders twice on one cluster, from every element's <code>values.yaml</code> and <code>converters/</code>, disabled entries included. Errors: a policy-template name twice in one element (template <code>b-c</code> of policy <code>a</code>, template <code>c</code> of policy <code>a-b</code>) or in two elements, operator <code>-ns</code>/<code>-status</code> templates included (ACM: "Template name must be unique"); a Policy name in two elements (policy <code>x-a</code> of element <code>b</code> and policy <code>x</code> of element <code>a-b</code> both render <code>x-a-b-&lt;cluster&gt;</code>). Warning: a Policy name shared with a <code>lifecycle/</code> engine</td>
+<td>Rename one. Give templates an element-specific name</td>
+</tr>
+<tr>
+<td>POLICY011</td>
+<td>error/warning</td>
+<td>A dependency that can never be satisfied: an unknown <code>dependencies</code>/<code>extraDependencies</code> target or <code>element:</code>, <code>element:</code> on a template, <code>waitForOperator</code> naming no <code>operatorPolicies</code> entry, or a target with no template or operator. Disabled entries count. An <code>element:</code> missing from <code>stack/</code> counts only when a fleet file's render holds the Policy declaring it. Warning: a rendered Policy that depends on a policy no element renders for that cluster, which ACM leaves Pending</td>
+<td>Fix the name, add the missing element, or keep the policy off on every cluster. For the warning, turn the target on for that cluster or replace <code>policies.&lt;p&gt;.dependencies</code> in a layer (an <code>acm</code> hub with external S3: <code>[{name: hub}]</code>)</td>
+</tr>
+<tr>
+<td>POLICY021</td>
+<td>warning</td>
+<td>A converter policy-library never renders: a <code>.yml</code> file, a top-level file no <code>templates.&lt;t&gt;.file</code> names, a <code>converters/&lt;p&gt;/&lt;t&gt;.yaml</code> its template's own <code>file</code> replaces, or a <code>_</code> partial no <code>file</code> names and no other chart file mentions</td>
+<td>Move it to <code>converters/&lt;policy&gt;/&lt;template&gt;.yaml</code>, name it in a template's <code>file</code>, or delete it</td>
+</tr>
+<tr>
+<td>POLICY022</td>
+<td>error</td>
+<td>A converter reads a top-level config key missing from the element's <code>values.yaml</code>, which renders as null: <code>.Config.&lt;key&gt;</code>, <code>.Values.stack.&lt;el&gt;.config.&lt;key&gt;</code> (from <code>$</code> too), or <code>$v.&lt;key&gt;</code> with <code>$v</code> bound to either. <code>.Config</code> also accepts the <code>templates.&lt;t&gt;.config</code> keys of the templates rendering the converter. Only Helm actions count, not ACM templates; nested keys are not checked</td>
+<td>Add the key under <code>config:</code> in <code>values.yaml</code>, with a default and a comment</td>
+</tr>
+<tr>
+<td>POLICY030</td>
+<td>error</td>
+<td>A rendered OperatorPolicy <code>versions</code> entry or <code>subscription.startingCSV</code> that is not a valid CSV name (DNS-1123 subdomain): a package name, a capital letter, a typo. Reported at the values file that set it, the element's <code>values.yaml</code> or a values layer. Templated entries are skipped; comma-separated <code>versions</code> are split. The chart's schema (RENDER000) and POLICY080 check the other fields</td>
+<td>Write the full CSV name, such as <code>metallb-operator.v4.20.0-202511040000</code> (<a href="https://policystk.io/guides/operators/">Operators</a>)</td>
+</tr>
+<tr>
+<td>POLICY033</td>
+<td>error/warning</td>
+<td>A rendered ConfigurationPolicy <code>pruneObjectBehavior</code> <code>DeleteIfCreated</code> or <code>DeleteAll</code> on a template whose effective <code>remediationAction</code> (the Policy's, unless the template is <code>InformOnly</code>) is not <code>enforce</code>, or on a template with any dependency (<code>extraDependencies</code>, <code>waitForOperator</code>, <code>orderManifests</code> or the Policy's <code>dependencies</code>): ACM deletes the template whenever the dependency is unmet, and prune deletes its objects. The action check is skipped on a dry run (<code>global.remediationAction</code>). <code>DeleteAll</code> is a warning. An invalid value is a POLICY080 error</td>
+<td>Remove <code>pruneObjectBehavior</code> or the dependency (<a href="https://policystk.io/concepts/removal/">Removal</a>)</td>
+</tr>
+<tr>
+<td>POLICY034</td>
+<td>error</td>
+<td>Top-level <code>version</code> or <code>channel</code> in a values layer: only the fleet file sets them. Reported once per layer file</td>
+<td>Move it to the cluster's fleet file</td>
+</tr>
+<tr>
+<td>POLICY035</td>
+<td>error/warning</td>
+<td>A key in the root <code>values.yaml</code> or any file under <code>values/</code> that nothing reads: an unknown top-level or <code>global</code> key, a <code>stack</code> key naming no element, an element key policy-library's schema rejects, a <code>policies</code> key naming no policy, a <code>templates</code> key naming no template and setting no <code>file</code>, or a top-level <code>config</code> key missing from the element's <code>values.yaml</code>. Warning: an <code>operatorPolicies</code> key naming no operator of the element. Without <code>subscription.name</code> the render fails; with it, the layer adds an operator the element doesn't define</td>
+<td>Fix the key the message names. Add an operator in the element, not in a layer</td>
+</tr>
+<tr>
+<td>POLICY037</td>
+<td>error/warning</td>
+<td>A rendered object-template that is <code>mustonlyhave</code> or <code>mustnothave</code> on an object OpenShift owns: ConfigMap <code>openshift-config/user-ca-bundle</code>, Secret <code>openshift-config/pull-secret</code>, ClusterVersion <code>version</code>, Proxy and Image <code>cluster</code> (<code>config.openshift.io</code>), or a Namespace starting <code>openshift-</code> or <code>kube-</code>. Enforced, it replaces or deletes platform state. Not covered: <code>musthave</code>, an <code>InformOnly</code> template, one annotated <code>validator.policystk.io/allow-destructive: &lt;reason&gt;</code>, and a <code>mustonlyhave</code> on a <code>config.openshift.io</code> object with <code>metadataComplianceType: musthave</code> whose whole <code>spec</code> is one string that binds <code>$spec</code> to the live spec, never reassigns it, and outputs it. Every branch of <code>object-templates-raw</code> counts; raw that isn't YAML once ACM actions are removed is a warning</td>
+<td>Use <code>musthave</code>, or make the template <code>InformOnly</code> (<a href="https://policystk.io/develop/validation/#destructive-templates">Destructive templates</a>)</td>
+</tr>
+<tr>
+<td>POLICY038</td>
+<td>error</td>
+<td>An <code>operatorPolicies</code> <code>subscription.source</code> (<code>redhat-operators</code> when unset), in an element or a values layer, that is not <code>redhat-operators</code>, <code>certified-operators</code>, <code>community-operators</code>, <code>redhat-marketplace</code> or a <code>global.catalogSources</code> key in any layer. OLM finds no such CatalogSource, so the operator never installs. Templated values are skipped</td>
+<td>Fix the name, or declare the catalog under <code>global.catalogSources</code> (<a href="https://policystk.io/guides/disconnected/">Disconnected clusters</a>)</td>
+</tr>
+<tr>
+<td>POLICY039</td>
+<td>warning</td>
+<td>A values layer or fleet file sets a key whose comment block in an element's or <code>lifecycle/</code>'s <code>values.yaml</code> says <code>Deprecated: use &lt;key&gt;; removed in &lt;version&gt;</code>. The key keeps working, and POLICY035 accepts it, until that version. A <code>Deprecated:</code> note in any other form is reported at the <code>values.yaml</code>. Checks every layer file, used by a fleet file or not</td>
+<td>Set the replacement the message names. At a <code>values.yaml</code>, rewrite the note in that form</td>
+</tr>
+<tr>
+<td>POLICY040</td>
+<td>error</td>
+<td><code>policySets[].policies[]</code> names no policy of the element</td>
+<td>Fix the name</td>
+</tr>
+<tr>
+<td>POLICY041</td>
+<td>error</td>
+<td>A rendered Placement with more than one predicate, from <code>placement.predicates</code> in any values file. ACM ORs predicates, so the cluster's Policies reach every cluster any of them selects, clusters pinned to other revisions included</td>
+<td>Remove it. To narrow, use <code>placement.claimSelector</code> or <code>celSelector</code>; to reach another cluster, list the layer in that cluster's fleet file (<a href="https://policystk.io/concepts/policies/#overriding-the-placement">Overriding the Placement</a>)</td>
+</tr>
+<tr>
+<td>POLICY042</td>
+<td>error</td>
+<td>A template the element's or <code>lifecycle/</code>'s <code>values.yaml</code> sets <code>InformOnly</code> that renders with another action, as when a layer sets its <code>remediationAction</code>, or the whole entry, to null or <code>""</code>. Under an enforce Policy, a <code>mustnothave</code> gate then deletes the object it only reports on</td>
+<td>Remove the override. To drop the gate, set <code>enabled: false</code> on it</td>
+</tr>
+<tr>
+<td>POLICY050</td>
+<td>error</td>
+<td>An invalid fleet file: a YAML error or unknown key; <code>revision</code> missing or empty; an empty <code>hub</code>, <code>version</code>, <code>channel</code> or <code>installRevision</code>; <code>revision</code>, any of those, <code>state</code> or a <code>valueFiles</code> entry that YAML reads as a number or boolean; a <code>valueFiles</code> entry that is null, listed twice or not a file under <code>values/</code>; <code>version</code> not <code>x.y.z</code>; <code>install.version</code>; <code>installRevision</code> outside a hub file; <code>hub</code> in a hub file, naming the cluster itself, or with no <code>hubs/&lt;hub&gt;.yaml</code>; <code>state</code> other than <code>present</code>/<code>absent</code>; <code>install</code> not a map; <code>state</code> or <code>install</code> without <code>hub</code>; a cluster with <code>hub</code> whose name is not a DNS label</td>
+<td>Fix the key the message names. Use the top-level <code>version</code>. Set <code>installRevision</code> only in <code>fleet/hubs/</code>, as a quoted string</td>
+</tr>
+<tr>
+<td>POLICY051</td>
+<td>error</td>
+<td>Two siteconfig nodes on one hub with the same <code>bootMACAddress</code> or <code>bmcAddress</code> (scheme aside), across fleet files that are not <code>state: absent</code>: two BareMetalHosts would drive one server</td>
+<td>Fix the address in one fleet file</td>
+</tr>
+<tr>
+<td>POLICY052</td>
+<td>error/warning</td>
+<td>A fleet file's <code>revision</code> that doesn't resolve as Argo CD resolves it (tag, <code>origin</code> branch, then a 5 to 40 character commit SHA; the PR's base branch means the PR's merge commit), or whose commit lacks <code>stack/</code>, a <code>valueFiles</code> entry, <code>lifecycle/converters/_hypershift/</code> when <code>hub</code> is set, or <code>stack/upgrade</code> when <code>version</code> or <code>channel</code> is set. A hub file's <code>installRevision</code> that doesn't resolve or predates 2.0. In a copier copy, a revision whose <code>.copier-answers.yml</code> records a release newer than the <code>install/</code> of every hub that renders it, or more than one major older. A hub file renders on its own hub, a file with <code>hub</code> on that hub, an import-only file on every hub; each hub runs <code>install/</code> at its <code>installRevision</code>, else <code>HEAD</code>. Warning: a <code>values/clusters/&lt;name&gt;.yaml</code> no fleet file reads. Needs full git history; runs on <code>fleet/</code> only</td>
+<td>Push the branch or tag first; locally pass <code>BASE_BRANCH=main</code> (<a href="https://policystk.io/develop/validation/#reading-the-output">Reading the output</a>). Newer than a hub's install: move that hub's <code>installRevision</code> first, or merge the framework update (<a href="https://policystk.io/guides/upgrading/#install-chart">Install chart</a>). A hub with <code>installRevision</code> pins its clusters: one that follows <code>HEAD</code> fails every framework update until its <code>revision</code> is pinned too. Two majors older: move the <code>revision</code> forward</td>
+</tr>
+<tr>
+<td>POLICY053</td>
+<td>error/warning</td>
+<td>A changed fleet file whose pinned commit fails validation. For each fleet file that differs from the default branch (<code>DEFAULT_BRANCH</code>, else <code>--base-branch</code>, else <code>HEAD</code>) and pins a commit other than <code>HEAD</code>, that commit is rendered with the PR's fleet file. RENDER000, POLICY037, 041, 042 or an unloadable commit is an error; any other error is a warning, so a newer rule can't block a rollback. An untouched pin, or a pinned branch that moves later, isn't validated again: protect any branch a fleet file names. Needs full git history; runs on <code>fleet/</code> only</td>
+<td>Fix it on a branch, tag the fixed commit and pin that. The message names the rule and the file at the pinned commit</td>
+</tr>
+<tr>
+<td>POLICY054</td>
+<td>warning</td>
+<td>A key set twice in one mapping of the root <code>values.yaml</code>, a file under <code>values/</code> or a fleet file, at any depth. Helm and Argo CD keep the last occurrence and drop the earlier one with everything under it: a second top-level <code>stack:</code> discards what the first set, and Argo CD deletes the Policies of the elements only the first turned on. Other rules see the dropped occurrence until you merge them. A fleet file's duplicate top-level key is a POLICY050 error</td>
+<td>Move the later block's keys under the first occurrence and delete the later key</td>
+</tr>
+<tr>
+<td>POLICY055</td>
+<td>warning</td>
+<td>A PR edit that abandons, duplicates or destroys a cluster a hub built, compared with the default branch: the fleet file deleted or <code>hub</code> removed (abandoned); <code>hub</code> changed (abandoned, then built again on the new hub); the root object renamed by <code>install.engine</code>, <code>install.namespace</code> or a <code>metadata</code> name or namespace under <code>install.hostedCluster</code> or <code>install.hive.clusterDeployment</code> (built again, or refused, beside the old one, which <code>state: absent</code> then never destroys); <code>state: absent</code> (destroyed); a HyperShift <code>nodePools</code> entry dropped (orphaned), set <code>remove: true</code> (deleted), or its <code>remove: true</code> dropped while a layer still sets the pool (created again). Needs full git history; runs on <code>fleet/</code> only</td>
+<td>Check the edit is what you mean. To destroy, set <code>state: absent</code> alone and delete the fleet file once <code>absent-lifecycle-&lt;cluster&gt;</code> is Compliant (<a href="https://policystk.io/guides/lifecycle/#destroy">Destroy</a>). To change <code>hub</code>, <code>install.engine</code> or <code>install.namespace</code>, destroy first. To delete a NodePool, keep its entry with <code>remove: true</code></td>
+</tr>
+<tr>
+<td>POLICY060</td>
+<td>error</td>
+<td>A chart's <code>Chart.yaml</code> that doesn't take policy-library from this repository: it needs exactly one dependency, <code>policy-library</code> with <code>alias: stack</code>, <code>repository: file://&lt;path to lib/policy-library&gt;</code> and a caret floor <code>^4.N.0</code> that <code>lib/policy-library/Chart.yaml</code> <code>version</code> satisfies. Helm reports a wrong repository or floor only as <code>can't get a valid version</code>, and a wrong alias not at all</td>
+<td>Set what the message names. A floor above the library means the library change this chart needs is missing, or its <code>version</code> wasn't bumped (<a href="https://policystk.io/contributing/#library-changes">Library changes</a>)</td>
+</tr>
+<tr>
+<td>POLICY061</td>
+<td>error</td>
+<td>A copier answers file recording the wrong release: a root <code>.copier-answers.yml</code> whose <code>_commit</code> is not a <code>vX.Y.Z</code> tag, or a <code>stack/&lt;element&gt;/.copier-answers.yml</code> without <code>element: &lt;element&gt;</code> or whose <code>_commit</code> is not a release tag on the root's major and no newer than it. Copied from a branch, copier records <code>git describe</code> output such as <code>v1.2.0-3-gabc1234</code>, which POLICY052 can't read</td>
+<td><code>mise run update</code>, or delete the element and <code>mise run ps -- add</code> it again. Never edit an answers file by hand (<a href="https://policystk.io/guides/upgrading/#answers-files">Answers files</a>)</td>
+</tr>
+<tr>
+<td>POLICY071</td>
+<td>error</td>
+<td>A broken <code>install/</code>. Every hub syncs it after the merge, so a break can lock a hub out of its own updates: <code>helm lint</code> fails; an empty <code>hubName</code> or <code>gitRepo</code> renders; <code>policyNamespace</code> differs from the root <code>values.yaml</code>; <code>install/operators</code> doesn't render the ACM and GitOps operators and a MultiClusterHub from <code>stack/acm</code> and <code>stack/gitops</code>; or the install chart breaks what <a href="https://policystk.io/reference/compatibility/#how-it-is-enforced">Compatibility</a> fixes: the backup-exclude label, <code>Prune=false,Delete=false</code> on every object, ApplicationSets <code>policystack-install</code>, <code>policystack</code> and <code>policystack-lifecycle</code>, and the Applications they generate, evaluated as Argo CD does for each hub and fleet file</td>
+<td>Fix what the message names. A broken <code>policystack-install</code> generator yields no Application, and only rerunning the bootstrap command repairs it</td>
+</tr>
+<tr>
+<td>POLICY080</td>
+<td>error/warning</td>
+<td>A rendered object that fails its CRD, checked as the API server would: an unknown field, a value outside an enum such as <code>remediationAction: enforec</code>, a wrong type. Covers Policy, Placement, PlacementBinding and PolicySet, then each embedded ConfigurationPolicy, OperatorPolicy and CertificatePolicy, <code>InformOnly</code> read as <code>inform</code>. Reported at the values entry, without a cluster. Warning: a kind with no CRD, once per element</td>
+<td>Fix the field the message names (<a href="https://policystk.io/develop/validation/#crd-schemas">CRD schemas</a>)</td>
+</tr>
+<tr>
+<td>POLICY081</td>
+<td>error/warning</td>
+<td>An ACM template ACM would fail to resolve, evaluated as ACM does, hub templates first, against the validator's fake cluster: an undefined function in any branch, a failed call such as <code>index</code> on nil, a hub lookup outside the Policy's namespace without <code>hubTemplateOptions.serviceAccountName</code>, a <code>lookup</code> of a kind the fake cluster doesn't know, or output with <code>&lt;no value&gt;</code> or without <code>apiVersion</code>/<code>kind</code>. A lookup that finds nothing is not a failure. Warning: an element <code>schemas/</code> that doesn't load; the element is checked without it</td>
+<td>An unknown kind: add its CRD to the element's <code>schemas/</code>. Otherwise see <a href="https://policystk.io/develop/validation/#what-fails">What fails</a></td>
+</tr>
+<tr>
+<td>POLICY082</td>
+<td>error</td>
+<td>A rendered Policy whose every template is a ConfigurationPolicy with no objects. ACM reports it Compliant while checking nothing. policy-library renders <code>[]</code> when a converter renders nothing, as when the map it ranges over is empty. A Policy with only some empty templates passes</td>
+<td>Give the template its <code>config</code> input (<a href="https://policystk.io/develop/validation/#profiles">Profiles</a>)</td>
+</tr>
+<tr>
+<td>POLICY090</td>
+<td>error</td>
+<td><code>values.yaml</code> has no single <code>stack.&lt;key&gt;</code> matching the chart name in camelCase (<code>user-monitoring</code> → <code>userMonitoring</code>), so policy-library reads another key and renders nothing. For a chart whose <code>values.schema.json</code> has an <code>install.engine</code> enum (<code>lifecycle/</code>): a <code>stack:</code> key that is not an engine, or an engine with no <code>stack:</code> key</td>
+<td>Rename the key</td>
+</tr>
+<tr>
+<td>POLICY091</td>
+<td>error</td>
+<td>An element name equal to another's, or starting with another's followed by <code>-</code>: <code>a</code> on cluster <code>b-c</code> and <code>a-b</code> on cluster <code>c</code> would share one Application and its Policies. <code>lifecycle/</code> takes part, which reserves <code>lifecycle</code></td>
+<td>Rename the element</td>
+</tr>
+<tr>
+<td>POLICY092</td>
+<td>warning</td>
+<td><code>stack.&lt;key&gt;.enabled: true</code> for an element whose <code>Chart.yaml</code> sets <code>deprecated: true</code>, in the root <code>values.yaml</code>, a file under <code>values/</code> or the element's own <code>values.yaml</code>. It still renders until a later major removes it; <code>helm template</code> prints the flag only on stderr, which Argo CD discards. Checks every layer file, used by a fleet file or not</td>
+<td>Move to the element that replaces it, then remove <code>enabled: true</code> from the file named</td>
+</tr>
+<tr>
+<td>RENDER000</td>
+<td>error</td>
+<td><code>helm template</code> or <code>helm dependency update</code> failed, so no rule that reads the render ran for that element and cluster. Reported once per chart</td>
+<td>Read the Helm error under the finding. A <code>hint:</code> line names the usual cause: a key the chart reads that no file sets. <code>dependencies not fetched</code>: POLICY060 names the <code>Chart.yaml</code> fix</td>
+</tr>
+</tbody>
+</table>
+<h3 id="retired-rules">Retired rules<a class="headerlink" href="#retired-rules" title="Permanent link">&para;</a></h3>
+<p>A rule ID is never reused. These no longer run: a finding with one comes from an older validator.
+<code>--skip</code> and <code>--only</code> ignore them with a warning.</p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Checked</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>POLICY003</td>
+<td>A policy-template name two elements share</td>
+<td>POLICY002</td>
+</tr>
+<tr>
+<td>POLICY010</td>
+<td>A 3.x <code>policyRef</code> naming a missing or disabled Policy</td>
+<td>policy-library 4 has no <code>policyRef</code></td>
+</tr>
+<tr>
+<td>POLICY020</td>
+<td>A 3.x <code>templateNames</code> entry without a converter</td>
+<td>policy-library 4 has no <code>templateNames</code></td>
+</tr>
+<tr>
+<td>POLICY031</td>
+<td><code>enable:</code>, <code>defaultPolicy:</code>, <code>default.disabled</code>, an <code>operatorPolicies</code> list and the policy-library 3.x shape</td>
+<td>The chart's schema rejects each (RENDER000)</td>
+</tr>
+<tr>
+<td>POLICY032</td>
+<td><code>stack.&lt;el&gt;.operatorPolicies</code> in a values layer: an unknown key, a list, an invalid <code>severity</code>, <code>complianceType</code> or <code>upgradeApproval</code>, <code>subscription.installPlanApproval</code>, a <code>name:</code> key, a CSV name</td>
+<td>POLICY035 (an unknown key, a warning), POLICY030 (CSV names), POLICY080 (the enums), the chart's schema (RENDER000, the rest)</td>
+</tr>
+<tr>
+<td>POLICY036</td>
+<td>A Policy whose <code>remediationAction</code> differs from one of its templates'</td>
+<td>A template's own action is <code>InformOnly</code> or unset, which the chart's schema enforces</td>
+</tr>
+<tr>
+<td>POLICY070</td>
+<td><code>helm lint</code> on each element</td>
+<td>RENDER000 renders every element. POLICY071 still lints <code>install/</code></td>
+</tr>
+<tr>
+<td>POLICY084</td>
+<td>An element test case that doesn't match</td>
+<td><code>validate</code> runs the cases and fails on any that doesn't match (<a href="../../develop/elements/#tests">Tests</a>)</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../launcher/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Launcher">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Launcher
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../ci/" class="md-footer__link md-footer__link--next" aria-label="Next: CI workflows">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                CI workflows
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+      
+<div class="md-progress" data-md-component="progress" role="progressbar" aria-label="Loading"></div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+          
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.edit","content.code.annotate","content.code.copy","content.code.select","content.tabs.link","content.tooltips","navigation.footer","navigation.instant","navigation.instant.progress","navigation.sections","navigation.tabs","navigation.tabs.sticky","navigation.top","search.highlight","toc.integrate"],"redirect":"../../redirect.json","search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"alias":true,"provider":"mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.9e76c64c.min.js"></script>
+      
+      
+    
+  </body>
+</html>

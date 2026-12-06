@@ -14,7 +14,7 @@ pins. It exists because most PolicyStack mistakes are silent, or show up late on
 | A converter reads a `config` key nobody set | It renders `null`, not an error | POLICY022 |
 | `remediationAction: enforec` inside `policy-templates` | The hub accepts it; the managed cluster fails it | POLICY080 |
 | A broken ACM template (the escaped `{{ "{{" }} ... {{ "}}" }}` parts of a converter) | `helm template` never runs it; ACM fails it later | POLICY081 |
-| A Policy name too long | ACM rejects a hub copy over 63 characters, so it fails only for long cluster names ([Naming limits](../concepts/policies.md#naming-limits)) | POLICY001 |
+| A Policy name too long | ACM rejects a hub copy over 63 characters, so it fails only for long cluster names ([Naming limits](../concepts/elements.md#naming-limits)) | POLICY001 |
 
 ## What it checks
 
@@ -26,9 +26,15 @@ hub builds clusters with, as release `lifecycle-<cluster>` ([Cluster lifecycle](
 
 | Phase | Runs | Reads | Rules |
 |---|---|---|---|
-| Chart | Once per element | The element's own `Chart.yaml`, `values.yaml` and `converters/` | POLICY021, 022, 030, 040, 090 |
-| Cluster | Once per element and fleet file | The render of that cascade, so a layer that turns a template on is checked like the element's own `values.yaml` | POLICY001, 032, 033, 034, 037, 041, 042, 050, 080, 081, 082, RENDER000 |
+| Chart | Once per element | The element's own `Chart.yaml`, `values.yaml` and `converters/` | POLICY021, 022, 040, 090 |
+| Cluster | Once per element and fleet file | The render of that cascade, so a layer that turns a template on is checked like the element's own `values.yaml` | POLICY001, 030, 033, 034, 037, 041, 042, 050, 080, 081, 082, RENDER000 |
 | Repo | Once | Every element, file under `values/` and fleet file, `install/`, the copier answers files, the commits changed fleet files pin | POLICY002, 011, 035, 038, 039, 051, 052, 053, 054, 060, 061, 071, 091, 092 |
+
+A file under `values/` that no fleet file lists is only key-checked: the Repo rules that read the
+file itself (POLICY035, 038, 039, 054, 092) run on it, but nothing renders it. Its render errors and
+Cluster rules show up on the pull request that first lists it. Upstream, the fixtures are the fleet
+files, so `tenants/payments.yaml`, `environments/hardened.yaml` and `clusters/aws-prod.yaml` are only
+key-checked.
 
 ## Running it
 
@@ -331,8 +337,8 @@ Add a fixture for a new fleet shape, such as a new lifecycle engine, and add it 
     | `hive-aws`, `hive-vsphere` | Hive on AWS (`values/platforms/aws.yaml`); vSphere, one failure domain, DHCP |
     | `sno-edge`, `bm-ha` | SiteConfig single-node (`values/platforms/baremetal.yaml`); three masters and a worker, VIPs, static network |
     | `hcp-retired`, `hive-retired`, `sno-retired` | `state: absent`, the destroy chain |
-    | `name-budget-30-characters-long` | The 30-character name every element must fit ([Naming limits](../concepts/policies.md#naming-limits)) |
-    | `profile-platform` | `values/profiles/platform.yaml` ([Platform profile](../concepts/values.md#platform-profile)) |
+    | `name-budget-30-characters-long` | The 30-character name every element must fit ([Naming limits](../concepts/elements.md#naming-limits)) |
+    | `profile-platform` | [`values/profiles/platform.yaml`](https://github.com/PolicyStack/PolicyStack/blob/main/values/profiles/platform.yaml) |
     | `hubs/hub-sno` | A single-node hub listing `topologies/single-node.yaml` ([Hub file](../reference/fleet.md#hub-file)) |
 
 ## ACM templates

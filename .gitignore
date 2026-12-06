@@ -1,2 +1,6 @@
 __pycache__/
 /site/
+# helm dependency update output, next to every Chart.yaml
+Chart.lock
+charts/
+*.tgz

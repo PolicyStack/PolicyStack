@@ -15,7 +15,7 @@ Then onboard a cluster in [First cluster](first-cluster.md), and read [How Polic
 
 | Placeholder | Meaning | Example |
 |---|---|---|
-| `<hub>` | The hub's name in PolicyStack (`hubName`). Every hub's own ManagedCluster is `local-cluster` by default, so PolicyStack needs a unique name to pick the hub's files ([The hub](../concepts/architecture.md#the-hub)). Lowercase DNS label, at most 30 characters ([Naming limits](../concepts/policies.md#naming-limits)). | `hub-east` |
+| `<hub>` | The hub's name in PolicyStack (`hubName`), used where a managed cluster's name would be ([The hub](../concepts/architecture.md#the-hub)). Lowercase DNS label, at most 30 characters ([Naming limits](../concepts/elements.md#naming-limits)). | `hub-east` |
 | `<org>/<repo>` | Your GitHub org and repository | `acme/fleet` |
 
 !!! warning "Choose `hubName` once"

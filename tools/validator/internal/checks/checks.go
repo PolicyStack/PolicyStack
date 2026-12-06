@@ -107,7 +107,6 @@ func All() []Check {
 		&UnusedConverterCheck{}, // POLICY021
 		&ConfigReadCheck{},      // POLICY022
 		&CSVNameCheck{},         // POLICY030
-		&LayerOperatorCheck{},   // POLICY032
 		&PruneCheck{},           // POLICY033
 		&LayerFleetKeyCheck{},   // POLICY034
 		&LayerKeyCheck{},        // POLICY035

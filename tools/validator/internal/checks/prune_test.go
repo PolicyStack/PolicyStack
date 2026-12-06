@@ -21,8 +21,8 @@ func TestPolicy033_Prune(t *testing.T) {
 		{"enforce without dependencies", policyDoc("a", "", x("", enforce+prune("DeleteIfCreated"))), nil, nil},
 		{"None", policyDoc("a", "  dependencies:\n    - {kind: Policy, name: b}\n", x(deps, inform+prune("None"))), nil, nil},
 		{"unset", policyDoc("a", "", x(deps, inform)), nil, nil},
-		{"invalid value", policyDoc("a", "", x("", enforce+prune("deleteIfCreated"))), nil,
-			[]want{{SevError, `policies.a.templates.x: pruneObjectBehavior = "deleteIfCreated"; allowed: [None DeleteIfCreated DeleteAll]`, inValues, 8}}},
+		// POLICY080 reports an invalid value; it prunes nothing, so neither action nor dependency matters.
+		{"invalid value", policyDoc("a", "  dependencies:\n    - {kind: Policy, name: b}\n", x(deps, inform+prune("DeleteIfMissing"))), nil, nil},
 		{"DeleteAll", policyDoc("a", "", x("", enforce+prune("DeleteAll"))), nil,
 			[]want{{SevWarning, `policies.a.templates.x: pruneObjectBehavior DeleteAll also deletes objects that existed before`, inValues, 8}}},
 

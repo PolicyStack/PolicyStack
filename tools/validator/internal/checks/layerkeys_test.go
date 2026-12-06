@@ -41,6 +41,7 @@ stack:
 		layer string
 		want  []string // finding messages
 		lines []int
+		warn  bool // the findings are warnings
 	}{
 		{
 			name: "known keys are silent",
@@ -138,6 +139,25 @@ stack:
 			lines: []int{3, 4},
 		},
 		{
+			name: "an operator the element doesn't define is a warning",
+			layer: `stack:
+  myElement:
+    operatorPolicies:
+      my-op: {versions: []}
+      metalb:
+        subscription: {name: metalb}
+  bare:
+    operatorPolicies:
+      x: {}
+`,
+			want: []string{
+				`stack.myElement.operatorPolicies.metalb names no operator of the element: add operators in the element`,
+				`stack.bare.operatorPolicies.x names no operator of the element: add operators in the element`,
+			},
+			lines: []int{5, 9},
+			warn:  true,
+		},
+		{
 			name:  "invalid YAML is left to RENDER000",
 			layer: "stack: [\n",
 		},
@@ -151,8 +171,9 @@ stack:
 			got := (&LayerKeyCheck{}).Run(Context{AllElements: elements, Layers: []string{file, file + ".missing"}})
 			var msgs []string
 			var lines []int
+			sev := map[bool]Severity{false: SevError, true: SevWarning}[tt.warn]
 			for _, f := range got {
-				if f.RuleID != "POLICY035" || f.Severity != SevError || f.File != file {
+				if f.RuleID != "POLICY035" || f.Severity != sev || f.File != file {
 					t.Errorf("unexpected finding shape: %+v", f)
 				}
 				msgs = append(msgs, f.Message)

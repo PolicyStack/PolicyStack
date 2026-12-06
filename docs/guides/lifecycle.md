@@ -3,7 +3,7 @@
 You build, upgrade, scale and destroy OpenShift clusters by editing fleet files. Read [Cluster lifecycle](../concepts/lifecycle.md) first for the model and the engine choice. Every key and generated object: [Lifecycle keys](../reference/lifecycle.md).
 
 !!! warning "Preview"
-    No lifecycle engine or platform is stable yet; a framework minor may change their behaviour ([Maturity](../reference/compatibility.md#maturity)). Pin clusters the hub builds to tags.
+    Pin clusters the hub builds to tags: no engine is stable yet ([what may change](../reference/lifecycle.md)).
 
 ## Prerequisites
 
@@ -16,8 +16,8 @@ On every hub that builds clusters:
 
 ## Build a cluster
 
-1. Create the credential Secret on the hub with `oc`, in any namespace, and never commit it. Each [example](#examples) shows its keys and command. The hub copies it into per-cluster Secrets on every evaluation, so a rotated key reaches existing clusters without a merge. Keep it for the cluster's life: destroy never deletes it, and without it every later step stops.
-2. Add `fleet/<cluster>.yaml` with `hub`, `version` and `install`. The file name is the cluster name, a DNS label of at most 30 characters ([Naming limits](../concepts/policies.md#naming-limits)). Shared `install` settings come from a [values layer](#values).
+1. Create the credential Secret on the hub with `oc`, in any namespace, and never commit it. Each [example](#examples) shows its keys and command. Keep it for the cluster's life ([why](../reference/lifecycle.md#install-keys)).
+2. Add `fleet/<cluster>.yaml` with `hub`, `version` and `install`. The file name is the cluster name, a DNS label of at most 30 characters ([Naming limits](../concepts/elements.md#naming-limits)). Shared `install` settings come from a [values layer](#values).
 3. Merge to the default branch. Within about 6 minutes `oc get applications.argoproj.io -n openshift-gitops lifecycle-<cluster>` shows the Application, rendering `lifecycle/` at the fleet file's [`revision`](../reference/fleet.md#revision).
 4. [Watch the build](#watching-a-build). Policy `present-lifecycle-<cluster>` runs its [steps](../concepts/lifecycle.md#the-step-chain) in order and is Compliant when the cluster is built.
 
@@ -28,14 +28,6 @@ On every hub that builds clusters:
 ## Values
 
 Lifecycle reads the same [values cascade](../concepts/values.md#order) as Day-2, starting from [`lifecycle/values.yaml`](https://github.com/PolicyStack/PolicyStack/blob/main/lifecycle/values.yaml), with the fleet file's `install` above every layer. The examples below list upstream's platform layers in `valueFiles`. If you did not pick them at [install](../concepts/values.md#example-files), copy the one you need from [`values/platforms/`](https://github.com/PolicyStack/PolicyStack/tree/main/values/platforms) and read it first.
-
-| Layer | Sets |
-|---|---|
-| `platforms/aws.yaml` | `engine: hive`, credential `hive-credentials/aws`, 3 control-plane + 3 worker amd64 `m6i.xlarge`, `OVNKubernetes` with machine network `10.0.0.0/16` |
-| `platforms/vmware.yaml` | `engine: hive`, credential `hive-credentials/vsphere`, 3 control-plane + 3 worker amd64 at installer default size |
-| `platforms/baremetal.yaml` | `engine: siteconfig`, credentials `bm-credentials/hostinventory` and `bm-credentials/bmc` |
-| `platforms/kubevirt.yaml` | `platform: KubeVirt`, credential `open-cluster-management/kubevirt-secret`, NodePool `workers` with 2 replicas |
-| `platforms/agent.yaml` | `platform: Agent`, credential `hcp-credentials/hostinventory`, `agentNamespace: hardware-inventory` |
 
 `aws`, `vmware` and `baremetal` also select the matching `infraNodes` and `storageNodes` Day-2 policies, so imported clusters on those platforms list the same layer. Per-cluster `install` settings you'd rather keep out of the fleet file go in `values/clusters/<cluster>.yaml`, read after every listed layer. `version` and `channel` stay in the fleet file ([why](upgrades.md#how-it-works)).
 

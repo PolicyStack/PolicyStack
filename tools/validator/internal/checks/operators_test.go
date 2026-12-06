@@ -13,19 +13,16 @@ import (
 )
 
 func TestOperatorPolicies_Decode(t *testing.T) {
-	cases := []struct {
-		name, body string
-		hasName    bool
-	}{
-		{"map takes name from key", "      op:\n        subscription: {name: op}\n", false},
-		{"stray name keeps key", "      op:\n        name: other\n", true},
+	cases := []struct{ name, body string }{
+		{"map takes name from key", "      op:\n        subscription: {name: op}\n"},
+		{"stray name keeps key", "      op:\n        name: other\n"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			el := loadElement(t, "stack:\n  myElement:\n    operatorPolicies:\n"+tc.body, "", nil)
 			comp := el.Values.Component
 			op, ok := comp.OperatorPolicies["op"]
-			if !ok || op.Name != "op" || op.HasName != tc.hasName {
+			if !ok || op.Name != "op" {
 				t.Fatalf("got %+v", comp.OperatorPolicies)
 			}
 		})
@@ -40,102 +37,67 @@ func TestOperatorPolicies_DuplicateKey(t *testing.T) {
 	}
 }
 
-// TestOperatorFindings covers the operatorPolicies checks POLICY032 runs on a values layer, and
-// POLICY030 on the element's values.yaml, which reports only the CSV names.
-func TestOperatorFindings(t *testing.T) {
-	cases := []struct {
-		name, entry string
-		want        string // "" means no findings
-		sev         Severity
-	}{
-		{"unpinned", "upgradeApproval: None\n        versions: []", "", 0},
-		{"pinned", "upgradeApproval: Automatic\n        versions:\n          - op.v1.2.3\n        subscription:\n          startingCSV: op.v1.2.3", "", 0},
-		{"comma-separated and templated", "versions:\n          - 'op.v1.2.3, op.v1.2.4'\n          - '{{ fromConfigMap \"x\" \"y\" \"csv\" }}'", "", 0},
-		{"stray name", "name: op", ".name is ignored", SevWarning},
-		{"Manual", "upgradeApproval: Manual", `.upgradeApproval = "Manual"; allowed: [None Automatic]`, SevError},
-		{"installPlanApproval", "subscription:\n          installPlanApproval: Manual", "ACM rejects it", SevError},
-		{"bad version", "versions:\n          - Op_v1", `.versions[0]: "Op_v1" is not a valid CSV name`, SevError},
-		{"bad comma entry", "versions:\n          - op.v1, op v2", `"op v2" is not a valid CSV name`, SevError},
-		{"comma in startingCSV", "subscription:\n          startingCSV: op.v1,op.v2", `"op.v1,op.v2" is not a valid CSV name`, SevError},
-		{"bad startingCSV", "subscription:\n          startingCSV: op.v1.", `.subscription.startingCSV: "op.v1." is not a valid CSV name`, SevError},
-		{"too long", "versions:\n          - " + strings.Repeat("a", 254), "is not a valid CSV name", SevError},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			el := loadElement(t, "stack:\n  myElement:\n    operatorPolicies:\n      op:\n        "+tc.entry+"\n", "", nil)
-			got := operatorFindings("POLICY032", el, el.ValuesFile, el.ValuesDoc, "op", el.Values.Component.OperatorPolicies["op"])
-			csv := (&CSVNameCheck{}).Run(Context{Element: el})
-			if wantCSV := strings.Contains(tc.want, "CSV name"); wantCSV != (len(csv) == 1) || len(csv) > 1 || wantCSV && !strings.Contains(csv[0].Message, tc.want) {
-				t.Errorf("POLICY030 = %+v, want only a CSV name finding", csv)
-			}
-			if tc.want == "" {
-				if len(got) != 0 {
-					t.Fatalf("expected no findings, got %+v", got)
-				}
-				return
-			}
-			if len(got) != 1 {
-				t.Fatalf("expected 1 finding, got %d: %+v", len(got), got)
-			}
-			if !strings.HasPrefix(got[0].Message, "operatorPolicies.op") || !strings.Contains(got[0].Message, tc.want) {
-				t.Errorf("message %q does not contain %q", got[0].Message, tc.want)
-			}
-			if got[0].Severity != tc.sev || got[0].Line == 0 {
-				t.Errorf("unexpected finding: %+v", got[0])
-			}
-		})
-	}
-}
-
-func TestPolicy032_ValuesLayers(t *testing.T) {
-	const defaults = `
-stack:
+func TestPolicy030_CSVNames(t *testing.T) {
+	const values = `stack:
   myElement:
     enabled: true
     operatorPolicies:
       op:
-        upgradeApproval: None
-        versions: []
+        subscription:
+          name: op
+          startingCSV: op.v1.2.3
+        versions:
+          - op.v1.2.3
 `
+	op := func(name, spec string) string {
+		return policyDoc("install", "", template("OperatorPolicy", name, "", spec))
+	}
+	versions := func(v ...string) string { return "          versions: ['" + strings.Join(v, "', '") + "']\n" }
+	starting := func(v string) string { return "          subscription: {name: op, startingCSV: " + v + "}\n" }
+	const msg = `operatorPolicies.op: `
 	cases := []struct {
-		name, layer string
-		want        string // "" means no findings
-		line        int
+		name, rendered string
+		layers         []string
+		want           []want
 	}{
-		{"valid pin", "stack:\n  myElement:\n    operatorPolicies:\n      op:\n        upgradeApproval: Automatic\n        versions: [op.v1.2.3]\n", "", 0},
-		{"other element", "stack:\n  other:\n    operatorPolicies:\n      typo: {}\n", "", 0},
-		{"no operatorPolicies", "stack:\n  myElement:\n    enabled: false\n", "", 0},
-		{"typo key", "stack:\n  myElement:\n    operatorPolicies:\n      opp:\n        versions: [op.v1.2.3]\n", "operatorPolicies.opp is not in the element's values.yaml", 5},
-		{"bad value", "stack:\n  myElement:\n    operatorPolicies:\n      op:\n        versions:\n          - op.v1.2.3\n          - OP\n", `operatorPolicies.op.versions[1]: "OP" is not a valid CSV name`, 7},
-		{"bad enum", "stack:\n  myElement:\n    operatorPolicies:\n      op:\n        severity: urgent\n", `operatorPolicies.op.severity = "urgent"`, 5},
-		{"legacy list", "stack:\n  myElement:\n    operatorPolicies:\n      - name: op\n", "want a map keyed by entry name", 4},
-		{"wrong type", "stack:\n  myElement:\n    operatorPolicies:\n      op:\n        versions: op.v1\n", "operatorPolicies: yaml:", 4},
+		{"pinned", op("install-op", versions("op.v1.2.3")+starting("op.v1.2.3")), nil, nil},
+		{"unpinned", op("install-op", ""), nil, nil},
+		{"comma-separated and templated", op("install-op", versions("op.v1.2.3, op.v1.2.4", `{{ fromConfigMap "x" "y" "csv" }}`)), nil, nil},
+		{"startingCSV YAML reads as a number", op("install-op", starting("1.0")), nil, nil},
+		{"not an OperatorPolicy", policyDoc("install", "", template("ConfigurationPolicy", "install-op-ns", "", versions("Op_v1"))), nil, nil},
+		{"bad version", op("install-op", versions("Op_v1")), nil,
+			[]want{{SevError, msg + `versions[0] "Op_v1" is not a valid CSV name (DNS-1123 subdomain)`, inValues, 10}}},
+		{"bad comma entry", op("install-op", versions("op.v1, op v2")), nil,
+			[]want{{SevError, msg + `versions[0] "op v2" is not a valid CSV name`, inValues, 10}}},
+		{"comma in startingCSV", op("install-op", starting("'op.v1,op.v2'")), nil,
+			[]want{{SevError, msg + `subscription.startingCSV "op.v1,op.v2" is not a valid CSV name`, inValues, 8}}},
+		{"bad startingCSV, suffixed name", op("install-op-spoke", starting("op.v1.")), nil,
+			[]want{{SevError, msg + `subscription.startingCSV "op.v1." is not a valid CSV name`, inValues, 8}}},
+		{"too long", op("install-op", versions(strings.Repeat("a", 254))), nil,
+			[]want{{SevError, msg + `versions[0] "` + strings.Repeat("a", 254) + `" is not a valid CSV name`, inValues, 10}}},
+		// Helm replaces lists: the layer's versions is the one rendered.
+		{"layer sets versions", op("install-op", versions("op.v1.2.3", "OP")),
+			[]string{"stack:\n  myElement:\n    operatorPolicies:\n      op:\n        versions:\n          - op.v1.2.3\n          - OP\n"},
+			[]want{{SevError, msg + `versions[1] "OP" is not a valid CSV name`, inLayer, 7}}},
+		// Helm merges maps: the layer sets one field of the entry.
+		{"layer sets startingCSV", op("install-op", versions("op.v1.2.3")+starting("Op.v1")),
+			[]string{"stack:\n  myElement:\n    operatorPolicies:\n      op:\n        subscription:\n          startingCSV: Op.v1\n"},
+			[]want{{SevError, msg + `subscription.startingCSV "Op.v1" is not a valid CSV name`, inLayer, 6}}},
+		// A later file that touches another field of the entry doesn't take the finding.
+		{"later layer sets another field", op("install-op", versions("Op_v1")),
+			[]string{"stack:\n  myElement:\n    operatorPolicies:\n      op:\n        severity: high\n"},
+			[]want{{SevError, msg + `versions[0] "Op_v1" is not a valid CSV name`, inValues, 10}}},
+		{"field in an earlier layer", op("install-op", versions("op.v1.2.3")+starting("Op.v1")),
+			[]string{
+				"stack:\n  myElement:\n    operatorPolicies:\n      op:\n        subscription:\n          startingCSV: Op.v1\n",
+				"stack:\n  myElement:\n    operatorPolicies:\n      op:\n        severity: high\n",
+			},
+			[]want{{SevError, msg + `subscription.startingCSV "Op.v1" is not a valid CSV name`, inLayer, 6}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			el := loadElement(t, defaults, "", nil)
-			layer := filepath.Join(t.TempDir(), "prod.yaml")
-			if err := os.WriteFile(layer, []byte(tc.layer), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			cl := &cascade.Resolved{ClusterName: "x", ReleaseName: "my-element-x", ValueFiles: []string{el.ValuesFile, layer}}
-			got := (&LayerOperatorCheck{}).Run(Context{Element: el, Cluster: cl})
-			if tc.want == "" {
-				if len(got) != 0 {
-					t.Fatalf("expected no findings, got %+v", got)
-				}
-				return
-			}
-			if len(got) != 1 {
-				t.Fatalf("expected 1 finding, got %d: %+v", len(got), got)
-			}
-			f := got[0]
-			if !strings.Contains(f.Message, tc.want) {
-				t.Errorf("message %q does not contain %q", f.Message, tc.want)
-			}
-			if f.RuleID != "POLICY032" || f.Severity != SevError || f.File != layer || f.Line != tc.line || f.Cluster != "" {
-				t.Errorf("unexpected finding: %+v", f)
-			}
+			ctx := renderCtx(t, loadElement(t, values, "", nil), tc.rendered, tc.layers...)
+			assertFindings(t, "POLICY030", ctx, (&CSVNameCheck{}).Run(ctx), tc.want)
 		})
 	}
 }

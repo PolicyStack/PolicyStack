@@ -16,6 +16,18 @@
 #   helm template install/operators -f stack/acm/values.yaml -f stack/gitops/values.yaml \
 #     -f values/topologies/single-node.yaml -f values/clusters/<hubName>.yaml
 #
+# Where its elements are already on, listing it changes them on the next sync: an enabled registry
+# moves from S3, its default, to a PVC on lvms-vg1, and a hub after handover switches its
+# MultiClusterHub to Basic. Check the PR's Render Diff (docs/reference/ci.md#render-diff).
+#
+# It configures stack.imageRegistry, so your repository needs the image-registry element: the
+# launcher's install copies it with this file. Without it the validator fails with
+# "stack.imageRegistry names no element".
+#
+# Compact (three-node) and standard clusters need no topology layer: element defaults assume three
+# control-plane nodes, and the node and storage element READMEs say how each behaves on a compact
+# cluster.
+#
 # Storage is LVM Storage, Red Hat's storage for single-node clusters. Turn on stack.lvm once the
 # node has an empty disk: its defaults create StorageClass lvms-vg1 and make it the cluster default.
 # Left off here because it claims every empty disk on the node, and on a platform that already has

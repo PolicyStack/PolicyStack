@@ -1,4 +1,4 @@
-# Placement and naming
+# Placement
 
 For each cluster, every enabled element renders its Policies, one Placement and one PlacementBinding into `pstack` on the hub. The Placement and PlacementBinding are named `<element>-<cluster>`, like the Application. A Placement picks clusters and a PlacementBinding attaches Policies to it ([ACM policies in brief](acm.md)). Here every Placement picks exactly one cluster.
 
@@ -60,7 +60,7 @@ The `policystack` ApplicationSet knows each Application's cluster, so it injects
 
 Each Application renders from one cluster's values at that cluster's revision, so its Policies carry that cluster's settings and must reach no other cluster. Group clusters with [values layers](values.md), never with Placement labels.
 
-On the hub, the selector holds the hub's ManagedCluster name, usually `local-cluster`, while the names use `hubName`: Placement `metallb-acm-dc1` selects `name In (local-cluster)` ([The hub](architecture.md#the-hub)). `selector` belongs to the ApplicationSet; CI rejects a values file that sets it.
+On the hub, the selector names the hub's ManagedCluster, not `hubName`: Placement `metallb-acm-dc1` selects `name In (local-cluster)` ([The hub](architecture.md#the-hub)). `selector` belongs to the ApplicationSet; CI rejects a values file that sets it.
 
 ??? example "Render one cluster's Placement by hand"
 
@@ -123,38 +123,3 @@ A guard that excludes the cluster stops its Policies reaching it, which is a [re
 ### Lifecycle
 
 `lifecycle-<cluster>` Policies build a cluster by creating objects on the hub, so their Placement selects the hub named by the fleet file's `hub:`, not the cluster being built. `policystack-lifecycle` injects that selector ([Cluster lifecycle](lifecycle.md)).
-
-## Where Policies live
-
-Every Policy, Placement and PlacementBinding is created in `pstack`, the `policyNamespace` in the root [`values.yaml`](https://github.com/PolicyStack/PolicyStack/blob/main/values.yaml). The install chart creates the namespace and never deletes it. ACM copies each Policy to the cluster its Placement selects:
-
-| Copy | Cluster | Namespace | Name | Look with |
-|---|---|---|---|---|
-| Root Policy, from Git | Hub | `pstack` | `<policy>-<element>-<cluster>` | `oc get policies.policy.open-cluster-management.io -n pstack` |
-| Replicated Policy | Hub | `<cluster>`, `local-cluster` for the hub | `pstack.<policy>-<element>-<cluster>` | `oc get policies.policy.open-cluster-management.io -n <cluster>` |
-| Policy and its templates | Managed cluster | `<cluster>`, `local-cluster` on the hub | ConfigurationPolicy `<policy>-<template>`, OperatorPolicy `install-<key>` | `oc get configurationpolicies,operatorpolicies -n <cluster>` |
-
-Leave `policyNamespace` at `pstack`. Changing it renames every Policy, which deletes and recreates all of them, and shifts the name budget below. `install/values.yaml` must hold the same value, because the install chart creates and binds that namespace; CI fails when the two differ.
-
-## Naming limits
-
-ACM names the replicated copy `<policyNamespace>.<policy>-<element>-<cluster>`. Its admission webhook rejects a root Policy whose namespace and name exceed 62 characters together, so the sync fails with `the combined length of the policy namespace and name cannot exceed 62 characters` and the Policy is never created. A ManagedCluster can't be renamed: a cluster name that is too long means re-importing it.
-
-```text
-pstack.addressing-metallb-nonprod-west-1     (40 characters)
-│      │          │       └ cluster: you choose it
-│      │          └ element: fixed by the element
-│      └ policy: fixed by the element
-└ policyNamespace (7 with the dot, leaves 56)
-```
-
-!!! warning "Keep cluster names and `hubName` to 30 characters"
-    You control only the last part. `hubName` counts because it takes the cluster's place on the hub. The longest shipped policy and element pair, `pstack.ingress-cert-cert-manager-`, is 33 characters, which leaves 30. Element authors keep to that budget: element name at most 17 characters, policy plus element at most 24 ([Naming](../develop/elements.md#naming)).
-
-CI checks every element against a 30-character cluster name, and each fleet file against the elements it enables ([Fixtures](../develop/validation.md#fixtures)). Nothing rejects a long cluster name on its own, so a 35-character cluster passes until a PR enables a longer-named element.
-
-### Template and lifecycle names
-
-ConfigurationPolicy and OperatorPolicy names carry no cluster name, so cluster length doesn't affect them, but they are capped at 63 characters and must be unique across every Policy on a cluster. Policy names such as `config`, `install` and `ready` are shared by many elements, so authors pick distinctive template names (`metallb-instance`, not `instance`), and CI fails a clash between elements ([Rendered names](elements.md#rendered-names)).
-
-`lifecycle/` is the exception: every built cluster's release lands on the hub, so it appends the cluster to template names (`present-credentials-<cluster>`). Its longest names fit a 38-character cluster, but a built cluster also gets element Applications once imported, so keep it to 30.

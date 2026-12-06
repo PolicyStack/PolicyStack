@@ -77,7 +77,7 @@ the next major.
 7.  **Rendered names.** Applications `<element>-<cluster>` and `lifecycle-<cluster>`, Policies
     `<policy>-<release>`, ConfigurationPolicies `<policy>-<template>`, the `install-<operator>`
     templates, Placements, PlacementBindings and PolicySets, the `pstack` namespace, and the
-    length budgets in [Naming limits](../concepts/policies.md#naming-limits)
+    length budgets in [Naming limits](../concepts/elements.md#naming-limits)
     ([Rendered names](../concepts/elements.md#rendered-names)).
 8.  **Labels and annotations.** The annotations `lifecycle.policystk.io/hub` and
     `validator.policystk.io/allow-destructive`, the `Chart.yaml` annotation

@@ -46,7 +46,7 @@ stack:
           startingCSV: metallb-operator.v4.20.0-<build> # (3)!
 ```
 
-1.  The key the element defines. A layer can't add an operator: an unknown key, such as the typo `metalb`, fails the render with `operatorPolicies.metalb has no subscription.name - a values layer may set an operator the element does not define` ([POLICY032](../reference/rules.md)). Add operators in the element.
+1.  The key the element defines. Add operators in the element, not in a layer. An unknown key, such as the typo `metalb`, fails the render with `operatorPolicies.metalb has no subscription.name - a values layer may set an operator the element does not define`. If the entry also sets `subscription.name`, it renders as a new operator instead. CI warns on both at the layer line ([POLICY035](../reference/rules.md)).
 2.  The CSV the clusters run: `oc get csv -n metallb-system` on a managed cluster.
 3.  A new Subscription starts at the channel head. If that isn't in `versions`, its InstallPlan is never approved and the operator never installs. `startingCSV` makes OLM install the pinned CSV instead; omit it only when the pin is the channel head.
 

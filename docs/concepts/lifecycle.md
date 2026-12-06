@@ -39,7 +39,7 @@ flowchart LR
 ```
 
 1. On the hub whose `hubName` matches `hub`, ApplicationSet `policystack-lifecycle` creates Application `lifecycle-<cluster>` in `openshift-gitops`. It renders `lifecycle/` at the fleet file's `revision`.
-2. The render is a Placement and PlacementBinding `lifecycle-<cluster>` and one Policy in `pstack`, the hub namespace that holds every PolicyStack Policy ([Where Policies live](policies.md#where-policies-live)): `present-lifecycle-<cluster>`, or `absent-lifecycle-<cluster>` when `state: absent`. Flipping `state` makes Argo CD delete one and create the other.
+2. The render is a Placement and PlacementBinding `lifecycle-<cluster>` and one Policy in `pstack`, the hub namespace that holds every PolicyStack Policy ([How a Policy reaches a cluster](acm.md#how-a-policy-reaches-a-cluster)): `present-lifecycle-<cluster>`, or `absent-lifecycle-<cluster>` when `state: absent`. Flipping `state` makes Argo CD delete one and create the other.
 3. The Placement selects the hub's own ManagedCluster (`local-cluster` by default). The governance add-on on the hub evaluates the Policy against the hub's own API. Nothing is placed on the new cluster; it does not exist yet.
 4. The Policy's steps create the engine's objects on the hub, and the engine builds the cluster.
 5. ACM imports the finished cluster, and the Day-2 ApplicationSet takes over ([Day-2 handoff](#day-2-handoff)).
@@ -131,17 +131,12 @@ The `cluster` step writes the annotation `lifecycle.policystk.io/hub: <hubName>`
 | `hive` | ClusterDeployment `<cluster>/<cluster>` | ManagedCluster `<cluster>` |
 | `siteconfig` | ClusterInstance `<cluster>/<cluster>` | ManagedCluster `<cluster>`, through `extraAnnotations` |
 
-Each evaluation checks the first of these that exists: the root object, then ManagedCluster `<cluster>`, then (`siteconfig` only) ClusterDeployment `<cluster>/<cluster>`, which SiteConfig would adopt. If it lacks the marker, it is foreign. Only that one object is checked, so a `hypershift` ManagedCluster, which the hypershift-addon creates without the marker, never counts once the HostedCluster exists. A marked ManagedCluster with no root object, as after a failed ClusterDeployment create, is owned.
-
-On a foreign object, `guard` goes NonCompliant and names it. Every enforced step except `manifests` (whose objects are not tied to the cluster name, and which runs only after `credentials` has passed the check) repeats the check in the same evaluation and fails with `<Kind> <cluster> was not built by lifecycle (no lifecycle.policystk.io/hub annotation); refusing`, so a stale guard result can never let a step write or delete.
+Each evaluation checks one object: the root object, or a fallback such as the ManagedCluster while the root object does not exist. If that object lacks the marker, it is foreign: `guard` goes NonCompliant and names it, and every enforced step but `manifests` repeats the check in the same evaluation and refuses, so a stale `guard` result can never let a step write or delete. Per engine: [Ownership check](../reference/lifecycle.md#ownership-check).
 
 Only the key counts; the value records the hub that last wrote it, so a root object restored onto a new hub ([Hub disaster recovery](../guides/lifecycle.md#hub-disaster-recovery)) stays owned.
 
-??? warning "Not marked: Namespace and hypershift Secrets"
-    Namespace `<cluster>` and the `hypershift` Secrets carry no marker. A same-named Namespace or Secret created after a destroy, with no root object left, is deleted by a still-present `absent` Policy, so delete the fleet file once a destroy finishes. Only `install.namespace` is checked for a HostedCluster: a same-named HostedCluster in another namespace is not seen, and lifecycle builds a second one whose ManagedCluster name collides. Keep HostedCluster names unique on the hub.
-
-!!! warning "Changing `engine`"
-    The lookup starts at the new engine's root object, so it can miss an engine switch. Switching from `hive` to `hypershift` or `siteconfig`, or from `siteconfig` to `hypershift`, finds the old engine's marked ManagedCluster: the guard passes and the hub builds a second cluster under the same name while the first keeps running. Other switches are refused, because the new root object or the ManagedCluster exists without the marker. CI warns on a PR that changes the engine, in the fleet file or a layer, or anything else that renames the root object: `install.namespace` on `hypershift`, or a `metadata.name` or `metadata.namespace` under `install.hostedCluster` or `install.hive.clusterDeployment`.
+!!! warning "Changing `engine` or `hub`"
+    The check looks only on the hub named by `hub`, starting at the current engine's root object. A new `hub` finds nothing there, and some `engine` changes find the old engine's marked ManagedCluster, so the check passes and the hub builds a second, same-named cluster while the first keeps running. Destroy first. CI warns on both (POLICY055). Which `engine` changes pass: [Ownership check](../reference/lifecycle.md#ownership-check). Moving hubs: [Changing `hub`](../guides/lifecycle.md#abandon).
 
 ## Immutable fields
 

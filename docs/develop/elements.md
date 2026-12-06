@@ -11,7 +11,7 @@ reads, with its default, is in the
 |---|---|---|
 | `mise install`, then `mise activate` ([Setup](../contributing.md#setup)) | The pinned Helm, uv, prek and `policystack-validator` binary the `mise run` tasks and hooks use | The validator isn't found, or renders with another Helm than Argo CD. Without uv, `mise run new-element` stops after creating `stack/<name>/` with `README not generated: ...`: run the command it names instead of rerunning the task |
 | `prek install` (optional) | Runs the repo hooks, including `element-readmes`, on each commit | A stale README fails CI instead of your commit |
-| A nonprod cluster in your fleet | Step 10 | Stop after step 9 and rely on CI |
+| A nonprod cluster in your fleet | Step 9 | Stop after step 8 and rely on CI |
 
 ## Workflow
 
@@ -28,11 +28,17 @@ reads, with its default, is in the
     repository the element is yours (copier never touches it), and it starts as `preview`
     ([Versions and deprecation](#versions-and-deprecation)).
 
+    The element has the shape shipped operator elements use. Policy `install` holds only the
+    operator. Policy `config` holds what needs it: a CR, or anything in a namespace or CRD the
+    operator creates. `config` depends on `install`, and its template sets `waitForOperator`, so it
+    waits for `install-demo-status`. `install` then means "operator installed", which other elements
+    can wait on, and a layer can turn `config` off without unmanaging the operator.
+
     Operator `demo` points at package `demo-operator`, which doesn't exist, and
-    `converters/install/demo-instance.yaml` is a sample ConfigMap: replace or delete both in steps 2
+    `converters/config/demo-instance.yaml` is a sample ConfigMap: replace or delete both in steps 2
     and 3. Leave `Chart.yaml` alone except to raise the library floor to `^4.N.0` for a feature
     added in 4.N ([Library changes](../contributing.md#library-changes)), and `templates/policy.yaml`
-    alone except to add a validation include (step 5).
+    alone except to add a validation include (step 4).
 
 2.  **Write converters.** Put the manifests you want on the cluster in
     `converters/<policy>/<template>.yaml`, separated by `---` ([Converter shapes](#converter-shapes)).
@@ -72,27 +78,12 @@ reads, with its default, is in the
       `targetNamespaces: [<namespace>]` (`stack/compliance`).
     - Installing into `openshift-operators`? Set `operatorGroup.name: global-operators` to reuse the
       existing one: a second OperatorGroup in a namespace breaks OLM.
-    - No operator? Delete both `operatorPolicies` and the sample's `waitForOperator`. Deleting only
-      `operatorPolicies` fails the render:
-      `waitForOperator "demo" on policy "install" matches no enabled entry in operatorPolicies`.
+    - No operator? Delete `operatorPolicies`, `policies.install`, and `config`'s `dependencies` and
+      `waitForOperator`. `mise run validate` fails a leftover with POLICY011, such as
+      `dependency "install" is not a policy of this element`, and preview fails while
+      `policies.install` is left: `policies.install has no templates`.
 
-4.  **Put configuration that needs the operator in its own Policy.** A CR, or anything in a
-    namespace or CRD the operator creates, goes in a Policy that depends on `install`, with
-    `waitForOperator` on the template that needs the CRD. `install` then means "operator installed",
-    which other elements can wait on, and a layer can turn the configuration off without unmanaging
-    the operator. The sample skips this only to stay one Policy. From `stack/metallb/values.yaml`:
-
-    ```yaml
-    policies:
-      config:
-        dependencies:
-          - name: install           # Policy config-metallb-<cluster> stays Pending until install is Compliant
-        templates:
-          metallb-instance:
-            waitForOperator: metallb  # this template waits for install-metallb-status
-    ```
-
-5.  **Move site data into `config`.** Anything that differs between clusters becomes a named key
+4.  **Move site data into `config`.** Anything that differs between clusters becomes a named key
     with a working default, and the converter builds the manifest
     ([Settings](../concepts/elements.md#settings-config-and-config)): the sample's
     `config.logLevel: info` feeds `logLevel: {{ .Config.logLevel | quote }}`, so a layer sets
@@ -109,7 +100,7 @@ reads, with its default, is in the
       calls in `templates/_helpers.tpl` and include it from `templates/policy.yaml` or the converter,
       as `stack/nfd` does.
 
-6.  **Preview.**
+5.  **Preview.**
 
     ```sh
     mise run preview demo --cluster nonprod-west-1
@@ -121,10 +112,10 @@ reads, with its default, is in the
     objects for `lookup` to find ([Preview](validation.md#preview)). A run with the result you want can
     become a [test case](#tests).
 
-7.  **Write test cases** for anything whose result depends on values or on what is on the cluster
+6.  **Write test cases** for anything whose result depends on values or on what is on the cluster
     ([Tests](#tests)).
 
-8.  **Validate.**
+7.  **Validate.**
 
     ```sh
     mise run validate --element demo
@@ -138,7 +129,7 @@ reads, with its default, is in the
         converter ranging over an empty `config` map fails POLICY082 there: add a sample entry to
         `tools/validator/testdata/inputs.yaml` ([Profiles](validation.md#profiles)).
 
-9.  **Regenerate the README** after any change to `Chart.yaml`, `values.yaml` or `converters/`:
+8.  **Regenerate the README** after any change to `Chart.yaml`, `values.yaml` or `converters/`:
 
     ```sh
     uv run tools/doc-generator.py --element demo
@@ -147,15 +138,15 @@ reads, with its default, is in the
     With `prek install`, the `element-readmes` hook rewrites a stale README and fails the commit:
     `git add` it and commit again. CI fails a stale README ([Element reference](#element-reference)).
 
-10. **Turn it on** with `stack.demo.enabled: true` in a layer, such as
+9.  **Turn it on** with `stack.demo.enabled: true` in a layer, such as
     `values/clusters/nonprod-west-1.yaml`. To try it on one cluster before it merges, and to choose
     between `inform` and `enforce` as the element's default, follow
     [Trying a branch on one cluster](../guides/rollout.md#trying-a-branch-on-one-cluster).
 
 ## Sample element
 
-The tabs show the live files in `tools/sample-element/`: one operator, one converter reading
-`.Config`, one optional template. `versions: []` follows the channel; pin per environment in layers
+The tabs show the live files in `tools/sample-element/`: Policy `install` with one operator, and
+Policy `config` with one converter reading `.Config` and one optional template. `versions: []` follows the channel; pin per environment in layers
 ([Operator versions](../guides/operators.md)).
 
 === "values.yaml"
@@ -164,16 +155,16 @@ The tabs show the live files in `tools/sample-element/`: one operator, one conve
     --8<-- "tools/sample-element/values.yaml"
     ```
 
-=== "converters/install/my-element-instance.yaml"
+=== "converters/config/my-element-instance.yaml"
 
     ```yaml
-    --8<-- "tools/sample-element/converters/install/my-element-instance.yaml"
+    --8<-- "tools/sample-element/converters/config/my-element-instance.yaml"
     ```
 
-=== "converters/install/my-element-netpol.yaml"
+=== "converters/config/my-element-netpol.yaml"
 
     ```yaml
-    --8<-- "tools/sample-element/converters/install/my-element-netpol.yaml"
+    --8<-- "tools/sample-element/converters/config/my-element-netpol.yaml"
     ```
 
 === "Chart.yaml"
@@ -293,7 +284,7 @@ on by its full path, which the README lists under *Optional pieces*:
 stack:
   demo:
     policies:
-      install:
+      config:
         templates:
           demo-netpol:
             enabled: true
@@ -636,7 +627,7 @@ Changed on purpose? Update the case. Otherwise fix the converter or its default.
 ## Naming
 
 Element, policy and template names end up in every object name, and ACM caps names at 63 characters
-([Naming limits](../concepts/policies.md#naming-limits)).
+([Naming limits](../concepts/elements.md#naming-limits)).
 
 | Rule | Why |
 |---|---|

@@ -17,7 +17,7 @@ Shipped with `enabled: false`. Turn one on in a values layer.
 
 | Entry | Description | Turn on with |
 |---|---|---|
-| template `install-my-element-netpol` | Allow ingress from the same namespace only | `policies.install.templates.my-element-netpol.enabled: true` |
+| template `config-my-element-netpol` | Allow ingress from the same namespace only | `policies.config.templates.my-element-netpol.enabled: true` |
 
 ## Settings
 
@@ -41,12 +41,19 @@ Each renders into Policy `install` with `<name>-ns` and `<name>-status`. Pin wit
 
 `<cluster>` is the ManagedCluster name, or hubName on the hub. `global.remediationAction: inform` overrides every action below.
 
-### Policy `install`
+### Policy `config`
 
-`install-my-element-<cluster>`: Install and configure the example operator.
+`config-my-element-<cluster>`: Configure the example operator. Depends on `install-my-element-<cluster>`.
 
 | Template | Action | Severity | Waits for | Renders | Description |
 |---|---|---|---|---|---|
-| `install-my-element-instance` | inform | medium | `install-my-element-status`<br>compliant while pending | [my-element-instance](converters/install/my-element-instance.yaml) | Operator configuration |
-| `install-my-element-netpol` (off) | inform | medium |  | [my-element-netpol](converters/install/my-element-netpol.yaml) | Allow ingress from the same namespace only |
-| `install-my-element` | inform | medium |  | [operator](#operators) `my-element-operator` |  |
+| `config-my-element-instance` | inform | medium | `install-my-element-status`<br>compliant while pending | [my-element-instance](converters/config/my-element-instance.yaml) | Operator configuration |
+| `config-my-element-netpol` (off) | inform | medium |  | [my-element-netpol](converters/config/my-element-netpol.yaml) | Allow ingress from the same namespace only |
+
+### Policy `install`
+
+`install-my-element-<cluster>`: Install the example operator.
+
+| Template | Action | Severity | Renders |
+|---|---|---|---|
+| `install-my-element` | inform | medium | [operator](#operators) `my-element-operator` |

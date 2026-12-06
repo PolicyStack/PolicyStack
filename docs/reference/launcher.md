@@ -76,7 +76,7 @@ stack:
         enabled: false  # its console link, which waits on instance
 ```
 
-`--hub` is checked before anything is fetched or written: a lowercase DNS label of at most 30 characters ([Naming limits](../concepts/policies.md#naming-limits)), and not `null`, which a fleet file reads as no value. The prompt checks as you type and strips surrounding spaces; the flag is taken as given, so `--hub ' hub-east'` is refused.
+`--hub` is checked before anything is fetched or written: a lowercase DNS label of at most 30 characters ([Naming limits](../concepts/elements.md#naming-limits)), and not `null`, which a fleet file reads as no value. The prompt checks as you type and strips surrounding spaces; the flag is taken as given, so `--hub ' hub-east'` is refused.
 
 ### add
 

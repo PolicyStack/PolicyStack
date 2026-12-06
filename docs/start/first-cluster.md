@@ -6,7 +6,7 @@ You import the cluster into ACM and merge its fleet file. The hub's Argo CD then
 
 ## Onboard the cluster
 
-1.  Import the cluster into ACM ([Importing a cluster](https://docs.redhat.com/en/documentation/red_hat_advanced_cluster_management_for_kubernetes/2.16/html/clusters/cluster_mce_overview#importing-a-target-managed-cluster-to-the-hub-cluster)). Give it a name of at most 30 characters: a ManagedCluster can't be renamed, and a longer name pushes some Policy names past what ACM accepts ([Naming limits](../concepts/policies.md#naming-limits)).
+1.  Import the cluster into ACM ([Importing a cluster](https://docs.redhat.com/en/documentation/red_hat_advanced_cluster_management_for_kubernetes/2.16/html/clusters/cluster_mce_overview#importing-a-target-managed-cluster-to-the-hub-cluster)). Give it a name of at most 30 characters: a ManagedCluster can't be renamed, and a longer name pushes some Policy names past what ACM accepts ([Naming limits](../concepts/elements.md#naming-limits)).
 
     Once the import finishes (AVAILABLE `True`), ACM sets the `clusterID` label and the cluster gets its Argo CD secret. Without the label the cluster gets no Applications and no error; check the conditions in `oc get managedcluster prod-east-1 -o yaml`.
 
@@ -164,5 +164,5 @@ Synced means the Policies on the hub match Git. Health summarizes their complian
 - [How PolicyStack works](../concepts/overview.md): the whole model, now that you have seen it run.
 - [How an element is built](../concepts/elements.md): where Policies and their names come from.
 - [Rolling out changes](../guides/rollout.md): promote, roll back, remove an element.
-- [Fleet recipes](../guides/fleet-recipes.md): onboard many clusters in one PR.
+- [Onboarding many clusters](../guides/rollout.md#onboarding-many-clusters): a batch of clusters in one PR, then promoting them by ring.
 - [Building clusters](../guides/lifecycle.md): let the hub build the cluster instead of importing it.

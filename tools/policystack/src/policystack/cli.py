@@ -24,7 +24,7 @@ URL = "https://github.com/PolicyStack/PolicyStack.git"
 DOCS = "https://policystk.io"
 MAJOR = "major release: follow docs/guides/upgrading.md#majors"
 OPTIONAL = "needed only by policies that ship off; add it before you turn one on"
-# hubName: a lowercase DNS label within the naming budget (docs/concepts/policies.md#naming-limits)
+# hubName: a lowercase DNS label within the naming budget (docs/concepts/elements.md#naming-limits)
 HUB_NAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?")
 # values/clusters/<hub>.yaml, the hub's only hub-only layer
 HUB_VALUES = """\

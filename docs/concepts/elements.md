@@ -329,17 +329,51 @@ Names end with the Application (and Helm release) name, `<element>-<cluster>`. O
 | Placement, PlacementBinding | `<element>-<cluster>` |
 
 Everything lives in `pstack` on the hub, with ConfigurationPolicies and OperatorPolicies inside the
-Policy YAML ([The objects](acm.md#the-objects)). ACM's copy of each Policy,
-`pstack.<policy>-<element>-<cluster>`, limits name lengths ([Naming limits](policies.md#naming-limits)).
-
-Template names carry neither element nor cluster but must be unique on a cluster, so they name the
-product (`metallb-instance`, not `instance`); lifecycle appends the cluster to its own
-([Template and lifecycle names](policies.md#template-and-lifecycle-names)).
+Policy YAML ([The objects](acm.md#the-objects)). Where each copy lives and how to look at it:
+[How a Policy reaches a cluster](acm.md#how-a-policy-reaches-a-cluster).
 
 !!! warning "Renaming deletes and recreates Policies"
     Element, policy and template names are part of every object name. Renaming one deletes its
     Policies and creates new ones on every cluster that has the element
     ([Removal and pruning](removal.md)).
+
+### Naming limits
+
+ACM names the replicated copy `<policyNamespace>.<policy>-<element>-<cluster>`. Its admission
+webhook rejects a root Policy whose namespace and name exceed 62 characters together, so the sync
+fails with `the combined length of the policy namespace and name cannot exceed 62 characters` and
+the Policy is never created. A ManagedCluster can't be renamed: a cluster name that is too long
+means re-importing it.
+
+```text
+pstack.addressing-metallb-nonprod-west-1     (40 characters)
+│      │          │       └ cluster: you choose it
+│      │          └ element: fixed by the element
+│      └ policy: fixed by the element
+└ policyNamespace (7 with the dot, leaves 56)
+```
+
+!!! warning "Keep cluster names and `hubName` to 30 characters"
+    You control only the last part. `hubName` counts because it takes the cluster's place on the
+    hub. The longest shipped policy and element pair, `pstack.ingress-cert-cert-manager-`, is 33
+    characters, which leaves 30. Element authors keep to that budget: element name at most 17
+    characters, policy plus element at most 24 ([Naming](../develop/elements.md#naming)).
+
+CI checks every element against a 30-character cluster name, and each fleet file against the
+elements it enables ([Fixtures](../develop/validation.md#fixtures)). Nothing rejects a long cluster
+name on its own, so a 35-character cluster passes until a PR enables a longer-named element.
+
+### Template and lifecycle names
+
+ConfigurationPolicy and OperatorPolicy names carry no cluster name, so cluster length doesn't
+affect them, but they are capped at 63 characters and must be unique across every Policy on a
+cluster. Policy names such as `config`, `install` and `ready` are shared by many elements, so
+authors pick distinctive template names (`metallb-instance`, not `instance`), and CI fails a clash
+between elements ([Template names are per cluster](acm.md#how-a-policy-reaches-a-cluster)).
+
+`lifecycle/` is the exception: every built cluster's release lands on the hub, so it appends the
+cluster to template names (`present-credentials-<cluster>`). Its longest names fit a 38-character
+cluster, but a built cluster also gets element Applications once imported, so keep it to 30.
 
 ## Reading an element's README
 

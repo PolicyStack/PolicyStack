@@ -13,11 +13,7 @@ An **ApplicationSet** is an Application template plus **generators**. Each gener
 | `git` directories | Matching directory | `.path.path` (`stack/gitops`), `.path.basenameNormalized` (`gitops`) |
 | `matrix` | Combination of two child generators | Both. The second child can use the first's, which is how `stack/*` is read at each cluster's own revision. |
 
-| ApplicationSet | Creates | Present on |
-|---|---|---|
-| `policystack-install` | Application `policystack`, which syncs `install/` at the hub file's `installRevision` (default branch without one) and creates the other two. | Every hub. The bootstrap command applies it once ([Install PolicyStack](../start/install.md#install-policystack)). |
-| `policystack` | One Application per element per cluster. | Every hub |
-| `policystack-lifecycle` | One Application per cluster this hub builds, from fleet files with `hub: <hubName>` ([Cluster lifecycle](lifecycle.md)). | Every hub; matches nothing unless a fleet file names the hub. |
+Every hub runs three ApplicationSets. The bootstrap command applies `policystack-install` once. It generates Application `policystack`, which syncs `install/`, and `install/` holds the other two: `policystack` (one Application per element per cluster) and `policystack-lifecycle` (one per cluster this hub builds). Each object and why it exists: [Objects](../reference/install.md#objects).
 
 ## Cluster secrets
 
@@ -112,7 +108,7 @@ Check each stage in order:
 
 | Stage | Check | Usual cause |
 |---|---|---|
-| Generation | `oc get applicationset policystack -n openshift-gitops -o jsonpath='{.status.conditions[?(@.type=="ErrorOccurred")].message}'` | A bad fleet file. No ApplicationSet `policystack` at all: check `policystack-install` and Application `policystack` ([Install PolicyStack](../start/install.md#install-policystack)). |
+| Generation | `oc get applicationset policystack -n openshift-gitops -o jsonpath='{.status.conditions[?(@.type=="ErrorOccurred")].message}'` | A bad fleet file. No ApplicationSet `policystack` at all: check `policystack-install` and Application `policystack` ([Install troubleshooting](../reference/install.md#troubleshooting)). |
 | Application exists | `oc get applications.argoproj.io -n openshift-gitops \| grep <cluster>` | No `fleet/<cluster>.yaml` named exactly like the ManagedCluster on the default branch, or the cluster secret lacks `clusterID` because the cluster hasn't joined (`oc get secret -n openshift-gitops -l argocd.argoproj.io/secret-type=cluster -L clusterID`). |
 | Render | `oc get application <element>-<cluster> -n openshift-gitops -o jsonpath='{.status.conditions[*].message}'` | A key the schema rejects, a wrong type, a values entry naming no policy, or a `revision` on a policy-library major the hub doesn't support. |
 | Render is empty | `oc get policies.policy.open-cluster-management.io -n pstack \| grep <element>-<cluster>` (`<element>-<hubName>` for the hub) | No layer the cluster reads enables the element, or a misspelled values file name, which Argo CD skips silently ([Missing files](values.md#missing-files)). |
@@ -130,8 +126,6 @@ Your repository's CI renders every element for every fleet file and checks every
 
 Both ApplicationSets set `preserveResourcesOnDeletion: false`, so each Application carries Argo CD's resources finalizer and deleting it deletes its Policies, Placement and PlacementBinding. Applications are deleted when their generator stops producing them, for example when a fleet file is deleted ([What deletes an Application](removal.md#what-deletes-an-application)). Every Policy sets `copyPolicyMetadata: false`, so Argo CD never treats ACM's replicated copies as its own. No lifecycle template prunes, so deleting `lifecycle-<cluster>` leaves the cluster running, unmanaged ([Abandon](../guides/lifecycle.md#abandon)).
 
-`policystack-install` is the opposite: it preserves resources and Application `policystack` has no finalizer, so deleting either deletes nothing else ([Teardown](../reference/install.md#teardown)).
-
 ## The hub
 
 ACM manages the hub as ManagedCluster `local-cluster` (by default), labelled `local-cluster`. PolicyStack configures it like any cluster, but knows it by `hubName`, set in the bootstrap command ([Install chart](../reference/install.md)):
@@ -147,7 +141,7 @@ ACM manages the hub as ManagedCluster `local-cluster` (by default), labelled `lo
 
 For the hub's compliance, run `oc get policies.policy.open-cluster-management.io -n local-cluster` (or the MultiClusterHub's `localClusterName`), not `-n <hubName>`.
 
-PolicyStack keys the hub on `hubName`, not the ManagedCluster name (`local-cluster` on every hub by default) or `clusterID` (unique, but it changes when a hub is rebuilt, which would rename every hub Application).
+PolicyStack keys the hub on `hubName`, not the ManagedCluster name (`local-cluster` on every hub by default, so it can't tell hubs apart) or `clusterID` (unique, but it changes when a hub is rebuilt, which would rename every hub Application). The hub file sits in its own directory, `fleet/hubs/`, so it can't collide with a managed cluster's fleet file.
 
 ### Several hubs, one repo
 

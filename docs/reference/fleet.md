@@ -36,7 +36,7 @@ A fleet file, `fleet/<cluster>.yaml`, enrolls one cluster: while it exists on th
 
 ## File name
 
-`fleet/<cluster>.yaml`, where `<cluster>` is exactly the ManagedCluster name (`oc get managedclusters`). A `.yml` file, a different case or a typo enrolls nothing, and CI doesn't flag it. Files in any other subdirectory than `fleet/hubs/`, such as `fleet/prod/edge-1.yaml`, are ignored too. Cluster names count against the [30-character budget](../concepts/policies.md#naming-limits) of Policy names.
+`fleet/<cluster>.yaml`, where `<cluster>` is exactly the ManagedCluster name (`oc get managedclusters`). A `.yml` file, a different case or a typo enrolls nothing, and CI doesn't flag it. Files in any other subdirectory than `fleet/hubs/`, such as `fleet/prod/edge-1.yaml`, are ignored too. Cluster names count against the [30-character budget](../concepts/elements.md#naming-limits) of Policy names.
 
 ## Keys
 
@@ -57,7 +57,7 @@ The `policystack` ApplicationSet reads `revision`, `valueFiles`, `version` and `
 
 ### What CI rejects
 
-POLICY050 checks every fleet file in your CI and in `make -C tools/validator validate`: YAML errors, unknown or empty keys, unquoted values Argo CD would misread ([Quote numbers and booleans](#quote-numbers-and-booleans)), bad `valueFiles` entries, a `hub` with no hub file, and every key combination the table above forbids. The full list is the POLICY050 row in [Validator rules](rules.md).
+POLICY050 checks every fleet file in your CI and in `mise run validate`: YAML errors, unknown or empty keys, unquoted values Argo CD would misread ([Quote numbers and booleans](#quote-numbers-and-booleans)), bad `valueFiles` entries, a `hub` with no hub file, and every key combination the table above forbids. The full list is the POLICY050 row in [Validator rules](rules.md).
 
 POLICY052 then checks the `revision` ([Revision](#revision)) and each `installRevision`: it fails one that doesn't resolve, or whose commit has no `install/templates/install.yaml`.
 
@@ -99,7 +99,7 @@ oc get applicationset policystack policystack-lifecycle -n openshift-gitops \
 
 ## Hub file
 
-A hub reads `fleet/hubs/<hubName>.yaml`, never `fleet/<cluster>.yaml`, because every hub's own ManagedCluster is `local-cluster` by default ([The hub](../concepts/architecture.md#the-hub)). It lists shared layers only, the ones a managed cluster with the same environment, datacenter, platform and node layout would list. Everything only this hub gets goes in `values/clusters/<hubName>.yaml`, read last without being listed:
+A hub reads `fleet/hubs/<hubName>.yaml`, never `fleet/<cluster>.yaml` ([The hub](../concepts/architecture.md#the-hub)). It lists shared layers only, the ones a managed cluster with the same environment, datacenter, platform and node layout would list. Everything only this hub gets goes in `values/clusters/<hubName>.yaml`, read last without being listed:
 
 ```yaml
 # fleet/hubs/acm-dc1.yaml
@@ -113,8 +113,8 @@ valueFiles:                     # lowest precedence first
 # values/clusters/acm-dc1.yaml  # (3)!
 ```
 
-1.  Only on a single-node hub ([Topology layers](../concepts/values.md#topology-layers)).
-2.  If you copied it ([Platform profile](../concepts/values.md#platform-profile)).
+1.  Only on a single-node hub ([`single-node.yaml`](https://github.com/PolicyStack/PolicyStack/blob/main/values/topologies/single-node.yaml)).
+2.  If you copied it ([`platform.yaml`](https://github.com/PolicyStack/PolicyStack/blob/main/values/profiles/platform.yaml)).
 3.  Not listed: always read last. It holds the hub's own settings:
     - `stack.gitops.policies.instance` and `link` off, so PolicyStack never reconciles the Argo CD instance that delivers it. The launcher writes this when you give it a hub name; it changes nothing until `gitops` is on.
     - From [Install the operators](../start/install.md#install-the-operators): `stack.acm.config.availabilityConfig` and fixes to match operators already running. That step renders with `-f values/clusters/<hubName>.yaml`.

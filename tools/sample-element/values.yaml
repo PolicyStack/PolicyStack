@@ -13,7 +13,15 @@ stack:
 
     policies:
       install:
-        description: "Install and configure the example operator"
+        description: "Install the example operator"
+
+      # Configuration that needs the operator. Kept out of install so install means "operator
+      # installed", which other elements can wait on, and a layer can turn config off without
+      # unmanaging the operator.
+      config:
+        description: "Configure the example operator"
+        dependencies:
+          - name: install
         templates:
           my-element-instance:
             description: "Operator configuration"

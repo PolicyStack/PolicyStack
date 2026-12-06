@@ -432,7 +432,7 @@ func valueLayers(rootValues, valuesDir string) ([]string, error) {
 	return out, err
 }
 
-// dedupe drops repeated findings, such as POLICY032 on a values layer that several clusters share.
+// dedupe drops repeated findings, such as POLICY080 on a values layer that several clusters share.
 func dedupe(fs []checks.Finding) []checks.Finding {
 	seen := map[checks.Finding]bool{}
 	return slices.DeleteFunc(fs, func(f checks.Finding) bool {
@@ -826,7 +826,7 @@ func validateTree(opts Options) func(ctx context.Context, root, fleet string) ([
 
 // retiredRules are IDs that no longer run (docs/reference/rules.md#retired-rules). --only and --skip
 // ignore them with a warning, so a command written for an older validator keeps working.
-var retiredRules = []string{"POLICY003", "POLICY010", "POLICY020", "POLICY031", "POLICY036", "POLICY070", "POLICY084"}
+var retiredRules = []string{"POLICY003", "POLICY010", "POLICY020", "POLICY031", "POLICY032", "POLICY036", "POLICY070", "POLICY084"}
 
 // filterRules applies --only, else --skip. An unknown ID is an error: a typo would otherwise run
 // nothing or skip nothing, and the run would still pass. A retired ID is ignored with a warning.

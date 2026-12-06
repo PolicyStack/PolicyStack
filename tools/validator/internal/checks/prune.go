@@ -2,11 +2,8 @@ package checks
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 )
-
-var allowedPrune = []string{"None", "DeleteIfCreated", "DeleteAll"}
 
 // PruneCheck (POLICY033) checks each rendered ConfigurationPolicy's pruneObjectBehavior.
 //
@@ -33,7 +30,8 @@ func (c *PruneCheck) Run(ctx Context) []Finding {
 		for _, t := range p.Spec.PolicyTemplates {
 			od := t.ObjectDefinition
 			prune := od.Spec.PruneObjectBehavior
-			if od.Kind != "ConfigurationPolicy" || prune == "" || prune == "None" {
+			// An invalid value is a POLICY080 error, so only the two that prune are checked.
+			if od.Kind != "ConfigurationPolicy" || prune != "DeleteIfCreated" && prune != "DeleteAll" {
 				continue
 			}
 			add := func(sev Severity, msg string) {
@@ -42,10 +40,6 @@ func (c *PruneCheck) Run(ctx Context) []Finding {
 					Message: where + ": " + msg, File: file, Line: loc.Line, Col: loc.Col})
 			}
 
-			if !slices.Contains(allowedPrune, prune) {
-				add(SevError, fmt.Sprintf("pruneObjectBehavior = %q; allowed: %v", prune, allowedPrune))
-				continue
-			}
 			if prune == "DeleteAll" {
 				add(SevWarning, "pruneObjectBehavior DeleteAll also deletes objects that existed before the policy, such as shared namespaces; prefer DeleteIfCreated")
 			}

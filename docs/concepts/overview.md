@@ -39,7 +39,7 @@ Every element ships disabled except `upgrade`, which renders nothing until a fle
 
 1. You merge a commit. A cluster pinned to a branch (`revision: main`) takes every commit to that branch. A cluster pinned to a tag or commit SHA takes nothing until its fleet file's `revision` changes.
 2. For each Application `<element>-<cluster>` whose inputs changed, Argo CD runs `helm template` on `stack/<element>` at the cluster's revision with the cluster's [values cascade](values.md#order), syncs the result into the hub namespace `pstack`, and deletes objects that left the render ([ApplicationSets](architecture.md)).
-3. The element's Placement selects exactly one ManagedCluster, and ACM copies each Policy into that cluster's namespace on the hub ([Placement and naming](policies.md)).
+3. The element's Placement selects exactly one ManagedCluster, and ACM copies each Policy into that cluster's namespace on the hub ([Placement](policies.md)).
 4. The governance add-on, ACM's policy controllers on the managed cluster, pulls the copy. Under `enforce` it creates or patches objects to match; under `inform` it only reports differences ([ACM policies in brief](acm.md)).
 
 If a change doesn't arrive, check each stage in order: [When a change doesn't arrive](architecture.md#when-an-application-fails).
@@ -62,7 +62,7 @@ If a change doesn't arrive, check each stage in order: [When a change doesn't ar
 
 ## Fleet files
 
-A fleet file enrolls one cluster and is named exactly like its ManagedCluster. Every hub's own ManagedCluster is called `local-cluster` by default, so that name can't tell hubs apart: a hub uses `fleet/hubs/<hubName>.yaml` instead, kept in its own directory so it can't collide with a managed cluster's file. `hubName` is the name you give it at install.
+A fleet file enrolls one cluster and is named exactly like its ManagedCluster. The hub is the exception: it uses `fleet/hubs/<hubName>.yaml`, where `hubName` is the name you give it at install ([The hub](architecture.md#the-hub)).
 
 ```yaml title="fleet/prod-east-1.yaml"
 revision: main # (1)!
@@ -107,8 +107,8 @@ You create your repository from an upstream release with the launcher ([Create y
 | `fleet/`, `values/` | You | Fleet files and values layers. Every setting goes here. |
 | `stack/<element>/` with a `.copier-answers.yml` | Upstream, until you edit it | A tracked element, copied from an upstream release no newer than the framework's. |
 | `stack/<element>/` without one | You | An element you wrote or stopped tracking. |
-| `install/`, `lifecycle/`, `lib/`, `tools/`, `.github/workflows/`, hooks, `mise.toml`, `/.copier-answers.yml` | Framework | The hub's install chart, the cluster lifecycle chart, policy-library, the validator and launcher, CI and lint hooks (`.pre-commit-config.yaml`). `mise.toml` pins tool versions and defines the `ps`, `update` and `validate` tasks. Don't edit. |
-| `values.yaml` | Framework | Only `policyNamespace: pstack`. Changing it deletes and recreates every Policy ([Where Policies live](policies.md#where-policies-live)). |
+| `install/`, `lifecycle/`, `lib/`, `tools/`, `.github/workflows/`, hooks, `mise.toml`, `/.copier-answers.yml` | Framework | The hub's install chart, the cluster lifecycle chart, policy-library, the validator and launcher, CI and lint hooks (`.pre-commit-config.yaml`). `mise.toml` pins tool versions, the validator binary included, and defines the [tasks](../reference/launcher.md#tasks). Don't edit. |
+| `values.yaml` | Framework | Only `policyNamespace: pstack`. Changing it deletes and recreates every Policy ([`policyNamespace`](../reference/install.md#values)). |
 
 `mise run update` merges a newer framework release, and the element updates you pick, into a branch you review and merge like any other change ([Upgrading PolicyStack](../guides/upgrading.md)). Upstream supports the framework and unmodified elements only ([Tiers](../reference/compatibility.md#tiers)): an element you edit is yours to merge on every update, so keep settings in `values/`.
 
@@ -148,7 +148,7 @@ You create your repository from an upstream release with the launcher ([Create y
 | Lifecycle | A hub building and destroying clusters from fleet files with `hub:`. |
 | ManagedCluster | ACM's record of a cluster. The hub has a namespace of the same name holding its replicated Policies. |
 | OperatorPolicy | Template that installs and upgrades one OLM operator ([OperatorPolicy](acm.md#operatorpolicy)). |
-| Placement, PlacementBinding | ACM objects that choose clusters and bind Policies to them; each PolicyStack Placement selects one cluster ([Placement and naming](policies.md)). |
+| Placement, PlacementBinding | ACM objects that choose clusters and bind Policies to them; each PolicyStack Placement selects one cluster ([Placement](policies.md)). |
 | Policy | ACM's unit of compliance: templates plus a remediation action. The root Policy is the one in `pstack`. |
 | policy-library | The Helm library chart in `lib/policy-library`, aliased `stack`, that renders every element. |
 | `pstack` | Hub namespace holding every Policy, Placement and PlacementBinding PolicyStack renders. |

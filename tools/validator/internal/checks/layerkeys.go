@@ -31,6 +31,9 @@ var (
 // policy and sets no file, and a config key the element's values.yaml does not define. Helm merges them without complaint and the setting silently has no effect. An unknown
 // element key fails the schema instead, but RENDER000 reports it once per element at the element's
 // values.yaml, not at the layer. It runs on every layer file, used by a fleet file or not.
+//
+// An operatorPolicies key that names no operator of its element is a warning: without
+// subscription.name the render fails, with it the layer adds an operator the element doesn't define.
 type LayerKeyCheck struct{}
 
 func (LayerKeyCheck) ID() string   { return "POLICY035" }
@@ -101,6 +104,15 @@ func (c *LayerKeyCheck) Run(ctx Context) []Finding {
 				unknown(path, append(slices.Collect(maps.Keys(p.Templates)), filed(sourceloc.FindNode(&doc, path...))...), func(k string) string {
 					return fmt.Sprintf("stack.%s.policies.%s.templates.%s names no template of the policy: add converters/%s/%s.yaml or set file", key.Value, name, k, name, k)
 				}, el.ChartName)
+			}
+			// A warning for at least one minor: POLICY035 also reads layers no fleet file uses, which
+			// POLICY032 never failed.
+			n := len(out)
+			unknown([]string{"stack", key.Value, "operatorPolicies"}, slices.Collect(maps.Keys(el.Values.Component.OperatorPolicies)), func(k string) string {
+				return fmt.Sprintf("stack.%s.operatorPolicies.%s names no operator of the element: add operators in the element", key.Value, k)
+			}, el.ChartName)
+			for i := range out[n:] {
+				out[n+i].Severity = SevWarning
 			}
 			unknown([]string{"stack", key.Value, "config"}, configKeys(el), func(k string) string {
 				return fmt.Sprintf("stack.%s.config.%s is not in the element's values.yaml", key.Value, k)

@@ -8,7 +8,9 @@
 set -euo pipefail
 
 base=$(git rev-parse HEAD^1) merge=$(git rev-parse HEAD)
+# Upstream builds the validator into tools/validator/bin; a copy runs the one mise.toml pins.
 bin=$PWD/tools/validator/bin/policystack-validator
+[ -x "$bin" ] || bin=$(command -v policystack-validator)
 work=$RUNNER_TEMP/render-diff
 rm -rf "$work" && git worktree prune && mkdir -p "$work/before" "$work/after" "$work/details"
 

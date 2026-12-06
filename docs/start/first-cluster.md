@@ -6,7 +6,7 @@ You import the cluster into ACM and merge its fleet file. The hub's Argo CD then
 
 ## Onboard the cluster
 
-1.  Import the cluster into ACM ([Importing a cluster](https://docs.redhat.com/en/documentation/red_hat_advanced_cluster_management_for_kubernetes/2.16/html/clusters/cluster_mce_overview#importing-a-target-managed-cluster-to-the-hub-cluster)). Give it a name of at most 30 characters: a ManagedCluster can't be renamed, and a longer name pushes some Policy names past what ACM accepts ([Naming limits](../concepts/policies.md#naming-limits)).
+1.  Import the cluster into ACM ([Importing a cluster](https://docs.redhat.com/en/documentation/red_hat_advanced_cluster_management_for_kubernetes/2.16/html/clusters/cluster_mce_overview#importing-a-target-managed-cluster-to-the-hub-cluster)). Give it a name of at most 30 characters: a ManagedCluster can't be renamed, and a longer name pushes some Policy names past what ACM accepts ([Naming limits](../concepts/elements.md#naming-limits)).
 
     Once the import finishes (AVAILABLE `True`), ACM sets the `clusterID` label and the cluster gets its Argo CD secret. Without the label the cluster gets no Applications and no error; check the conditions in `oc get managedcluster prod-east-1 -o yaml`.
 
@@ -41,6 +41,8 @@ You import the cluster into ACM and merge its fleet file. The hub's Argo CD then
         1.  A layer you wrote or copied from upstream's examples. Upstream's `environments/prod.yaml` turns elements on and enforces them: read a layer before you list it.
         2.  Picks the AWS variant of the node elements.
 
+        Every listed layer must exist at the revision: Argo CD silently skips a missing file, and CI fails the PR. With a branch pin, commit the layer in the same PR as the entry that lists it; with a tag or SHA, merge and tag it first, as in the warning below.
+
         !!! warning "Land the cluster file before the fleet file"
             If `values/clusters/prod-east-1.yaml` turns off something a listed layer turns on, it must already be at the revision when the fleet file merges. Otherwise the first render enforces the element, and turning it off afterwards deletes the Policy but not what it changed ([What happens on the managed cluster](../concepts/removal.md#what-happens-on-the-managed-cluster)). With a branch pin, put both files in one PR. With a tag or SHA, merge the cluster file to `main`, tag, then PR the fleet file pinning the new tag.
 
@@ -72,7 +74,7 @@ oc get applications.argoproj.io -n openshift-gitops | grep prod-east-1  # (1)!
 
 On `prod-east-1`, the `gitops` element installs the OpenShift GitOps operator, configures that cluster's own Argo CD instance for its workloads, and adds a console link. The hub's Argo CD still runs PolicyStack. Its keys and Policies: [`stack/gitops/README.md`](https://github.com/PolicyStack/PolicyStack/blob/main/stack/gitops/README.md).
 
-Turn it on in the cluster's own file, which the cluster reads last without listing it. The name must match the ManagedCluster exactly, or the file is skipped silently. The key is the element name in camelCase (`userMonitoring` for `user-monitoring`), because Go templates can't read a key containing `-` with dot syntax ([Anatomy](../concepts/elements.md#anatomy)):
+Turn it on in the cluster's own file, which the cluster reads last without listing it. The name must match the ManagedCluster exactly, or the file is skipped silently. The key is the element name in camelCase (`userMonitoring` for `user-monitoring`), because Go templates can't read a key containing `-` with dot syntax ([Anatomy](../concepts/elements.md#anatomy)). The element must be in `stack/`: `gitops` always is, any other you didn't pick at install needs `mise run ps -- add <element>` first, or CI fails the key.
 
 ```yaml
 # values/clusters/prod-east-1.yaml
@@ -103,6 +105,9 @@ stack:
     Expect `install` NonCompliant (operator not installed), `instance` and `link` Pending, and the Application Degraded.
 
 Commit where the cluster reads it: with a branch pin, PR to that branch; with a tag or SHA, merge to `main`, tag, and move `revision`. This file reaches only `prod-east-1`; a shared layer reaches every cluster that lists it. Turning the element off later deletes its Policies but leaves the operator on the cluster ([Removal](../concepts/removal.md#what-happens-on-the-managed-cluster)).
+
+!!! note "On the hub"
+    The same steps turn an element on for the hub, with its own files: layers in `fleet/hubs/<hub>.yaml`, hub-only settings in `values/clusters/<hub>.yaml`. Its compliance shows in the namespace of its ManagedCluster, `local-cluster` by default, not `<hub>`. Turning `acm` or `gitops` on there hands the hub's own operators to PolicyStack: do it only by following [Hand the operators to PolicyStack](../guides/operators.md#hand-the-operators-to-policystack).
 
 ### What you created
 
@@ -159,5 +164,5 @@ Synced means the Policies on the hub match Git. Health summarizes their complian
 - [How PolicyStack works](../concepts/overview.md): the whole model, now that you have seen it run.
 - [How an element is built](../concepts/elements.md): where Policies and their names come from.
 - [Rolling out changes](../guides/rollout.md): promote, roll back, remove an element.
-- [Fleet recipes](../guides/fleet-recipes.md): onboard many clusters in one PR.
+- [Onboarding many clusters](../guides/rollout.md#onboarding-many-clusters): a batch of clusters in one PR, then promoting them by ring.
 - [Building clusters](../guides/lifecycle.md): let the hub build the cluster instead of importing it.

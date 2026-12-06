@@ -16,8 +16,8 @@ that reads the render points at the values layer that set the field, not the ele
 ([Reading the output](../develop/validation.md#reading-the-output)).
 
 !!! note "No opt-out in a PR"
-    CI runs `make -C tools/validator validate`, whose flags are fixed in the Makefile, so a PR can't
-    skip a rule. `--skip`/`--only` work only when you run the binary by hand.
+    CI runs `make -C tools/validator validate`, which `mise run validate` also runs. Its flags are
+    fixed in the Makefile, so a PR can't skip a rule. `--skip`/`--only` work only when you run the binary by hand.
 
 ??? info "Terms the table uses"
     | Term | Meaning |
@@ -53,6 +53,7 @@ A rule ID is never reused. These no longer run: a finding with one comes from an
 | POLICY010 | A 3.x `policyRef` naming a missing or disabled Policy | policy-library 4 has no `policyRef` |
 | POLICY020 | A 3.x `templateNames` entry without a converter | policy-library 4 has no `templateNames` |
 | POLICY031 | `enable:`, `defaultPolicy:`, `default.disabled`, an `operatorPolicies` list and the policy-library 3.x shape | The chart's schema rejects each (RENDER000) |
+| POLICY032 | `stack.<el>.operatorPolicies` in a values layer: an unknown key, a list, an invalid `severity`, `complianceType` or `upgradeApproval`, `subscription.installPlanApproval`, a `name:` key, a CSV name | POLICY035 (an unknown key, a warning), POLICY030 (CSV names), POLICY080 (the enums), the chart's schema (RENDER000, the rest) |
 | POLICY036 | A Policy whose `remediationAction` differs from one of its templates' | A template's own action is `InformOnly` or unset, which the chart's schema enforces |
 | POLICY070 | `helm lint` on each element | RENDER000 renders every element. POLICY071 still lints `install/` |
 | POLICY084 | An element test case that doesn't match | `validate` runs the cases and fails on any that doesn't match ([Tests](../develop/elements.md#tests)) |

@@ -6,8 +6,8 @@ The launcher, `tools/policystack`, creates your repository, adds elements and up
 
 | Needs | Why |
 |---|---|
-| [mise](https://mise.jdx.dev) | Runs uv for the first `install`. In your repository, installs uv and Python at the versions `mise.toml` pins and runs the tasks below |
-| make | `mise run validate`, and so `mise run update`, runs the validator through `tools/validator/Makefile` |
+| [mise](https://mise.jdx.dev) | Runs uv for the first `install`. In your repository, installs uv, Python, Helm and the validator binary at the versions `mise.toml` pins and runs the tasks below |
+| make | `mise run validate`, `preview` and `test`, and so `mise run update`, run the validator through `tools/validator/Makefile` |
 | git 2.43 or later | `git merge-file --object-id` carries your edits into files upstream renamed. Not checked at start |
 | Network access to upstream's Git and to PyPI | Upstream through `git`, so `url.insteadOf` mirrors apply. PyPI on the first run (copier 9.19.1 and the packages `tools/policystack/pyproject.toml` pins) and once in your repository (`tools/policystack/uv.lock` into `tools/policystack/.venv`). Without either: [Workstation](../guides/disconnected.md#workstation) |
 
@@ -19,9 +19,14 @@ Tested on Linux only.
 |---|---|
 | `mise run ps -- <command> [args]` | The launcher. `--` stops mise from reading the launcher's flags |
 | `mise run update [args]` | `ps update [args]`, then `validate` only if the update exited `0` |
-| `mise run validate` | `make -C tools/validator validate BASE_BRANCH="${BASE_BRANCH:-main}"` ([Running it](../develop/validation.md#running-it)) |
+| `mise run validate [--element <element>]` | `make -C tools/validator validate`, with `BASE_BRANCH` defaulting to `main` ([Running it](../develop/validation.md#running-it)) |
+| `mise run preview <element> [--cluster <c>] [--objects <path>] [--layer <files>]` | `make -C tools/validator preview` ([Running it](../develop/validation.md#running-it)) |
+| `mise run test [--element <element>] [--case <name>] [--print]` | `make -C tools/validator test-element` ([Tests](../develop/elements.md#tests)) |
+| `mise run new-element [name] [description]` | `tools/create-element.sh` ([Writing an element](../develop/elements.md)) |
+| `mise run lint` | `prek run --all-files`: the hooks `ci` runs ([Hooks](ci.md#hooks)) |
 
 mise runs every task from the directory that holds `mise.toml`, wherever you call it.
+`mise run <task> --help` lists a task's arguments.
 
 ## Commands
 
@@ -41,8 +46,8 @@ Runs through uvx, straight from an upstream release tag, because your repository
 | `--to` | A picker; without a terminal, the newest release that isn't blocked | The release to copy. May name a prerelease without `--pre` |
 | `--pre` | Off | Also list prereleases, and default to the newest of them without a terminal |
 | `--elements` | A picker. Required without a terminal; may be `''` | Comma-separated elements |
-| `--examples` | A picker; without a terminal, none | Comma-separated files from upstream's `values/`, copied byte for byte and yours from then on |
-| `--hub` | A prompt; without a terminal, none. `''` for none | The hub's `hubName`. Writes `fleet/hubs/<hub>.yaml` with only `revision: main`, and `values/clusters/<hub>.yaml` turning the `gitops` `instance` and `link` Policies off, unless you picked that path as an example file ([Add the hub's fleet file](../start/install.md#add-the-hubs-fleet-file)) |
+| `--examples` | A picker; without a terminal, none | Comma-separated files from upstream's `values/`, copied byte for byte and yours from then on. Not `values/clusters/`: a cluster file applies only to the cluster it names, so copy one by hand under your cluster's name |
+| `--hub` | A prompt; without a terminal, none. `''` for none | The hub's `hubName`. Writes `fleet/hubs/<hub>.yaml` with only `revision: main`, and `values/clusters/<hub>.yaml` turning the `gitops` `instance` and `link` Policies off ([The hub's files](../start/install.md#add-the-hubs-fleet-file)) |
 
 It copies the framework, then each element in its own scope:
 
@@ -51,11 +56,27 @@ It copies the framework, then each element in its own scope:
 - every element a picked example file names under `stack`, enabled or only configured, since [POLICY035](rules.md) fails a key for a missing element (`+ <element> enabled by <file>`, `+ <element> configured by <file>`);
 - every hard dependency of those, transitively (`+ <element> needed by <element>`, [Dependencies](#dependencies)).
 
-Then `git init -b main` and one commit, `chore: PolicyStack <tag>`, holding the hub's two files when `--hub` named one. Nothing is pushed. A cluster reads `values/clusters/<name>.yaml` without listing it, so a picked cluster file gets a `note:`: the hub applies it at bootstrap when `<name>` is the `--hub` name; any other applies once `fleet/<name>.yaml` exists, and with `--hub` POLICY052 warns until then.
+Then `git init -b main` and one commit, `chore: PolicyStack <tag>`, holding the hub's two files when `--hub` named one. Nothing is pushed.
 
-A failure or Ctrl-C before the commit removes `DIR`. After it, the launcher prints `created DIR: one commit on main, nothing pushed.` and `Next:`, the rest of [Installation](../start/install.md#create-your-repository) as numbered steps, each linking its section in the installed release's docs (`https://policystk.io/<X.Y>/start/...`, `dev` for a prerelease). The bootstrap step is the [bootstrap command](../start/install.md#install-policystack) on one line, with `hubName` set when `--hub` was given. Without a hub name, a step to write and commit the hub's two files comes before the push, because the bootstrap reads the hub file from the default branch and creates nothing until it is there.
+A failure or Ctrl-C before the commit removes `DIR`. After it, the launcher prints `created DIR: one commit on main, nothing pushed.` and `Next:`, the rest of [Installation](../start/install.md#create-your-repository) as numbered steps, each linking its section in the installed release's docs (`https://policystk.io/<X.Y>/start/...`, `dev` for a prerelease). The bootstrap step is the [bootstrap command](../start/install.md#install-policystack) on one line, with `hubName` set when `--hub` was given. Without a hub name, a step to write and commit the hub's two files comes before the push, because the bootstrap reads the hub file from the default branch and creates nothing until it is there. Write them as `--hub` does:
 
-`--hub` is checked before anything is fetched or written: a lowercase DNS label of at most 30 characters ([Naming limits](../concepts/policies.md#naming-limits)), and not `null`, which a fleet file reads as no value. The prompt checks as you type and strips surrounding spaces; the flag is taken as given, so `--hub ' hub-east'` is refused.
+```yaml
+# fleet/hubs/<hub>.yaml
+revision: main  # the hub follows every merge to main; name your default branch if it differs
+```
+
+```yaml
+# values/clusters/<hub>.yaml
+stack:
+  gitops:
+    policies:
+      instance:
+        enabled: false  # never reconcile the Argo CD instance that delivers PolicyStack
+      link:
+        enabled: false  # its console link, which waits on instance
+```
+
+`--hub` is checked before anything is fetched or written: a lowercase DNS label of at most 30 characters ([Naming limits](../concepts/elements.md#naming-limits)), and not `null`, which a fleet file reads as no value. The prompt checks as you type and strips surrounding spaces; the flag is taken as given, so `--hub ' hub-east'` is refused.
 
 ### add
 

@@ -31,7 +31,7 @@ valueFiles:              # lowest precedence first
 | `global` | Elements and `lifecycle/` | Fleet-wide dry run and catalog remapping ([Global keys](#global-keys)). |
 | `placement` | Elements and `lifecycle/` | Merged into every Placement they render ([Overriding the Placement](policies.md#overriding-the-placement)). Never set `placement.predicates`. A `claimSelector` guard in a layer a hub-built cluster lists also narrows its lifecycle Placement, so it must match the hub too. |
 | `install` | `lifecycle/` only | Defaults for clusters a hub builds ([Install keys](../reference/lifecycle.md#install-keys)). Elements ignore it, so an imported cluster can list `platforms/aws.yaml` and its `install` block goes unused. |
-| `policyNamespace` | Elements | Root `values.yaml` only: `pstack`, the hub namespace for every Policy. Leave it ([Where Policies live](policies.md#where-policies-live)). |
+| `policyNamespace` | Elements | Root `values.yaml` only: `pstack`, the hub namespace for every Policy. Leave it ([`policyNamespace`](../reference/install.md#values)). |
 | `version`, `channel` | `upgrade` element | Fleet file only. The validator rejects them in a layer ([why](../guides/upgrades.md#how-it-works)). |
 | `selector`, `policystack` | policy-library | Injected by the ApplicationSet ([Order](#order)). The validator rejects them in a layer; a merged `selector` would narrow every Placement. |
 
@@ -88,7 +88,7 @@ The `policystack` ApplicationSet ([ApplicationSets](architecture.md)) builds eac
 
 === "Hub"
 
-    The hub's own ManagedCluster is `local-cluster` by default on every hub, so the ApplicationSet uses `hubName` instead. It reads `fleet/hubs/<hubName>.yaml`, names the Applications `<element>-<hubName>` (`nfd-acm-dc1`) and appends `values/clusters/<hubName>.yaml`, never `clusters/local-cluster.yaml`. The injected `selector` still names the ManagedCluster, `local-cluster` unless the MultiClusterHub sets `localClusterName` ([The hub](architecture.md#the-hub)). The hub file lists shared layers only ([Hub file](../reference/fleet.md#hub-file)).
+    The ApplicationSet uses `hubName` in place of the cluster name ([The hub](architecture.md#the-hub)). It reads `fleet/hubs/<hubName>.yaml`, names the Applications `<element>-<hubName>` (`nfd-acm-dc1`) and appends `values/clusters/<hubName>.yaml`, never `clusters/local-cluster.yaml`. The injected `selector` still names the hub's ManagedCluster. The hub file lists shared layers only ([Hub file](../reference/fleet.md#hub-file)).
 
 === "Lifecycle"
 
@@ -236,43 +236,13 @@ global:
 
 ## Example files
 
-Upstream's [values/](https://github.com/PolicyStack/PolicyStack/tree/main/values) holds the example layers the docs and the validator's test fleet files use. Your `values/` starts with the files you picked at [install](../start/install.md#example-files), and they are yours: updates never merge into them, except an [upgrade step](../reference/launcher.md#upgrade-steps) that renames a key. Each file's header says what it sets and why; read it before you list or copy it.
+Upstream's [values/](https://github.com/PolicyStack/PolicyStack/tree/main/values) holds example layers, one directory per kind: `environments/`, `datacenters/`, `platforms/`, `topologies/`, `profiles/`, `tenants/` and `clusters/`. The docs and the validator's test fleet files use them. Your `values/` starts with the files you picked at [install](../reference/launcher.md#install), which offers every file except those under `clusters/`. A picked file is copied and is yours from then on: updates never merge into it, except an [upgrade step](../reference/launcher.md#upgrade-steps) that renames a key. To use one you didn't pick, copy it from upstream.
+
+Read a file before you list it. Its YAML is what it sets; the longer files also say in their header why, what they leave out and what goes wrong. Three do more than their keys suggest:
+
+- [`topologies/single-node.yaml`](https://github.com/PolicyStack/PolicyStack/blob/main/values/topologies/single-node.yaml) turns nothing on, but changes ACM and the image registry where they are already on, and needs the `image-registry` element in your repository.
+- [`profiles/platform.yaml`](https://github.com/PolicyStack/PolicyStack/blob/main/values/profiles/platform.yaml) turns on six operators.
+- [`environments/hardened.yaml`](https://github.com/PolicyStack/PolicyStack/blob/main/values/environments/hardened.yaml) applies compliance remediations that reboot every node, more than once.
 
 !!! warning "The examples enforce"
     Listing a layer applies it on the next sync, and the elements it turns on enforce. Start a new cluster with an empty `valueFiles`, or set `global.remediationAction: inform` in its cluster file first.
-
-??? info "What each example file holds"
-    | File | Holds |
-    |---|---|
-    | `environments/prod.yaml` | Prod baseline: cert-manager, External Secrets, Compliance Operator, remediations (samples on, registry allowlist off), DNS |
-    | `environments/nonprod.yaml` | Nothing |
-    | `environments/hardened.yaml` | Compliance: STIG and NIST moderate, nearly every remediation applied. Listed after an environment. Reboots every node, more than once |
-    | `datacenters/dc1.yaml` | `install.baseDomain` only, so nothing for an imported cluster |
-    | `datacenters/dc2.yaml` | Registry allowlist through the dc2 mirror, where a cluster enables `remediations` |
-    | `platforms/aws.yaml`, `vmware.yaml`, `baremetal.yaml` | The platform's node policies (clone MachineSets, or label nodes on bare metal) and `install` for Hive (AWS, vSphere) or SiteConfig |
-    | `platforms/kubevirt.yaml`, `agent.yaml` | `install` only: `KubeVirt` with a 2-node `workers` pool, or `Agent` with no default NodePool |
-    | `tenants/payments.yaml` | GitOps operator plus a payments team Argo CD |
-    | `profiles/platform.yaml` | Six operators at their defaults ([Platform profile](#platform-profile)) |
-    | `topologies/single-node.yaml` | Single-node settings for ACM and the image registry. Turns nothing on ([Topology layers](#topology-layers)) |
-    | `clusters/acm-dc1.yaml` | The hub's own layer ([Hub file](../reference/fleet.md#hub-file)), with comments on handover and on which hub elements stay off and why |
-    | `clusters/prod-east-1.yaml` | Infra nodes, machine health, user monitoring |
-    | `clusters/hcp-agent.yaml` | `install`: hosted control plane service publishing. `stack`: guest MetalLB pool |
-    | `clusters/nonprod-west-1.yaml` | Registry enforcement, MetalLB pool, user monitoring |
-    | `clusters/aws-prod.yaml` | ODF to Loki chain. Rename to the real ManagedCluster name first |
-
-    `tenants/payments.yaml`, `environments/hardened.yaml` and `clusters/aws-prod.yaml` are only key-checked until a fleet file lists them; render errors in them show up on that pull request.
-
-### Topology layers
-
-`topologies/single-node.yaml` turns no element on. It sets what an element needs on one node once another layer enables it: ACM `availabilityConfig: Basic`, and the image registry on one `ReadWriteOnce` `lvms-vg1` volume with one replica and the `Recreate` rollout, as Red Hat requires. Where those elements are already on, listing it changes them: an enabled registry moves from S3, its default, to a PVC on `lvms-vg1`, and a hub after handover switches its MultiClusterHub to `Basic`. Check the PR's [Render Diff](../reference/ci.md#render-diff). Compact and standard clusters need no topology layer: element defaults assume three control-plane nodes, and the node and storage element READMEs say how each behaves on a compact cluster.
-
-!!! note
-    The file configures `image-registry`, so your repository needs that element: `install` copies it with the file, otherwise the validator fails `stack.imageRegistry names no element`. On a new single-node hub, also pass the file to [Install the operators](../start/install.md#install-the-operators) so the MultiClusterHub starts on `Basic`.
-
-### Platform profile
-
-`profiles/platform.yaml` turns on six [preview elements](../reference/compatibility.md#element-stability) that need no Secret, disk, StorageClass or platform choice, at their defaults: `cert-manager`, `eso`, `nfd`, `node-maintenance`, `coo` and `logging`. Its header says what each does and what it leaves out. List it after the layers that describe the cluster or hub. To drop one for one cluster, set it off in the cluster file; its operator stays installed, unmanaged ([Removal and pruning](removal.md)).
-
-??? warning "Failure cases"
-    - It enforces on the next sync. Set `global.remediationAction: inform` in the cluster file first to preview ([Dry run](../guides/rollout.md#dry-run)). Under inform on a new cluster the six `install-<element>-<cluster>` Policies report NonCompliant, because nothing is installed. `ca-cert-manager-<cluster>` and `config-eso-<cluster>` depend on their install Policy and `ready-eso-<cluster>` on `config-eso-<cluster>`, so all three stay Pending.
-    - On a disconnected cluster, mirror the six operators first: add the file to the fleet file in your working tree, without merging, and run `imageset` ([What to mirror](../guides/disconnected.md#what-to-mirror)). Otherwise each `install-<element>-<cluster>` stays NonCompliant.

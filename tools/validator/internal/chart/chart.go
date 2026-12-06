@@ -274,8 +274,6 @@ type OperatorPolicy struct {
 	ExtraDependencies []DepEntry   `yaml:"extraDependencies"`
 	WaitForOperator   StringList   `yaml:"waitForOperator"`
 	IgnorePending     *bool        `yaml:"ignorePending"`
-	// HasName reports an explicit `name:` in a map entry, which policy-library ignores.
-	HasName bool `yaml:"-"`
 }
 
 // On reports whether o renders.
@@ -286,9 +284,8 @@ func (o OperatorPolicy) Pending() bool { return pending(o.IgnorePending, o.WaitF
 
 // Subscription is the part of operatorPolicies.<key>.subscription the checks inspect.
 type Subscription struct {
-	Source              string `yaml:"source"`
-	StartingCSV         string `yaml:"startingCSV"`
-	InstallPlanApproval string `yaml:"installPlanApproval"`
+	Source      string `yaml:"source"`
+	StartingCSV string `yaml:"startingCSV"`
 }
 
 // OperatorPolicies is keyed by entry name.
@@ -305,7 +302,7 @@ func (o *OperatorPolicies) UnmarshalYAML(n *yaml.Node) error {
 		if err := n.Content[i+1].Decode(&p); err != nil {
 			return err
 		}
-		p.Name, p.HasName = n.Content[i].Value, mapValue(n.Content[i+1], "name") != nil
+		p.Name = n.Content[i].Value
 		if _, dup := (*o)[p.Name]; dup {
 			return fmt.Errorf("line %d: operatorPolicies key %q already defined", n.Content[i].Line, p.Name)
 		}

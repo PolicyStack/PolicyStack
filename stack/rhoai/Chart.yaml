@@ -2,7 +2,6 @@ apiVersion: v2
 name: rhoai
 description: "Red Hat OpenShift AI: the operator, DataScienceCluster, access groups and hardware profiles"
 home: https://policystk.io/elements/rhoai/
-type: application
 version: 0.1.0
 annotations:
   policystk.io/stability: preview

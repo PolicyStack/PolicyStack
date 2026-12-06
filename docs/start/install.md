@@ -7,16 +7,15 @@ This page takes you from an empty Git repository to a hub that runs PolicyStack.
 - A **fleet file** enrolls one cluster and lists the layers it reads: `fleet/<cluster>.yaml` for a managed cluster, `fleet/hubs/<hub>.yaml` for the hub, which manages itself.
 
 1. [Check the prerequisites](#prerequisites)
-2. [Create your repository](#create-your-repository)
+2. [Create your repository](#create-your-repository), with the hub's fleet file
 3. [Install the operators](#install-the-operators) (skip on a hub that already runs ACM)
-4. [Add the hub's fleet file](#add-the-hubs-fleet-file)
-5. [Install PolicyStack](#install-policystack) and [turn elements on](#turn-elements-on)
+4. [Install PolicyStack](#install-policystack)
 
 Then onboard a cluster in [First cluster](first-cluster.md), and read [How PolicyStack works](../concepts/overview.md) for the full model. Run every command from the root of your repository's clone, logged in to the hub as a cluster administrator.
 
 | Placeholder | Meaning | Example |
 |---|---|---|
-| `<hub>` | The hub's name in PolicyStack (`hubName`). Every hub's own ManagedCluster is `local-cluster` by default, so PolicyStack needs a unique name to pick the hub's files ([The hub](../concepts/architecture.md#the-hub)). Lowercase DNS label, at most 30 characters ([Naming limits](../concepts/policies.md#naming-limits)). | `hub-east` |
+| `<hub>` | The hub's name in PolicyStack (`hubName`), used where a managed cluster's name would be ([The hub](../concepts/architecture.md#the-hub)). Lowercase DNS label, at most 30 characters ([Naming limits](../concepts/elements.md#naming-limits)). | `hub-east` |
 | `<org>/<repo>` | Your GitHub org and repository | `acme/fleet` |
 
 !!! warning "Choose `hubName` once"
@@ -46,7 +45,7 @@ Install these once on the Linux or macOS machine you run every command from. A d
     git config --global user.email you@example.com
     ```
 
-2.  [mise](https://mise.jdx.dev). It installs every other tool (uv, Python, Go, Helm, the linters) at the versions your repository's `mise.toml` pins, and puts them on your `PATH` inside the repository. Other shells: [Getting started with mise](https://mise.jdx.dev/getting-started.html).
+2.  [mise](https://mise.jdx.dev). It installs every other tool (uv, Python, Helm, the validator) at the versions your repository's `mise.toml` pins, and puts them on your `PATH` inside the repository. Other shells: [Getting started with mise](https://mise.jdx.dev/getting-started.html).
 
     ```sh
     curl https://mise.run | sh
@@ -85,9 +84,9 @@ It asks four things (arrow keys move, space ticks, Enter confirms, typing filter
 | Prompt | Pick |
 |---|---|
 | `Release` | The newest. A release upstream found broken is shown with its reason and can't be picked. |
-| `Elements` | What you want now; [Add elements](#add-elements) works later. `acm`, `gitops` and `upgrade` are always installed. |
-| `Example values files` | None, or the ones that fit your clusters ([Example files](#example-files)). |
-| `Hub name` | Your `<hub>`. The launcher writes the hub's two files, `fleet/hubs/<hub>.yaml` and `values/clusters/<hub>.yaml`, into the first commit ([Add the hub's fleet file](#add-the-hubs-fleet-file)). Leave it empty to write them yourself. |
+| `Elements` | What you want now; `mise run ps -- add <element>` adds more later ([add](../reference/launcher.md#add)). `acm`, `gitops` and `upgrade` are always installed. |
+| `Example values files` | None, or the shared layers that fit your clusters. Each is yours once copied and turns its elements on as soon as a fleet file lists it, so read it first ([Example files](../concepts/values.md#example-files)). |
+| `Hub name` | Your `<hub>`. The launcher writes the hub's two files, `fleet/hubs/<hub>.yaml` and `values/clusters/<hub>.yaml`, into the first commit ([The hub's files](#add-the-hubs-fleet-file)). Leave it empty to write them yourself. |
 
 It prints what it will create, asks `Proceed?`, and makes one commit:
 
@@ -112,7 +111,10 @@ Next:
 
 A `+` line is an element you didn't pick that the install adds, and why. `Next` is the rest of this page and [First cluster](first-cluster.md), in order, with links to the docs of the release you installed. If anything fails, or you press Ctrl-C, the directory is removed. Every summary line, flag and the no-hub-name variant of `Next`: [install](../reference/launcher.md#install).
 
-Trust the repository's `mise.toml`, install the tools it pins, and push. If you gave no hub name, [write and commit the hub's files](#add-the-hubs-fleet-file) before you push.
+The hub reads `fleet/hubs/<hub>.yaml` from the default branch and gets nothing until it is there. The launcher writes it with only `revision: main`, next to `values/clusters/<hub>.yaml`, the hub's own layer, which keeps PolicyStack off the Argo CD instance that delivers it ([Hub file](../reference/fleet.md#hub-file)). Both names must match the `hubName` you bootstrap with, or the hub reads nothing. Without a hub name, write and commit both files as [install](../reference/launcher.md#install) shows before you push.
+{: #add-the-hubs-fleet-file }
+
+Trust the repository's `mise.toml`, install the tools it pins, and push:
 
 ```sh
 cd ~/<repo> && mise trust && mise install
@@ -120,26 +122,11 @@ git remote add origin https://github.com/<org>/<repo>.git
 git push -u origin main
 ```
 
+??? failure "`mise install` fails with a 404 for `policystack-validator`"
+    A release attaches its validator binaries a few minutes after its tag appears. Wait and rerun
+    `mise install`. A 404 that lasts more than an hour means the upload failed: report it upstream.
+
 You now have the framework (`install/`, `lifecycle/`, `lib/`, `tools/`, CI workflows, hooks, `mise.toml`, the root `values.yaml`) and one directory per element under `stack/`. Each records the release it came from in `.copier-answers.yml`, which updates and the validator read: never edit it ([Answers files](../guides/upgrading.md#answers-files)). Who owns which path: [The repository](../concepts/overview.md#the-repository). From here on, run the launcher as `mise run ps`. Other ways in: [Release candidates](../reference/launcher.md#release-candidates), [Without the launcher](../reference/launcher.md#without-the-launcher).
-
-### Example files
-
-A picked example file is copied into your `values/` and is yours from then on: updates never merge into it. It turns its elements on as soon as a fleet file lists it, so read it first. Two fit a new repository ([Example files](../concepts/values.md#example-files)):
-
-- `values/topologies/single-node.yaml`, for single-node clusters and hubs. It turns nothing on; it sets what an element needs on one node once a layer enables it ([Topology layers](../concepts/values.md#topology-layers)).
-- `values/profiles/platform.yaml`, six operators that need no Secret, disk or StorageClass: `cert-manager`, `eso`, `nfd`, `node-maintenance`, `coo` and `logging` ([Platform profile](../concepts/values.md#platform-profile)).
-
-The launcher also copies every element a picked file names, because CI fails a values key for an element your repository doesn't have.
-
-### Add elements
-
-```sh
-mise run ps -- add local-storage # (1)!
-```
-
-1.  Without a name it lists the elements you don't have. It copies the element, and every element it depends on, at your framework's release, and commits on the branch you are on: open a PR for it like any other change.
-
-An element can't be newer than your framework, so `add` refuses one that first ships in a later release and names the release to [update to first](../guides/upgrading.md#framework-updates). Each element is stable or preview; a preview element may change incompatibly in a framework minor ([Element stability](../reference/compatibility.md#element-stability)). Elements you write yourself also go under `stack/` ([Writing an element](../develop/elements.md)).
 
 ## Install the operators
 
@@ -173,7 +160,7 @@ oc get managedclusters -l local-cluster=true   # local-cluster, AVAILABLE True
     The chart also fails with `versions and upgradeApproval pins apply only after handover` if your values pin an operator version: a plain Subscription with automatic approval can't hold one ([Operator versions](../guides/operators.md)).
 
 ??? info "Single-node or disconnected hub"
-    Before you run the command above (or rerun it after): on a single node, add `availabilityConfig: Basic` to the hub's layer, in its existing `stack` map, and commit it. Red Hat requires it there; the default, `High`, runs extra replicas. If you copied `values/topologies/single-node.yaml`, which sets the same key, pass `-f values/topologies/single-node.yaml` before the hub's layer instead and list it in the hub's fleet file.
+    Before you run the command above (or rerun it after): on a single node, add `availabilityConfig: Basic` to the hub's layer, in its existing `stack` map, and commit it. Red Hat requires it there; the default, `High`, runs extra replicas.
 
     ```yaml
     # values/clusters/<hub>.yaml
@@ -185,35 +172,6 @@ oc get managedclusters -l local-cluster=true   # local-cluster, AVAILABLE True
     ```
 
     On a disconnected hub, also pass the layer that sets `global.catalogSources`, such as `-f values/datacenters/<dc>.yaml`, before the hub's layer ([Disconnected clusters](../guides/disconnected.md#the-hub)).
-
-## Add the hub's fleet file
-
-A fleet file names the `revision` (branch, tag or SHA) at which the cluster reads `stack/` and `values/`, and the layers it reads ([Fleet files](../concepts/overview.md#fleet-files)). Argo CD reads fleet files from the default branch only. The hub reads `fleet/hubs/<hub>.yaml`, and PolicyStack installs nothing until that file is there.
-
-```yaml
-# fleet/hubs/<hub>.yaml
-revision: main  # (1)!
-```
-
-1.  The hub follows every merge to `main`. Name your default branch if it isn't `main` ([Revision](../reference/fleet.md#revision)).
-
-Next to it goes the hub's own layer, which the hub reads last without the fleet file listing it ([Hub file](../reference/fleet.md#hub-file)):
-
-```yaml
-# values/clusters/<hub>.yaml
-stack:
-  gitops:
-    policies:
-      instance:
-        enabled: false  # (1)!
-      link:
-        enabled: false  # (2)!
-```
-
-1.  `instance` manages the Argo CD instance that delivers PolicyStack. Never let PolicyStack reconcile it: a bad value there breaks the path that delivers the fix. It changes nothing until handover turns `gitops` on.
-2.  The console link to that instance. It waits on `instance`, so left on it would stay Pending.
-
-With a hub name, the launcher wrote both files and your push put them on the default branch. Check that their names match the `hubName` you bootstrap with: under another name the hub reads nothing. If you picked `values/clusters/<hub>.yaml` as an example file, add the `gitops` block to your copy. Without a hub name, write both files and commit them before your first push.
 
 ## Install PolicyStack
 
@@ -266,7 +224,7 @@ oc get secrets -n openshift-gitops -l argocd.argoproj.io/secret-type=cluster
 
 1.  ACM installs a second `applications` kind, so use the full name.
 
-No secret for the hub means it doesn't manage itself ([Prerequisites](#prerequisites)). Within about 6 minutes (the ApplicationSet polls Git every 3), every element under `stack/` gets an Application named `<element>-<hub>`. Each shows Synced and Healthy and renders nothing yet, because elements ship off. The exception is a `values/clusters/<hub>.yaml` you copied as an example: the hub reads it unlisted, so its elements apply at once.
+No secret for the hub means it doesn't manage itself ([Prerequisites](#prerequisites)). Within about 6 minutes (the ApplicationSet polls Git every 3), every element under `stack/` gets an Application named `<element>-<hub>`. Each shows Synced and Healthy and renders nothing yet, because elements ship off. [Enable an element](first-cluster.md#enable-an-element) turns one on, for the hub too.
 
 ```sh
 oc get applications.argoproj.io -n openshift-gitops | grep <hub>
@@ -276,44 +234,6 @@ oc get applications.argoproj.io -n openshift-gitops | grep <hub>
 
 !!! failure "No Applications after 6 minutes"
     The usual causes are a hub file that isn't on the default branch or doesn't match `hubName`, and a missing or mismatched repository secret. Commands and the full cause table: [Troubleshooting the install](../reference/install.md#troubleshooting).
-
-### Turn elements on
-
-A layer turns an element on with `stack.<element>.enabled`, the element name in camelCase ([Enable an element](first-cluster.md#enable-an-element)). The element must be in `stack/`: run `mise run ps -- add cert-manager` first if you didn't pick it, or CI fails the key.
-
-```yaml
-# values/environments/<env>.yaml
-stack:
-  certManager:
-    enabled: true
-```
-
-List layers under `valueFiles`, lowest precedence first ([Order](../concepts/values.md#order)). Hub-only settings go in `values/clusters/<hub>.yaml` instead.
-
-```yaml
-# fleet/hubs/<hub>.yaml
-revision: main
-valueFiles:
-  - environments/<env>.yaml      # (1)!
-  - topologies/single-node.yaml  # (2)!
-  - profiles/platform.yaml       # (3)!
-```
-
-1.  The layer above, shared by every cluster that lists it.
-2.  Only on a single-node hub, if you copied it.
-3.  If you copied it. It already turns `cert-manager` on, so with it the layer above adds nothing.
-
-Commit each layer in the same PR as the entry that lists it: Argo CD silently skips a missing file, and CI fails the PR.
-
-!!! warning "Listed layers apply at once, with `enforce`"
-    Shipped elements enforce by default, so the hub changes as soon as the PR merges. To report without changing anything, put `global.remediationAction: inform` in `values/clusters/<hub>.yaml` ([Dry run](../guides/rollout.md#dry-run)).
-
-Check the Policies. Argo CD syncs root Policies into `pstack`; ACM copies each into the hub's cluster namespace, where compliance is reported ([Check compliance](first-cluster.md#check-compliance)). Both are empty until a layer enables an element:
-
-```sh
-oc get policies.policy.open-cluster-management.io -n pstack
-oc get policies.policy.open-cluster-management.io -n local-cluster
-```
 
 ## Protect the repository
 

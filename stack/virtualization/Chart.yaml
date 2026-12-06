@@ -2,9 +2,7 @@ apiVersion: v2
 name: virtualization
 description: OpenShift Virtualization (KubeVirt) for running VMs on OpenShift
 home: https://policystk.io/elements/virtualization/
-type: application
 version: 0.1.0
-appVersion: "1.16.0"
 annotations:
   policystk.io/stability: preview
 dependencies:

@@ -15,12 +15,18 @@ PolicyStack renders Red Hat Advanced Cluster Management (ACM) governance objects
 
 ## How a Policy reaches a cluster
 
-1. Argo CD syncs the **root** Policy (the one from Git), its Placement and PlacementBinding into `pstack`. `oc get policies.policy.open-cluster-management.io -n pstack` sums up each root Policy's compliance; use the full resource name, because `policies` can resolve to another policy engine's kind.
-2. For each cluster the Placement selects, ACM's propagator copies the Policy into the hub namespace named after the cluster (`local-cluster` for the hub) as `<namespace>.<name>`: `pstack.config-metallb-c1` in `c1` for the example below. This **replicated** Policy is where per-cluster compliance is read. [Hub templates](#hub-and-managed-cluster-templates) are resolved here, and the name is capped at 63 characters ([Naming limits](policies.md#naming-limits)).
+1. Argo CD syncs the **root** Policy (the one from Git), its Placement and PlacementBinding into `pstack`, the `policyNamespace` the install chart creates ([Values](../reference/install.md#values)). The root Policy sums up compliance across its clusters.
+2. For each cluster the Placement selects, ACM's propagator copies the Policy into the hub namespace named after the cluster (`local-cluster` for the hub) as `<namespace>.<name>`: `pstack.config-metallb-c1` in `c1` for the example below. This **replicated** Policy is where per-cluster compliance is read. [Hub templates](#hub-and-managed-cluster-templates) are resolved here, and the name is capped at 63 characters ([Naming limits](elements.md#naming-limits)).
 3. On the managed cluster, `governance-policy-framework` copies the replicated Policy into the cluster-named namespace and creates each policy template there as a real object.
 4. `config-policy-controller` compares each template with the live cluster, changes it under `enforce`, and writes compliance into the template's status. The framework sends that back to the replicated Policy, and the propagator rolls it up into the root.
 
-Policies are named `<policy>-<element>-<cluster>` and templates `<policy>-<template>`, without the cluster ([Rendered names](elements.md#rendered-names)).
+| Copy | Cluster | Namespace | Name | Look with |
+|---|---|---|---|---|
+| Root Policy, from Git | Hub | `pstack` | `<policy>-<element>-<cluster>` | `oc get policies.policy.open-cluster-management.io -n pstack` |
+| Replicated Policy | Hub | `<cluster>`, `local-cluster` for the hub | `pstack.<policy>-<element>-<cluster>` | `oc get policies.policy.open-cluster-management.io -n <cluster>` |
+| Policy and its templates | Managed cluster | `<cluster>`, `local-cluster` on the hub | ConfigurationPolicy `<policy>-<template>`, OperatorPolicy `install-<key>` | `oc get configurationpolicies,operatorpolicies -n <cluster>` |
+
+Use the full resource name `policies.policy.open-cluster-management.io`, because `policies` can resolve to another policy engine's kind. Template names carry no cluster ([Rendered names](elements.md#rendered-names)).
 
 !!! warning "Template names are per cluster, not per Policy"
     Every template of every Policy on a cluster lands in the same namespace there, so two Policies can't ship a template with the same name. The second reports `Template name must be unique. Policy template with kind: ConfigurationPolicy name: <name> already exists in policy <policy>`. CI catches this before merge, within and across elements ([Validator rules](../reference/rules.md)).

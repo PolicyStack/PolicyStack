@@ -1,7 +1,7 @@
 name: Upstream
 
-# Checks of PolicyStack itself (policy-library, the validator, the launcher, the docs site), then
-# its docs publish and releases. copier leaves this file out of a copy, so an adopter's repository
+# Checks of PolicyStack itself (the framework's own lint, policy-library, the validator, the launcher,
+# the docs site), then its docs publish and releases with the validator binaries. copier leaves this file out of a copy, so an adopter's repository
 # runs only ci.yml, render-diff.yml and pr-title.yml. Upstream's main ruleset requires upstream, the
 # check job here, next to ci and pr-title (docs/contributing.md#upstream). No paths filter, for the
 # reason in ci.yml.
@@ -24,6 +24,25 @@ env:
   GOTOOLCHAIN: local
 
 jobs:
+  # Hooks for the framework's own workflows, scripts and Python (.pre-commit-config.upstream.yaml),
+  # which adopters must not edit. ci.yml lint runs the hooks copies get.
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # mise.upstream.toml pins the linters.
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          mise_env: upstream
+          install_args: prek aqua:rhysd/actionlint zizmor shellcheck ruff
+
+      - run: prek run --all-files --show-diff-on-failure --config .pre-commit-config.upstream.yaml
+
   # lib/policy-library: version bump and lint (lib/ct.yaml), then the helm-unittest suites in lib/tests.
   library:
     name: library
@@ -150,7 +169,7 @@ jobs:
   upstream:
     name: upstream
     if: always()
-    needs: [library, validator, launcher, docs]
+    needs: [lint, library, validator, launcher, docs]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -169,6 +188,9 @@ jobs:
     timeout-minutes: 10
     # Its deployment branch policy releases the App key to main only.
     environment: release
+    outputs:
+      created: ${{ steps.release-please.outputs.release_created }}
+      tag: ${{ steps.release-please.outputs.tag_name }}
     steps:
       - id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -179,11 +201,69 @@ jobs:
           permission-issues: write
           permission-pull-requests: write
 
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - id: release-please
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
           token: ${{ steps.app-token.outputs.token }}
           config-file: .release-please/config.json
           manifest-file: .release-please/manifest.json
+
+  # Builds the validator binaries mise.toml pins in copies, from the release tag, and their
+  # SHA256SUMS. No token here: the build runs downloaded Go modules. Runs when release created the
+  # release even if release then failed (opening the next release PR), since a rerun of release
+  # finds the tag already cut and creates nothing.
+  binaries:
+    name: binaries
+    needs: release
+    if: ${{ !cancelled() && needs.release.outputs.created == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+          persist-credentials: false
+
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          mise_env: upstream
+          install_args: go
+
+      # Names match the url in mise.toml: policystack-validator_<os>_<arch>.
+      - working-directory: tools/validator
+        run: |
+          mkdir -p dist
+          for t in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            CGO_ENABLED=0 GOOS=${t%/*} GOARCH=${t#*/} go build -trimpath -ldflags='-s -w' \
+              -o "dist/policystack-validator_${t%/*}_${t#*/}" ./cmd/policystack-validator
+          done
+          cd dist && sha256sum policystack-validator_* > SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: binaries
+          path: tools/validator/dist/
+
+  # Attaches them to the release. A separate job so the write token never shares a runner with the
+  # build. Until it finishes, the new tag's `mise install` fails: re-run this job if it failed.
+  attach:
+    name: attach
+    needs: [release, binaries]
+    if: ${{ !cancelled() && needs.binaries.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: binaries
+
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: gh release upload "$TAG" policystack-validator_* SHA256SUMS --clobber --repo "$REPO"
 
   # Builds the versioned site with mike into a one-commit gh-pages bundle. No token here: mike and
   # Zensical are pip-installed code. dev follows main; latest is X.Y, built from the newest vX.Y.Z

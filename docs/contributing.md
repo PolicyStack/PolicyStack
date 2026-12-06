@@ -15,9 +15,13 @@ ejecting: [Versions and deprecation](develop/elements.md#versions-and-deprecatio
 
 ## Setup
 
-Tool versions live in `mise.toml`, which adopters get too, and `mise.upstream.toml` (golangci-lint
-and helm-unittest `untt`), which copier leaves out. [mise](https://mise.jdx.dev) loads the second on
-top of the first when `MISE_ENV=upstream`.
+Tool versions live in `mise.toml`, which adopters get too, and `mise.upstream.toml`, which copier
+leaves out. [mise](https://mise.jdx.dev) loads the second on top of the first when
+`MISE_ENV=upstream`. It adds Go, golangci-lint, helm-unittest (`untt`) and the framework's linters
+(actionlint, zizmor, shellcheck, ruff), and turns off the validator binary `mise.toml` pins: upstream
+builds the validator from source instead (`make -C tools/validator build`, run by every target that
+needs it), and the release PR moves that pin to a version whose binary exists only once the release
+is cut. Without `MISE_ENV=upstream` there is no Go, so the validator targets fail.
 
 ```sh
 git clone https://github.com/<you>/PolicyStack.git && cd PolicyStack
@@ -36,9 +40,9 @@ Before opening a PR, run what [CI](reference/ci.md#ci) and [Upstream CI](#upstre
 runs in CI only):
 
 ```sh
-prek run --all-files                       # lint
+mise run lint                              # lint and upstream lint: both hook files
 gitleaks git --log-opts="--diff-merges=first-parent origin/main..HEAD" --redact   # lint: secret scan
-make -C tools/validator validate           # validate (Helm floor leg)
+make -C tools/validator validate           # validate (Helm floor leg): fixtures, element tests, fleet
 make -C tools/validator lint test          # validator
 helm dependency update --skip-refresh lib/tests/fixtures/policy-stack-test && untt --strict lib/tests/fixtures/policy-stack-test   # library
 uv run --frozen --group dev --project tools/policystack pytest -q tools/policystack/tests   # launcher
@@ -81,12 +85,14 @@ uv run --with-requirements tools/doc-generator.py python -m unittest tools/test_
 
 | Target | Runs |
 | ------ | ---- |
+| `fixtures` | Run first by `validate` wherever `tools/validator/testdata/clusters` exists. Pass 1: the fixture clusters plus `tools/sample-element`, with POLICY071. Pass 2: `--all-on` with `testdata/inputs.yaml`, then each `testdata/profiles` file ([Profiles](develop/validation.md#profiles)) |
 | `test` | `go test -race ./...`. Tests that need Helm skip without it, or fail when `CI` is set. A rule missing from the README table fails |
 | `lint` | golangci-lint (gofmt and goimports included; `make fmt` fixes them), `go mod tidy -diff`, govulncheck (fetches the Go vulnerability database, so it needs network) |
 | `ci` | `lint`, `validate`, `test` |
 | `crds` | Refetches `tools/validator/crds/` from the SHAs pinned in `tools/validator/Makefile` |
 
-copier leaves the Go tests, their test data and golangci-lint's pin out of copies. Renovate moves
+copier leaves the validator's Go source, its tests and their test data out of copies, which run the
+release binary `mise.toml` pins, so these targets run upstream only. Renovate moves
 each `*_SHA` to its branch head; a new ACM floor changes the `branch=` comments and SHAs by hand
 (`git ls-remote https://github.com/<repo> refs/heads/<branch>`). To add a CRD, add its raw URL to
 `CRD_URLS`, plus a `# renovate:` comment and `*_SHA` line for a new repo. After any of these, run
@@ -99,15 +105,17 @@ every PR and `main` push; copier leaves it out of copies.
 
 | Job | Runs |
 | --- | ---- |
+| `lint` | The hooks in `.pre-commit-config.upstream.yaml`: actionlint and zizmor on `.github/workflows/`, shellcheck, `ruff check` and `ruff format --check`. copier leaves the file out, so they lint only the framework's own files |
 | `library` | `ct lint --config lib/ct.yaml` (fails a `lib/policy-library` change without a `version` bump; runs `helm lint --strict`), then `untt --strict` on `lib/tests`, failing on an uncommitted snapshot |
 | `validator` | `make -C tools/validator lint test`, the [Stable](#stable) gate's tests (`.github/scripts/stable-gate-test.sh`), then `make crds`, failing when `crds/` differs from the pins |
 | `launcher` | `uv lock --check`, then `pytest tools/policystack/tests`: unit tests, checks of this checkout's `stack/` and `values/`, and install, add and update end to end through copier against a synthetic upstream |
 | `docs` | The doc generator tests, then `zensical build --strict` |
-| `upstream` | The required check over the four above |
+| `upstream` | The required check over the five above |
 | `release` | `main` pushes in `PolicyStack/PolicyStack`, after `upstream`: release-please ([Releases](#releases)) |
+| `binaries`, `attach` | When `release` creates a release: build the validator binaries from its tag, then upload them to the release ([Validator binaries](#validator-binaries)) |
 | `pages`, `publish` | Build the versioned site with mike, then push it to `gh-pages` ([Documentation site](#documentation-site)) |
 
-`library` and `validator` run with `MISE_ENV=upstream`. Upstream's `main` ruleset requires `ci`,
+`lint`, `library`, `validator` and `binaries` run with `MISE_ENV=upstream`. Upstream's `main` ruleset requires `ci`,
 `pr-title`, `upstream` and `stable`: a job can't wait on another workflow's job, and `ci.yml` can't
 call `upstream.yml`, which copies lack, so the checks gate together.
 
@@ -154,8 +162,8 @@ can't edit the check that judges it, and fork PRs still get the comment. A PR th
 | Promoted | `stable` set on an element | It follows the stable rules from the next release |
 | Install chart | A file under `install/` added, changed or removed, except the release version line of `install/Chart.yaml` and changes only to comments (YAML `#` lines, Helm `{{/* */}}` blocks) or blank lines | Sign off only when every existing hub keeps its objects' names, fixed-at-create defaults and `install` keys; anything else merges with `!` |
 
-Each element renders turned on three ways, as Policy Validate does: the fixture fleet, everything on
-(`--all-on` with `inputs.yaml`) and each profile. Both sides use the merge base's `values/` and
+Each element renders turned on three ways, as the `fixtures` target does: the fixture fleet,
+everything on (`--all-on` with `inputs.yaml`) and each profile. Both sides use the merge base's `values/` and
 `tools/validator/testdata/`, so a PR can't hide a change by editing test values. New entries, and
 the PlacementBinding subjects naming them, are left out of the everything-on and profile renders:
 they ship off.
@@ -185,7 +193,8 @@ adopters get the pins with framework updates.
 
 | Pinned in | What |
 | --------- | ---- |
-| `mise.toml` | Every CLI tool, Go and Python. Not the Helm floor: it moves only with the supported OpenShift GitOps floor |
+| `mise.toml` | The CLI tools adopters get, and Python. Not the Helm floor: it moves only with the supported OpenShift GitOps floor. Not the validator: release-please moves it ([Validator binaries](#validator-binaries)) |
+| `mise.upstream.toml` | Go, golangci-lint, helm-unittest and the framework's linters |
 | `tools/validator/go.mod` | Go libraries and `govulncheck` |
 | `tools/requirements*.txt` | PyYAML, Zensical. The mike fork is bumped by hand |
 | `tools/policystack/uv.lock` | The launcher's dependencies. `requires-python` is bumped by hand, within the Pythons copier supports |
@@ -202,7 +211,7 @@ release PR; merging it tags the merge commit and creates the GitHub release with
 
 | Counts commits that change | Version written to |
 |---|---|
-| Anything except `.release-please/`, `docs/`, `values/`, `lib/tests/` and the validator fixtures | `CHANGELOG.md`; the `version` lines marked `x-release-please-version` in `install/Chart.yaml` and `lifecycle/Chart.yaml`; the first `X.Y.Z` on each line between `<!-- x-release-please-start-version -->` and `<!-- x-release-please-end -->` in `README.md`, `docs/start/install.md` and `docs/guides/disconnected.md`, prerelease or not, so keep other versions out of those blocks |
+| Anything except `.release-please/`, `docs/`, `values/`, `lib/tests/` and the validator fixtures | `CHANGELOG.md`; the `version` lines marked `x-release-please-version` in `install/Chart.yaml`, `lifecycle/Chart.yaml` and `mise.toml` (the validator binary); the first `X.Y.Z` on each line between `<!-- x-release-please-start-version -->` and `<!-- x-release-please-end -->` in `README.md`, `docs/start/install.md` and `docs/guides/disconnected.md`, prerelease or not, so keep other versions out of those blocks |
 
 The squash commit's type sets the bump: `fix` a patch, `feat` a minor, `!` a major; `docs`, `chore`,
 `ci`, `test` and `refactor` release nothing. The scope becomes the note's prefix, so scope an element
@@ -222,6 +231,19 @@ the picker shows as `; use v1.2.1`.
 Launcher changes go in `tools/policystack` with tests; run `uv lock` after changing
 `pyproject.toml`. A new element needs no release setup: `tools/create-element.sh` adds copier's
 answers template.
+
+### Validator binaries
+
+Copies run the validator as a release binary, so every release, prereleases included, carries
+`policystack-validator_<os>_<arch>` for linux and darwin on amd64 and arm64, plus `SHA256SUMS`. Once
+`release` creates the release, `binaries` builds them from its tag (`CGO_ENABLED=0`) with no token,
+and `attach` uploads them with a `contents: write` token, so that token never shares a runner with
+the build. `mise.toml` pins the binary by a direct download URL built from its version, and the
+release PR moves that version with the rest. Until `attach` finishes, a few minutes after the tag,
+`mise install` at that tag fails with a 404. If `binaries` or `attach` failed, re-run the failed
+jobs: the upload replaces assets of the same name. If neither ran, check out the tag, run the build
+loop from `binaries` in `tools/validator`, then
+`gh release upload vX.Y.Z dist/policystack-validator_* dist/SHA256SUMS --clobber`.
 
 ### Upgrade steps
 

@@ -8,7 +8,8 @@
 #     - environments/prod.yaml
 #     - topologies/single-node.yaml
 #     - profiles/platform.yaml
-# values/clusters/<cluster>.yaml is read after all of them, so it can turn any of the six off.
+# values/clusters/<cluster>.yaml is read after all of them, so it can turn any of the six off for
+# one cluster. Its operator then stays installed, unmanaged (docs/concepts/removal.md).
 #
 # What each element does with its defaults once the next sync applies it:
 #   certManager - installs the cert-manager Operator, then a self-signed root ClusterIssuer
@@ -33,7 +34,15 @@
 #
 # Listing it enforces at once, on every cluster that reads it. To see what it would change first,
 # set global.remediationAction: inform in values/clusters/<cluster>.yaml, read the Policies, then
-# remove the key. On a disconnected cluster, mirror the six operators before listing it.
+# remove the key (docs/guides/rollout.md#dry-run). Under inform on a new cluster the six
+# install-<element>-<cluster> Policies report NonCompliant, because nothing is installed.
+# ca-cert-manager-<cluster> and config-eso-<cluster> wait on their install Policy, and
+# ready-eso-<cluster> on config-eso-<cluster>, so all three stay Pending.
+#
+# On a disconnected cluster, mirror the six operators before listing it: add this file to the fleet
+# file in your working tree, without merging, and run policystack-validator imageset
+# (docs/guides/disconnected.md#what-to-mirror). Otherwise each install-<element>-<cluster> stays
+# NonCompliant.
 #
 # Deliberately left out, and why:
 #   acm, gitops - on a hub they manage the ACM and Argo CD that deliver PolicyStack, and stay off

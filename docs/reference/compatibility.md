@@ -77,7 +77,7 @@ the next major.
 7.  **Rendered names.** Applications `<element>-<cluster>` and `lifecycle-<cluster>`, Policies
     `<policy>-<release>`, ConfigurationPolicies `<policy>-<template>`, the `install-<operator>`
     templates, Placements, PlacementBindings and PolicySets, the `pstack` namespace, and the
-    length budgets in [Naming limits](../concepts/policies.md#naming-limits)
+    length budgets in [Naming limits](../concepts/elements.md#naming-limits)
     ([Rendered names](../concepts/elements.md#rendered-names)).
 8.  **Labels and annotations.** The annotations `lifecycle.policystk.io/hub` and
     `validator.policystk.io/allow-destructive`, the `Chart.yaml` annotation
@@ -87,8 +87,8 @@ the next major.
     `tools/create-element.sh`, the required checks `ci` and `pr-title`, the copier question
     `element`, and the tag format `vX.Y.Z`, with each release commit carrying only its own
     `vX.Y.Z` tag. The [launcher](launcher.md): its commands, flags and exit codes, the mise tasks
-    `ps`, `update` and `validate`, and the formats of `upgrades/<name>.yaml` and
-    `upgrades/blocked.yaml`. A rule may be narrowed or retired in a minor; a change that makes it
+    `ps`, `update`, `validate`, `preview`, `test`, `new-element` and `lint` and their flags, and the
+    formats of `upgrades/<name>.yaml` and `upgrades/blocked.yaml`. A rule may be narrowed or retired in a minor; a change that makes it
     fail a repository that passes today follows [Deprecation](#deprecation). A retired ID is never
     reused.
 10. **Stable elements.** Their `config` keys and types, the names of their `policies`,
@@ -127,7 +127,7 @@ the element's name or `lifecycle`, so searching for `breaking:` finds every one.
 
 | Part | Version in | Recorded in your repository |
 |---|---|---|
-| Framework | The tag, and `install/Chart.yaml` and `lifecycle/Chart.yaml` `version` | `/.copier-answers.yml` `_commit` |
+| Framework | The tag, and `install/Chart.yaml` and `lifecycle/Chart.yaml` `version`. The validator is a binary built from the tag, attached to its release and pinned to the same version in `mise.toml` | `/.copier-answers.yml` `_commit` |
 | Element | The tag only. `stack/<element>/Chart.yaml` `version` stays `0.1.0`: nothing reads it, and it changes no output | `stack/<element>/.copier-answers.yml` `_commit` |
 | policy-library | `lib/policy-library/Chart.yaml` `version`, `4.x`. Ships inside a framework release | Nothing: it is part of the framework |
 
@@ -347,7 +347,8 @@ PolicyStack.
 | 2.x | 4.20 or later | 2.16 or later | 1.18 or later (Argo CD 3.1) | 3.18.4, as bundled in GitOps 1.18, which also renders `install/` on the hub. Helm 4 is tested, advisory |
 
 On the workstation that runs the [launcher](launcher.md#requirements): git 2.43 or later, make, and
-mise, which installs the Python (3.14) and uv that `mise.toml` pins.
+mise, which installs the Python (3.14), uv and validator binary that `mise.toml` pins. The validator
+is built for Linux and macOS on amd64 and arm64.
 
 CI runs no cluster. It renders with Helm 3.18.4, plus Helm 4.2.1 as an advisory leg, and validates
 the output against the ACM 2.16 CRDs. OpenShift and OpenShift GitOps are not tested. Later versions

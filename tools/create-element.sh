@@ -9,7 +9,7 @@ name=${1:-} desc=${2:-}
 [ -n "$name" ] || read -rp "Element name (lowercase kebab-case, short): " name
 [[ $name =~ ^[a-z][a-z0-9]*(-[a-z0-9]+)*$ ]] || die "'$name' is not lowercase kebab-case"
 # POLICY001: pstack.install-<name>-<30-character cluster> must fit 63 characters.
-((${#name} <= 17)) || die "'$name' is ${#name} characters, the limit is 17 (https://policystk.io/concepts/policies/#naming-limits)"
+((${#name} <= 17)) || die "'$name' is ${#name} characters, the limit is 17 (https://policystk.io/concepts/elements/#naming-limits)"
 # POLICY091: release <element>-<cluster> must not be ambiguous; lifecycle is reserved.
 for e in stack/*/ lifecycle/; do
   e=${e%/} e=${e##*/}
@@ -22,7 +22,7 @@ dest=stack/$name
 camel=$(awk -F- '{printf "%s", $1; for (i = 2; i <= NF; i++) printf "%s", toupper(substr($i, 1, 1)) substr($i, 2)}' <<< "$name")
 
 mkdir "$dest"
-cp -r tools/sample-element/{.gitignore,Chart.yaml,values.yaml,templates,converters} "$dest"/
+cp -r tools/sample-element/{Chart.yaml,values.yaml,templates,converters} "$dest"/
 for f in "$dest"/converters/*/*my-element*; do b=${f##*/}; mv "$f" "${f%/*}/${b//my-element/$name}"; done
 find "$dest" -type f -exec sed -i -e "s/\bmy-element\b/$name/g" -e "s/\bmyElement\b/$camel/g" {} +
 

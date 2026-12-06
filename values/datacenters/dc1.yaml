@@ -1,3 +1,5 @@
+# Site values for dc1. Listed as datacenters/dc1.yaml in a fleet file's valueFiles. install is
+# read only by lifecycle/ (docs/guides/lifecycle.md), so an imported cluster gets nothing from it.
 #stack:
 
 # Hosted clusters built in dc1 get *.apps.<cluster>.dc1.example.com.

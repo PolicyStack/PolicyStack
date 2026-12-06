@@ -52,6 +52,10 @@ def element(name, key=None, deps=(), optional=(), config=""):
 
 
 UM = "    config:\n      prometheus:\n        retention: 24h\n"
+PROD = (
+    "stack:\n  machineHealth:\n    enabled: true\n  userMonitoring:\n"
+    "    config:\n      prometheus:\n        # two weeks\n        retention: 15d\n"
+)
 
 
 def chart(version: str) -> dict[str, str]:
@@ -74,11 +78,9 @@ def up(tmp_path_factory):
         "tools/create-element.sh": "#!/bin/sh\n",
         "README.md": "upstream\n",
         "docs/index.md": "docs\n",
-        "values/clusters/prod.yaml": (
-            # configures userMonitoring without turning it on: install copies it too (POLICY035)
-            "stack:\n  machineHealth:\n    enabled: true\n  userMonitoring:\n"
-            "    config:\n      prometheus:\n        # two weeks\n        retention: 15d\n"
-        ),
+        # configures userMonitoring without turning it on: install copies it too (POLICY035)
+        "values/environments/prod.yaml": PROD,
+        "values/clusters/prod.yaml": PROD,  # never an example: it applies only to cluster prod
         CONDITIONS: COND,
         PDB: "alert: pdb\n",
         AVAILABLE: "available: true\n",
@@ -172,7 +174,7 @@ def installed(up, tmp_path_factory):
     argv = ["install", "--src", up, "--to", "v1.0.0", "--elements", "odf, loki"]
     out = io.TextIOWrapper(io.BytesIO(), write_through=True)  # main() reconfigures stdout
     with contextlib.redirect_stdout(out):
-        assert cli.main([*argv, "--examples", "values/clusters/prod.yaml", str(dst)]) == 0
+        assert cli.main([*argv, "--examples", "values/environments/prod.yaml", str(dst)]) == 0
     return dst, out.buffer.getvalue().decode()
 
 
@@ -214,11 +216,11 @@ def test_install(installed, up):
     for line in (
         "copying framework (1/9)",
         "+ storage-nodes needed by odf",
-        "+ machine-health enabled by values/clusters/prod.yaml",
-        "+ user-monitoring configured by values/clusters/prod.yaml",
+        "+ machine-health enabled by values/environments/prod.yaml",
+        "+ user-monitoring configured by values/environments/prod.yaml",
         (
-            "not added, named only by policies that ship disabled; POLICY011 fails once a "
-            "cluster enables one: loki -> coo"
+            "not added, needed only by policies that ship off; add it before you turn one on: "
+            "loki -> coo"
         ),
     ):
         assert line in out
@@ -237,7 +239,7 @@ def test_install(installed, up):
         ("v1.0.0", up)
     }
     assert [str(p.relative_to(ad)) for p in (ad / "values").rglob("*.yaml")] == [
-        "values/clusters/prod.yaml"
+        "values/environments/prod.yaml"
     ]
     assert not (ad / "docs").exists() and not (ad / "README.md").exists()
     assert (ad / "tools/create-element.sh").stat().st_mode & stat.S_IXUSR
@@ -258,9 +260,6 @@ def test_install(installed, up):
         f"  7. enroll a cluster: {DOCS}first-cluster/\n"
         f"  8. once it works, protect the repository: {DOCS}install/#protect-the-repository\n"
     )
-    # the copied cluster file applies once its fleet file exists, unlisted; with no fleet file
-    # validate runs nothing, so no POLICY052 either
-    assert "  note: values/clusters/prod.yaml applies to prod once fleet/prod.yaml exists\n" in out
     assert sh(ad, "git", "remote") == "" and sh(ad, "git", "status", "--porcelain") == ""
 
 
@@ -272,6 +271,10 @@ def test_install(installed, up):
         (("--to", "latest"), "(you can move to: v2.0.0, v1.2.1, v1.1.0, v1.0.0)"),
         (("--elements", "odf, odff"), "unknown elements: odff (did you mean odf?)"),
         (("--examples", "values/x.yaml"), "unknown example files: values/x.yaml"),
+        (
+            ("--examples", "values/clusters/prod.yaml"),
+            "values/clusters/prod.yaml: a cluster file applies only to the cluster it names",
+        ),
     ],
 )
 def test_install_refusals(up, tmp_path, capsys, argv, err):
@@ -310,32 +313,6 @@ def test_install_hub(up, tmp_path, capsys):
     assert log(ad, "HEAD") == ["chore: PolicyStack v1.0.0"]
     assert sh(ad, "git", "status", "--porcelain") == ""
     assert "note:" not in out
-
-
-def test_install_hub_cluster_file_noted(up, tmp_path, capsys):
-    """The hub reads values/clusters/<hub>.yaml unlisted, so picking it as an example is noted."""
-    argv = ("install", "--src", up, "--to", "v1.0.0", "--elements", "", "--hub", "prod")
-    rc, out = ps(capsys, *argv, "--examples", "values/clusters/prod.yaml", str(tmp_path / "x"))
-    assert rc == 0
-    assert "  note: the hub applies values/clusters/prod.yaml at bootstrap, no PR\n" in out
-    assert "once fleet/prod.yaml exists" not in out
-    # the picked example is theirs: no guard is written over it
-    assert "hub values file" not in out
-    assert (tmp_path / "x/values/clusters/prod.yaml").read_text().startswith("stack:\n")
-
-
-def test_install_cluster_file_warns_with_a_hub(up, tmp_path, capsys):
-    """With the hub's fleet file written, validate runs and POLICY052 warns on the cluster file."""
-    argv = ("install", "--src", up, "--to", "v1.0.0", "--elements", "", "--hub", "hub-east")
-    rc, out = ps(capsys, *argv, "--examples", "values/clusters/prod.yaml", str(tmp_path / "x"))
-    assert (
-        rc == 0
-        and (
-            "  note: values/clusters/prod.yaml applies to prod once fleet/prod.yaml exists; "
-            "POLICY052 warns until then\n"
-        )
-        in out
-    )
 
 
 def test_install_empty_hub_is_none(up, tmp_path, capsys):
@@ -454,7 +431,7 @@ def test_update_target_refusals(ad, capsys):
 
 def test_update_conflict_stop_and_resume(ad, capsys):
     edits(ad)
-    before = (ad / "values/clusters/prod.yaml").read_text()
+    before = (ad / "values/environments/prod.yaml").read_text()
     rc, out = ps(capsys, "update", "--to", "v1.1.0")
     assert rc == 1 and (
         "Update paused: you and upstream both changed these files in storage-nodes:\n"
@@ -463,7 +440,7 @@ def test_update_conflict_stop_and_resume(ad, capsys):
     assert "mise run update --to v1.1.0" in out and "task failed" not in out  # not run by mise
     for line in (
         "  upgrade step 2026-11-11-hub.yaml: hub annotation\n    before the next release: wait",
-        "  upgrade steps rewrite: values/clusters/prod.yaml, values/common.yaml",
+        "  upgrade steps rewrite: values/common.yaml, values/environments/prod.yaml",
         "storage-nodes        1 file changed, you modified 1, 1 overlap -> may conflict",
         "user-monitoring      1 file changed, BREAKING",
         "  new upstream (mise run ps -- add): newel",
@@ -479,7 +456,7 @@ def test_update_conflict_stop_and_resume(ad, capsys):
         "chore(policystack): update framework to v1.1.0",
         "chore(policystack): upgrade steps for v1.1.0",
     ]
-    assert (ad / "values/clusters/prod.yaml").read_text() == before.replace(
+    assert (ad / "values/environments/prod.yaml").read_text() == before.replace(
         "retention:", "retentionTime:"
     )
     assert (

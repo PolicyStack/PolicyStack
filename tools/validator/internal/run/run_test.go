@@ -256,7 +256,7 @@ func TestWriteRender(t *testing.T) {
 }
 
 func TestDedupe(t *testing.T) {
-	layer := checks.Finding{RuleID: "POLICY032", Element: "a", File: "/v/prod.yaml", Line: 4, Message: "m"}
+	layer := checks.Finding{RuleID: "POLICY080", Element: "a", File: "/v/prod.yaml", Line: 4, Message: "m"}
 	perCluster := checks.Finding{RuleID: "POLICY001", Element: "a", Cluster: "x", Message: "m"}
 	other := perCluster
 	other.Cluster = "y"
@@ -523,7 +523,7 @@ func TestFilterRules(t *testing.T) {
 		{name: "only wins over skip", only: []string{"POLICY060"}, skip: []string{"POLICY060"}, want: []string{"POLICY060"}},
 		{name: "unknown only", only: []string{"RENDER000", "POLICY81"}, wantErr: `--only: unknown rule ID "POLICY81"`},
 		{name: "unknown skip", skip: []string{"policy080"}, wantErr: `--skip: unknown rule ID "policy080"`},
-		{name: "retired skip ignored", skip: []string{"POLICY070", "POLICY080"}, want: slices.DeleteFunc(ruleIDs(all), func(id string) bool { return id == "POLICY080" })},
+		{name: "retired skip ignored", skip: []string{"POLICY070", "POLICY032", "POLICY080"}, want: slices.DeleteFunc(ruleIDs(all), func(id string) bool { return id == "POLICY080" })},
 		{name: "retired only ignored", only: []string{"POLICY084", "RENDER000"}, want: []string{"RENDER000"}},
 	}
 	for _, tt := range tests {

@@ -19,6 +19,7 @@ on:
       - '.github/workflows/render-diff.yml'
       - '.github/scripts/render-diff.sh'
       - 'tools/validator/**'
+      - 'mise.toml'
 
 permissions:
   contents: read
@@ -26,9 +27,6 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
-
-env:
-  GOTOOLCHAIN: local
 
 jobs:
   render:
@@ -54,14 +52,18 @@ jobs:
           files=$(for c in HEAD^1 HEAD; do git ls-tree --name-only "$c" -- fleet/ fleet/hubs/; done | grep '\.yaml$' || true)
           if [ -n "$files" ]; then echo "found=true" >> "$GITHUB_OUTPUT"; else echo "No fleet files, nothing to render." >> "$GITHUB_STEP_SUMMARY"; fi
 
-      # Go and Helm from mise.toml, the same versions as validate.yml.
+      # The same Helm and validator as ci.yml validate: the binary mise.toml pins in a copy, built
+      # from source upstream.
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         if: steps.fleet.outputs.found == 'true'
         with:
-          install_args: go helm
+          mise_env: ${{ hashFiles('mise.upstream.toml') && 'upstream' || '' }}
+          install_args: ${{ hashFiles('mise.upstream.toml') && 'go helm' || 'helm http:policystack-validator' }}
 
       - name: Build validator
-        if: steps.fleet.outputs.found == 'true'
+        if: steps.fleet.outputs.found == 'true' && hashFiles('mise.upstream.toml')
+        env:
+          GOTOOLCHAIN: local
         run: make -C tools/validator build
 
       - name: Render and diff

@@ -20,9 +20,9 @@ _exclude:
   - __pycache__
   - "*.py[co]"
   # Elements come per element, docs and examples stay upstream, and adopter-owned paths are never
-  # written. Upstream tests and their data are left out too: tools/validator's fixture passes and Go
-  # tests, and the tools/policystack tests, run in upstream.yml only. The launcher reads upgrades/
-  # from upstream.
+  # written. Upstream tests and their data are left out too: tools/validator's fixture passes, and
+  # the tools/policystack tests, run in upstream.yml only. The validator's Go source is upstream's:
+  # a copy runs the release binary mise.toml pins. The launcher reads upgrades/ from upstream.
   - |
     {% if not element %}
     /stack
@@ -32,6 +32,7 @@ _exclude:
     /CHANGELOG.md
     /CLAUDE.md
     /mise.upstream.toml
+    /.pre-commit-config.upstream.yaml
     /renovate.json
     /.release-please
     /.github/CODEOWNERS
@@ -49,11 +50,13 @@ _exclude:
     /tools/policystack/tests
     /tools/requirements-docs.txt
     /tools/test_doc_generator.py
-    /tools/validator/testdata/clusters
-    /tools/validator/testdata/inputs.yaml
-    /tools/validator/testdata/profiles
-    /tools/validator/**/*_test.go
-    /tools/validator/internal/chart/testdata
+    /tools/validator/testdata
+    /tools/validator/cmd
+    /tools/validator/internal
+    /tools/validator/go.mod
+    /tools/validator/go.sum
+    /tools/validator/.golangci.yml
+    /tools/validator/.gitignore
     /upgrades
     {% endif %}
 

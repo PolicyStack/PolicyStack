@@ -13,7 +13,7 @@
 
 ## The deletion chain
 
-Each step runs in a different controller ([Where Policies live](policies.md#where-policies-live) shows how to look at each copy):
+Each step runs in a different controller ([How a Policy reaches a cluster](acm.md#how-a-policy-reaches-a-cluster) shows how to look at each copy):
 
 1. **Argo CD** deletes the root Policy from `pstack`, or updates it when only a template was removed.
 2. **ACM on the hub** deletes or updates the replicated copy in the cluster's namespace. Argo CD never touches these copies ([Deletion](architecture.md#deletion)).

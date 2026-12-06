@@ -2,7 +2,7 @@ name: CI
 
 # ci is the one required check besides pr-title. No paths filter: a required check skipped by on.paths
 # never reports, so the PR waits on it forever. pr-title.yml stays separate, so a title edit re-runs
-# only that. Jobs that check upstream PolicyStack itself are in upstream.yml.
+# only that. Jobs that check upstream PolicyStack itself are in upstream.yml (docs/reference/ci.md#ci).
 on:
   pull_request:
   push:
@@ -17,9 +17,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  GOTOOLCHAIN: local
-
 jobs:
   lint:
     name: lint
@@ -32,10 +29,10 @@ jobs:
           # The secret scan reads the PR's commits.
           fetch-depth: 0
 
-      # The hooks' tools only, not Go or Helm. uv runs the README generator.
+      # The hooks' tools only. uv runs the README generator.
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          install_args: python uv prek aqua:rhysd/actionlint zizmor gitleaks shellcheck ruff
+          install_args: python uv prek gitleaks
 
       # Hooks in .pre-commit-config.yaml. A hook that rewrites a file fails and prints the diff.
       - run: prek run --all-files --show-diff-on-failure
@@ -49,10 +46,48 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: gitleaks git --log-opts="--diff-merges=first-parent $BASE..$HEAD" --redact --no-banner --verbose
 
+  # The validator (docs/develop/validation.md). Findings are annotated on the PR, fleet pins
+  # (POLICY052) and install/ (POLICY071) included. Recipes in tools/validator/Makefile.
   validate:
-    name: validate
-    # actionlint 1.7.12 rejects the self-repository form ($/...) zizmor asks for.
-    uses: ./.github/workflows/validate.yml # zizmor: ignore[self-repository]
+    name: validate (helm ${{ matrix.helm || 'floor' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # '' is the mise.toml Helm, the hub floor. 4.2.1 is advisory until Argo CD 3.5 ships in
+        # OpenShift GitOps or Helm 3 reaches end of life (2027-02-10), whichever comes first.
+        helm: ['', '4.2.1']
+    continue-on-error: ${{ matrix.helm != '' }}
+    env:
+      MISE_HELM_VERSION: ${{ matrix.helm }} # empty keeps mise.toml
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tags and origin/* branches for POLICY052
+          persist-credentials: false
+
+      # A copy runs the validator binary mise.toml pins. Upstream, the only place mise.upstream.toml
+      # exists, builds it from source with the Go that file pins.
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          mise_env: ${{ hashFiles('mise.upstream.toml') && 'upstream' || '' }}
+          install_args: ${{ hashFiles('mise.upstream.toml') && 'go helm' || 'helm http:policystack-validator' }}
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: hashFiles('mise.upstream.toml')
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('tools/validator/go.sum') }}
+          restore-keys: go-${{ runner.os }}-
+
+      - name: Validate
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }} # POLICY053: Argo CD reads fleet/ there
+        run: make -C tools/validator validate
 
   # The one required check. A failed, cancelled or skipped job above turns it red.
   ci:

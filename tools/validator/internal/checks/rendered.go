@@ -49,6 +49,11 @@ type policyTemplate struct {
 			PruneObjectBehavior string           `json:"pruneObjectBehavior"`
 			Raw                 string           `json:"object-templates-raw"`
 			ObjectTemplates     []objectTemplate `json:"object-templates"`
+			// An OperatorPolicy's, for POLICY030. Untyped: Helm renders startingCSV unquoted.
+			Versions     []any `json:"versions"`
+			Subscription struct {
+				StartingCSV any `json:"startingCSV"`
+			} `json:"subscription"`
 		} `json:"spec"`
 	} `json:"objectDefinition"`
 }
@@ -112,43 +117,39 @@ func informOnly(action string) bool { return strings.EqualFold(action, "informon
 
 // origin locates the values entry that renders the object kind/name for ctx.Cluster, in the last
 // cascade file defining it. It returns the entry's description, the file and the location of field,
-// else of the entry. Helm merges maps, so a later file setting field on the entry takes the finding.
-// A template no values file sets is located at its first converter. An object no entry renders is
-// described by kind and name with no file, which run.Run reports at the fleet file.
-func origin(ctx Context, kind, name, field string) (string, string, sourceloc.Loc) {
+// a path under the entry, else of the entry. Helm merges maps, so the last file setting field on the
+// entry takes the finding, before or after the one defining it last. A template no values file sets
+// is located at its first converter. An object no entry renders is described by kind and name with
+// no file, which run.Run reports at the fleet file.
+func origin(ctx Context, kind, name string, field ...string) (string, string, sourceloc.Loc) {
 	el := ctx.Element
 	type layer struct {
 		file string
 		doc  *yaml.Node
 	}
-	var later []layer // nearest-last order: the last cascade file first
+	var layers []layer // the last cascade file first
 	for _, f := range slices.Backward(ctx.Cluster.ValueFiles) {
-		data, err := os.ReadFile(f)
-		if err != nil {
-			continue
-		}
 		var doc yaml.Node
-		var comp chart.Component
-		if yaml.Unmarshal(data, &doc) != nil {
-			continue
+		if data, err := os.ReadFile(f); err == nil && yaml.Unmarshal(data, &doc) == nil {
+			layers = append(layers, layer{f, &doc})
 		}
-		if n := sourceloc.FindNode(&doc, "stack", el.StackKey); n == nil || n.Decode(&comp) != nil {
+	}
+	for _, l := range layers {
+		var comp chart.Component
+		if n := sourceloc.FindNode(l.doc, "stack", el.StackKey); n == nil || n.Decode(&comp) != nil {
 			continue
 		}
 		if where, path, _ := entry(&comp, el, ctx.Cluster.ReleaseName, kind, name); path != nil {
 			path = append([]string{"stack", el.StackKey}, path...)
-			for _, l := range later {
-				if loc := sourceloc.Find(l.doc, append(path, field)...); loc.Line != 0 {
-					return where, l.file, loc
+			if len(field) > 0 {
+				for _, s := range layers {
+					if loc := sourceloc.Find(s.doc, append(slices.Clip(path), field...)...); loc.Line != 0 {
+						return where, s.file, loc
+					}
 				}
 			}
-			loc := sourceloc.Find(&doc, append(path, field)...)
-			if loc.Line == 0 {
-				loc = sourceloc.Find(&doc, path...)
-			}
-			return where, f, loc
+			return where, l.file, sourceloc.Find(l.doc, path...)
 		}
-		later = append(later, layer{f, &doc})
 	}
 	if el.Values != nil && el.Values.Component != nil {
 		if where, _, files := entry(el.Values.Component, el, ctx.Cluster.ReleaseName, kind, name); len(files) > 0 {

@@ -1,6 +1,6 @@
 # Rolling out changes
 
-A fleet file edit, a pin move included, takes effect when it merges to the default branch. Everything else (`stack/`, `values.yaml`, `values/`) is read at the commit the file's `revision` names, so each cluster can run a different commit ([Default branch only](../concepts/overview.md#default-branch-only)). This page covers moving, previewing and removing changes on that basis.
+A fleet file edit, a pin move included, takes effect when it merges to the default branch. Everything else (`stack/`, `values.yaml`, `values/`) is read at the commit the file's `revision` names, so each cluster can run a different commit ([Default branch only](../concepts/overview.md#default-branch-only)). This page covers onboarding clusters in bulk, and moving, previewing and removing changes on that basis.
 
 ## Choosing a pin
 
@@ -10,7 +10,7 @@ A fleet file edit, a pin move included, takes effect when it merges to the defau
 | Tag, such as `v1.5.0` | Only when a fleet PR moves `revision` to a tag that has it | Production: each move is reviewed and gets its own [Render Diff](#reviewing-a-change) |
 | Commit SHA | Same as a tag | One-off pins, such as a [dry run](#dry-run) |
 
-A common setup: nonprod pins `main`, prod pins tags, and a fleet PR promotes prod one cluster or ring at a time ([Promote a ring in one PR](fleet-recipes.md#promote-a-ring-in-one-pr)).
+A common setup: nonprod pins `main`, prod pins tags, and a fleet PR promotes prod one cluster or ring at a time ([Promoting a ring](#promoting-a-ring)).
 
 !!! note "What a pin does not freeze"
     Operators left on `versions: []` upgrade whenever their channel ships a new CSV ([Operator versions](operators.md)). The fleet keys `version` and `channel` apply when the fleet file merges, whatever the pin ([OpenShift upgrades](upgrades.md)). `install/` is pinned by the hub file's `installRevision`, not `revision` ([Install chart](upgrading.md#install-chart)).
@@ -32,6 +32,33 @@ Argo CD follows a tag wherever it points, so moving or deleting one changes ever
 On a PR to the default branch, [Render Diff](../reference/ci.md#render-diff) renders every fleet cluster at its `revision` before and after the merge and comments what each cluster's Policies gain, lose or change. It is the only place a PR shows its effect on real clusters. It lists only clusters whose output changes: a change to `stack/` or `values/` doesn't appear for tag-pinned clusters until the PR that moves their pin.
 
 No comment means no fleet cluster changes only if the **Render diff** check ran and passed: a failed render job posts none either. When the job runs at all: [Render Diff](../reference/ci.md#render-diff).
+
+## Onboarding many clusters
+
+A batch of clusters joins in one fleet PR, one `fleet/<cluster>.yaml` each ([First cluster](../start/first-cluster.md) walks through one). Shared settings go in layers every file lists ([Layers](../concepts/values.md#layers)); a `values/clusters/<cluster>.yaml` only for a cluster that differs. The example onboards four imported single-node clusters, `edge-01` to `edge-04`, at `v1.4.0`. Their files differ only in the first line, which records the cluster's [ring](#promoting-a-ring): `# ring: canary` for `edge-01`, `# ring: ring-1` for the rest.
+
+```yaml
+# fleet/edge-01.yaml
+# ring: canary
+revision: v1.4.0 # (1)!
+valueFiles:
+  - environments/prod.yaml # (2)!
+  - topologies/single-node.yaml # (3)!
+```
+
+1.  The revision the ring already runs. Every listed layer must exist at that commit.
+2.  Turns elements on, and they enforce at once: read it first, or [dry run](#dry-run) the batch.
+3.  Turns nothing on ([`single-node.yaml`](https://github.com/PolicyStack/PolicyStack/blob/main/values/topologies/single-node.yaml)).
+
+Before you open the PR:
+
+- Name each file exactly after its ManagedCluster, at most 30 characters, ending in `.yaml`. A wrong name enrolls nothing and CI doesn't flag it ([File name](../reference/fleet.md#file-name)).
+- Each `values/clusters/<cluster>.yaml` must exist at the pinned revision: with a branch pin, in the same PR; with a tag pin, merged and tagged first ([Onboard the cluster](../start/first-cluster.md#onboard-the-cluster)).
+- A layer that configures an element your repository lacks fails POLICY035 (`stack.<key> names no element`). Add the element first, such as `mise run ps -- add image-registry` for `topologies/single-node.yaml` if `install` didn't copy it.
+
+Then run `mise run validate` and open the PR. CI checks each new file like any other ([What CI rejects](../reference/fleet.md#what-ci-rejects), [Validator rules](../reference/rules.md)). Render Diff adds one row per new cluster, `new at <revision>`, with totals only. Clusters with the same layers and no cluster file should show the same totals; one that differs points at its cluster file or a layer only it lists.
+
+The clusters get their Applications within about 6 minutes of the merge ([Default branch only](../concepts/overview.md#default-branch-only)). A file for a cluster that hasn't joined yet takes effect when it joins, so you can merge before the last import finishes. One file that fails to parse, lacks `revision` or pins a missing revision stops every cluster on the hub ([One bad fleet file stops the hub](../concepts/overview.md#one-bad-fleet-file-stops-the-hub)). CI fails all three, and blocks the merge once `ci` is a [required check](../reference/ci.md#required-checks).
 
 ## Promoting and rolling back
 
@@ -57,6 +84,47 @@ Roll back the way you rolled forward:
     - A Policy that exists only in the newer revision is deleted; what it created stays unless it prunes ([What happens on the managed cluster](../concepts/removal.md#what-happens-on-the-managed-cluster)).
     - OLM cannot downgrade an operator. Putting the old CSV back in `versions` leaves the Policy NonCompliant: `ClusterServiceVersion (<csv>) is not an approved version` ([Operator versions](operators.md)).
     - Rolling back past the commit that added an element deletes its Application and Policies.
+
+## Promoting a ring
+
+A ring is a group of clusters that move to a new revision together, such as `canary`, `ring-1` and `ring-2`. PolicyStack has no ring object or key (an unknown fleet key fails CI): a ring is the set of fleet files that pin the same revision. Record membership in a first-line comment (`# ring: ring-1`) that `grep` can select. If the ring's owners must approve its promotion, add a CODEOWNERS line per file (`/fleet/edge-02.yaml @acme/edge`), since CODEOWNERS can't read comments.
+
+Promote the canary first, in its own PR, and the next ring once the canary runs the new revision without problems. To move `ring-1` to `v1.5.0`:
+
+1.  Tag the commit and push the tag before you open the PR: CI resolves the pin from fetched tags ([Choosing a pin](#choosing-a-pin)).
+2.  On a branch, change `revision` in every file of the ring, and only there:
+
+    ```sh
+    git switch -c promote-ring-1-v1.5.0
+    grep -lx '# ring: ring-1' fleet/*.yaml \
+      | xargs sed -E -i 's/^revision:[[:space:]]*[^#[:space:]]+/revision: "v1.5.0"/' # (1)!
+    git diff --stat
+    #  fleet/edge-02.yaml | 2 +-
+    #  fleet/edge-03.yaml | 2 +-
+    #  fleet/edge-04.yaml | 2 +-
+    ```
+
+    1.  `grep -lx` lists files with that exact line. `sed` replaces only the value on the `revision:` line and quotes it, so a tag such as `1.10` stays a string ([Quote numbers and booleans](../reference/fleet.md#quote-numbers-and-booleans)). Add `fleet/hubs/*.yaml` if a hub is in the ring. On macOS, write `sed -E -i ''`.
+
+3.  Run `mise run validate`, commit, and open the PR.
+
+POLICY053 renders `v1.5.0` with each changed file and reports a render failure or safety rule at every file of the ring ([Validator rules](../reference/rules.md)):
+
+```text
+error POLICY053 [image-registry/edge-02] revision "v1.5.0" fails RENDER000 at stack/image-registry/values.yaml: Error: failed to parse values/topologies/single-node.yaml: ...
+    at fleet/edge-02.yaml
+```
+
+Other errors at the tag are warnings, so a rule newer than the tag never blocks a rollback to it.
+
+In Render Diff, clusters of one ring with the same layers should show the same `v1.4.0` → `v1.5.0` changes: a row that differs points at that cluster's own `values/clusters/` file, or a layer only it lists. A cluster missing from the table renders the same at both tags. `removes Policy` names each Policy the promotion deletes from the hub, renamed ones included; what it created on the cluster stays.
+
+To roll back, revert the promotion PR with the **Revert** button, or by hand on a new branch, and merge it through the same review and checks. It leaves on the cluster what [any rollback](#promoting-and-rolling-back) leaves.
+
+```sh
+git revert -m 1 <merge sha>   # merged with a merge commit
+git revert <sha>              # squash or rebase merge
+```
 
 ## Trying a branch on one cluster
 
@@ -130,6 +198,8 @@ global:
     3.  Fleet PR: pin `v1.5.0`. It lacks the key, so enforcement resumes.
 
     Keep the branch until step 3 merges: a commit no branch or tag reaches can stop being fetchable, which stops generation.
+
+To dry-run a batch of [new clusters](#onboarding-many-clusters), commit a layer that holds only the key, `values/dry-run.yaml`, and list it last in each new fleet file. Once their Policies have evaluated, a second fleet PR deletes the `- dry-run.yaml` line from each file and enforcement starts. A tag-pinned cluster reads the layer at its tag, so commit it once and tag that commit or a later one.
 
 !!! warning "Limits of a dry run"
     - It doesn't stop removal. A Policy the new revision drops or renames is deleted from the hub, and its copy on the cluster was last seen as `enforce`, so a template with `pruneObjectBehavior` deletes its objects ([What happens on the managed cluster](../concepts/removal.md#what-happens-on-the-managed-cluster)). Argo CD keeps pruning and self-healing as usual. Check the "removed" counts in Render Diff first.

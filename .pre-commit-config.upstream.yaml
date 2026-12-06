@@ -1,0 +1,38 @@
+# Upstream only: lints the framework's own workflows, scripts and Python, which adopters must not
+# edit. Run by upstream.yml lint and `mise run lint` (MISE_ENV=upstream) as
+# `prek run --all-files --config .pre-commit-config.upstream.yaml`. Tools come from
+# mise.upstream.toml (language: system). copier leaves this file out of a copy.
+exclude: ^(site|tools/validator/crds)/
+
+repos:
+  - repo: local
+    hooks:
+      - id: actionlint
+        name: actionlint
+        entry: actionlint
+        language: system
+        files: ^\.github/workflows/
+
+      - id: zizmor
+        name: zizmor
+        entry: zizmor --offline
+        language: system
+        files: ^\.github/workflows/
+
+      - id: shellcheck
+        name: shellcheck
+        entry: shellcheck
+        language: system
+        types: [shell]
+
+      - id: ruff-check
+        name: ruff check
+        entry: ruff check
+        language: system
+        types: [python]
+
+      - id: ruff-format
+        name: ruff format
+        entry: ruff format --check
+        language: system
+        types: [python]

@@ -22,12 +22,11 @@ from .repo import ANSWERS, Refused, git
 
 URL = "https://github.com/PolicyStack/PolicyStack.git"
 DOCS = "https://policystk.io"
-CLUSTER_FILE = re.compile(r"values/clusters/([^/]+)\.yaml")
 MAJOR = "major release: follow docs/guides/upgrading.md#majors"
-OPTIONAL = "named only by policies that ship disabled; POLICY011 fails once a cluster enables one"
-# hubName: a lowercase DNS label within the naming budget (docs/concepts/policies.md#naming-limits)
+OPTIONAL = "needed only by policies that ship off; add it before you turn one on"
+# hubName: a lowercase DNS label within the naming budget (docs/concepts/elements.md#naming-limits)
 HUB_NAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?")
-# values/clusters/<hub>.yaml, the hub's only hub-only layer, unless an example file took the path
+# values/clusters/<hub>.yaml, the hub's only hub-only layer
 HUB_VALUES = """\
 # Hub-only values for {hub}: the hub reads this file last, without its fleet file listing it.
 # Hand the hub's ACM and Argo CD to the acm and gitops elements here:
@@ -239,8 +238,9 @@ def install(a) -> None:
     fleet = f"fleet/hubs/{a.hub}.yaml" if a.hub else ""
     picked, files = set(a.elements), a.examples or []
     guard = f"values/clusters/{a.hub}.yaml" if a.hub else ""
-    guard = "" if guard in files else guard  # a picked example is theirs
     _unknown(picked, elements, "elements")
+    if cl := sorted(f for f in files if f.startswith("values/clusters/")):
+        raise Refused(f"{', '.join(cl)}: a cluster file applies only to the cluster it names")
     _unknown(files, examples, "example files")
     implied = {}  # "enabled by" wins over "configured by"; LOCKED are copied anyway
     for f in files:
@@ -257,14 +257,6 @@ def install(a) -> None:
         print(f"  hub fleet file: {fleet} (revision: main)")
     if guard:
         print(f"  hub values file: {guard} (gitops instance and link off)")
-    for f in files:  # a cluster file is read last, unlisted, by the cluster it names
-        if not (m := CLUSTER_FILE.fullmatch(f)):
-            continue
-        if m[1] == a.hub:
-            print(f"  note: the hub applies {f} at bootstrap, no PR")
-        else:
-            warns = "; POLICY052 warns until then" * bool(fleet)  # validate needs a fleet file
-            print(f"  note: {f} applies to {m[1]} once fleet/{m[1]}.yaml exists{warns}")
     _confirm()
     try:  # all or nothing: a failure or Ctrl-C removes what this run created
         dst.mkdir(parents=True, exist_ok=True)
@@ -512,7 +504,7 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--to", help="release; default: pick one, or the newest")
     i.add_argument("--pre", action="store_true", help="also list prereleases (vX.Y.Z-rc.N)")
     i.add_argument("--elements", type=_csv, help="comma-separated element names")
-    i.add_argument("--examples", type=_csv, help="comma-separated values/ files")
+    i.add_argument("--examples", type=_csv, help="comma-separated values/ files except clusters/")
     hub = "hubName, to write fleet/hubs/<hub>.yaml and values/clusters/<hub>.yaml"
     i.add_argument("--hub", help=f"{hub}; default: ask, or none")
     s = sub.add_parser("add", help="add elements at the framework's release")

@@ -1,9 +1,7 @@
 apiVersion: v2
 name: partitioning
 description: PerformanceProfile pinning platform workloads to reserved CPUs
-type: application
 version: 0.1.0
-appVersion: "1.16.0"
 annotations:
   policystk.io/stability: preview
 dependencies:

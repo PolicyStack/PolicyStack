@@ -24,7 +24,7 @@ Defaults are in [`lifecycle/values.yaml`](https://github.com/PolicyStack/PolicyS
 | `precheck` | `[]` | Hub objects that run checks before the first build, each with `apiVersion`, `kind`, `metadata.name` and the `status` it must reach; `cluster` waits until every one reports it. Renders nothing once the engine's root object exists. ACM templates inside entries resolve on the hub. Behaviour and examples: [Pre-install checks](../guides/lifecycle.md#pre-install-checks). |
 
 !!! warning "Keep the credential for the cluster's life"
-    The `credentials` step re-reads it on every evaluation and copies it into per-cluster Secrets. If it is deleted, `credentials` fails and every later step stops, so version bumps and NodePool changes no longer apply. Lifecycle never deletes it.
+    The `credentials` step re-reads it on every evaluation and copies it into per-cluster Secrets, so a rotated key reaches existing clusters without a merge. If it is deleted, `credentials` fails and every later step stops, so version bumps and NodePool changes no longer apply. Lifecycle never deletes it.
 
 === "hypershift"
 
@@ -81,12 +81,13 @@ Defaults are in [`lifecycle/values.yaml`](https://github.com/PolicyStack/PolicyS
 
 ## Generated objects
 
-What the `credentials` and `cluster` steps create. Anything not listed uses the operator's defaults; override it in `hostedCluster` or `hive.clusterDeployment` (`siteconfig` takes only the keys above). Root objects, and the ManagedCluster on `hive` and `siteconfig`, carry the [ownership marker](../concepts/lifecycle.md#ownership).
+What the `credentials` step (the Namespace and Secrets) and the `cluster` step (everything else) create. Anything not listed uses the operator's defaults; override it in `hostedCluster` or `hive.clusterDeployment` (`siteconfig` takes only the keys above). Root objects, and the ManagedCluster on `hive` and `siteconfig`, carry the [ownership marker](../concepts/lifecycle.md#ownership).
 
 === "hypershift"
 
     | Object | Content |
     |---|---|
+    | Namespace `<namespace>` | Holds everything below. |
     | Secrets `<cluster>-pull-secret`, `<cluster>-ssh-key` | Copied from the credential into `namespace`. |
     | Secret `<cluster>-etcd-encryption-key` | `Agent` and `None` only; HyperShift creates its own on `KubeVirt`. |
     | HostedCluster `<namespace>/<cluster>` | Release image, `pullSecret`, `sshKey`, platform, `services`, `channel` and `dns.baseDomain` when set. `Agent` adds `agentNamespace`. `Agent` and `None` add `secretEncryption` with the etcd key. The release image follows `version` at once without `channel`, with `channel` once HyperShift lists it in `availableUpdates`, and never downgrades; otherwise the live image stays ([Upgrades](../guides/lifecycle.md#upgrades)). |
@@ -128,11 +129,11 @@ The steps per engine, each named `<state>-<step>-<cluster>` and waiting for the 
 
 | Template | Mode | `hypershift` | `hive` | `siteconfig` |
 |---|---|---|---|---|
-| `guard` | InformOnly | NonCompliant, naming the object, while the [ownership check](../concepts/lifecycle.md#ownership) finds a foreign one | same | same |
-| `credentials` | enforce | Namespace `install.namespace`, `<cluster>-pull-secret`, `<cluster>-ssh-key`, etcd key on `Agent`/`None` | Namespace `<cluster>`, `-pull-secret`, `-creds`, `-install-config`, `-certs` on vSphere | Namespace `<cluster>`, `-pull-secret`, `-bmc`. Fails on an empty BMC `username` or `password`. |
+| `guard` | InformOnly | NonCompliant, naming the object, while the [ownership check](#ownership-check) finds a foreign one | same | same |
+| `credentials` | enforce | The Namespace and Secrets in [Generated objects](#generated-objects) | same | same. Fails on an empty BMC `username` or `password`. |
 | `manifests` | enforce | `install.manifests` | same | same |
 | `precheck` | enforce | Only with `install.precheck`, until the root object exists: creates its objects and waits for their `status` | same | same |
-| `cluster` | enforce | HostedCluster, NodePools; deletes each NodePool set `remove: true` | ClusterDeployment, ManagedCluster, KlusterletAddonConfig | ClusterImageSet, ClusterInstance, KlusterletAddonConfig |
+| `cluster` | enforce | Everything else in [Generated objects](#generated-objects); deletes each NodePool set `remove: true` | Everything else | same |
 | `ready` | InformOnly | The HostedCluster's desired version and newest Completed version both equal `version`, every NodePool reports `version`, and every NodePool set `remove: true` is gone | `spec.installed: true` | `Provisioned` True and every host joined (Agent stage `Done`) or removed. Names the pending host's BareMetalHost while it exists, otherwise the ClusterInstance. |
 
 `absent-lifecycle-<cluster>`:
@@ -147,6 +148,23 @@ The steps per engine, each named `<state>-<step>-<cluster>` and waiting for the 
 | `cleanup` | enforce `mustnothave` | Copied secrets, etcd key, `install.manifests`, `install.precheck` | Namespace `<cluster>`, `install.manifests`, `install.precheck` | Namespace `<cluster>`, ClusterImageSet, `install.manifests`, `install.precheck` |
 
 Create templates are `musthave`: only the listed fields are compared, so fields HyperShift or Hive fill in never cause a fight, and nothing is removed. The ClusterInstance alone is `mustonlyhave`, because `musthave` matches list items by name, which ClusterInstance nodes lack: a changed node would be appended as a duplicate and a node could never be dropped. Its `metadataComplianceType: musthave` keeps the labels and annotations SiteConfig adds.
+
+## Ownership check
+
+Objects checked for the [marker](../concepts/lifecycle.md#ownership), in order. Only the first that exists counts.
+
+| Engine | Checked | Carries no marker | Switching `engine` to it passes from |
+|---|---|---|---|
+| `hypershift` | HostedCluster `<install.namespace>/<cluster>` (no other namespace), ManagedCluster `<cluster>` | Copied Secrets | `hive`, `siteconfig` |
+| `hive` | ClusterDeployment `<cluster>/<cluster>`, ManagedCluster `<cluster>` | Namespace `<cluster>` | none |
+| `siteconfig` | ClusterInstance `<cluster>/<cluster>`, ManagedCluster `<cluster>`, ClusterDeployment `<cluster>/<cluster>` (SiteConfig would adopt it) | Namespace `<cluster>` | `hive` |
+
+- The `hypershift` ManagedCluster, which the hypershift-addon creates without the marker, never counts once the HostedCluster exists.
+- A marked ManagedCluster with no root object, as after a failed ClusterDeployment create, is owned.
+- An unmarked object of the same name created after a destroy, with no root object left, is deleted by `cleanup` while the fleet file still sets `state: absent` ([Destroy](../guides/lifecycle.md#destroy), step 3).
+- `manifests` skips the check: its objects are not tied to the cluster name, and it runs only after `credentials` has passed it.
+- A passing `engine` switch finds the old engine's marked ManagedCluster, and the hub builds a second cluster. Other switches are refused: the new root object or the ManagedCluster exists unmarked.
+- POLICY055 warns on a PR that changes `engine`, in the fleet file or a layer, or renames the root object: `install.namespace` on `hypershift`, or `metadata.name` or `metadata.namespace` under `install.hostedCluster` or `install.hive.clusterDeployment`.
 
 ## Immutable fields
 
@@ -190,7 +208,7 @@ Under a default-mode Global Hub, the steps run in the managed hub's namespace on
 | `hive`/`siteconfig` `present-credentials`: `because it is being terminated` | Namespace `<cluster>` from the last destroy still terminating | Wait until `oc get ns <cluster>` returns NotFound. |
 | `present-precheck`: `Waiting for install.precheck to pass: …` | A check is running or failed, or no controller (OpenShift Pipelines, Resource Operator) watches that namespace | Read the object's status. A failed run stays failed ([When a check fails](../guides/lifecycle.md#when-a-check-fails)). |
 | `present-cluster` API or webhook denial | A [fixed-at-create](#immutable-fields) key changed | Revert it. |
-| Two clusters with the same name after changing `engine` | Ownership check missed the switch | Destroy the new one; destroy before changing `engine` ([Changing `engine`](../concepts/lifecycle.md#ownership)). |
+| Two clusters with the same name | `engine` changed and the [ownership check](#ownership-check) passed; or, on `hypershift`, a HostedCluster of that name in another namespace, so the ManagedCluster names collide | Destroy the new one; destroy before changing `engine` ([Changing `engine`](../concepts/lifecycle.md#ownership)). Keep HostedCluster names unique on the hub. |
 | `hypershift` cluster built but no Day-2 Applications | `autoImportDisabled` in AddOnDeploymentConfig `hypershift-addon-deploy-config` | Remove it, or import by hand. |
 
 ??? failure "Hive: install failed"

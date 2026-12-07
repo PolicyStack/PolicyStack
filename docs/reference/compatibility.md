@@ -344,14 +344,14 @@ PolicyStack.
 
 | PolicyStack | OpenShift | ACM | OpenShift GitOps | Helm |
 |---|---|---|---|---|
-| 2.x | 4.20 or later | 2.16 or later | 1.18 or later (Argo CD 3.1) | 3.18.4, as bundled in GitOps 1.18, which also renders `install/` on the hub. Helm 4 is tested, advisory |
+| 2.x | 4.20 or later | 2.16 or later | 1.18 or later (Argo CD 3.1) | 3.18.4, as bundled in GitOps 1.18, which also renders `install/` on the hub |
 
 On the workstation that runs the [launcher](launcher.md#requirements): git 2.43 or later, make, and
 mise, which installs the Python (3.14), uv and validator binary that `mise.toml` pins. The validator
 is built for Linux and macOS on amd64 and arm64.
 
-CI runs no cluster. It renders with Helm 3.18.4, plus Helm 4.2.1 as an advisory leg, and validates
-the output against the ACM 2.16 CRDs. OpenShift and OpenShift GitOps are not tested. Later versions
+CI runs no cluster. It renders with Helm 3.18.4 and validates the output against the ACM 2.16 CRDs.
+Helm 4 is not tested. OpenShift and OpenShift GitOps are not tested. Later versions
 are expected to work, and a problem on one is fixed like any other bug.
 
 Supported means a bug that reproduces on the latest release, with the framework and the element

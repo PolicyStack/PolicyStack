@@ -21,7 +21,7 @@ pins. It exists because most PolicyStack mistakes are silent, or show up late on
 The validator never connects to a cluster. Upstream it renders **fixtures**, made-up fleet files
 ([Fixtures](#fixtures)); in your repository it renders your fleet files. For each element and fleet
 file it builds the values cascade the ApplicationSet builds ([Order](../concepts/values.md#order))
-and runs `helm template`. For a fleet file that sets `hub` it also renders `lifecycle/`, the chart a
+and runs `helm template`, with the Helm 3.18.4 the hub's Argo CD runs built into the validator. For a fleet file that sets `hub` it also renders `lifecycle/`, the chart a
 hub builds clusters with, as release `lifecycle-<cluster>` ([Cluster lifecycle](../concepts/lifecycle.md)).
 
 | Phase | Runs | Reads | Rules |
@@ -35,6 +35,14 @@ file itself (POLICY035, 038, 039, 054, 092) run on it, but nothing renders it. I
 Cluster rules show up on the pull request that first lists it. Upstream, the fixtures are the fleet
 files, so `tenants/payments.yaml`, `environments/hardened.yaml` and `clusters/aws-prod.yaml` are only
 key-checked.
+
+!!! note "Where the render can differ from the hub's"
+    The validator also embeds the ACM template engine, and Go links one version of each library, so
+    Helm's `int`, `int64` and `semverCompare` use newer libraries than the Helm 3.18.4 binary on the
+    hub. Two inputs give a different result: a decimal string, where `int64 "1.5"` is `1` in the
+    validator and `0` on the hub, and `!=` against a prerelease, where
+    `semverCompare "!=1.2.3" "1.2.4-beta"` is `false` in the validator and `true` on the hub. The
+    elements PolicyStack ships use neither.
 
 ## Running it
 

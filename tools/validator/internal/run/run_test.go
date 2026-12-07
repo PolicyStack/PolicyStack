@@ -289,7 +289,6 @@ func TestDependencyFailure(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			root := t.TempDir()
-			log := filepath.Join(root, "helm.log")
 			write := func(rel, body string, mode os.FileMode) {
 				p := filepath.Join(root, rel)
 				if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -300,10 +299,11 @@ func TestDependencyFailure(t *testing.T) {
 				}
 			}
 			// A helm whose dependency update fails for stack/a, as for a missing lib/policy-library.
-			write("helm", "#!/bin/sh\necho \"$*\" >> "+log+"\ncase \"$1 $4\" in dependency\\ */stack/a) echo 'Error: chart not found' >&2; exit 1;; esac\nexit 0\n", 0o755)
+			write("helm", "#!/bin/sh\ncase \"$1 $4\" in dependency\\ */stack/a) echo 'Error: chart not found' >&2; exit 1;; esac\nexit 0\n", 0o755)
 			write("stack/a/Chart.yaml", chartYAML, 0o644)
 			write("stack/a/values.yaml", "stack:\n  a:\n    enabled: true\n", 0o644)
 			write("stack/b/Chart.yaml", "apiVersion: v2\nname: b\nversion: 0.1.0\n", 0o644)
+			write("stack/b/templates/cm.yaml", "kind: ConfigMap\nmetadata:\n  name: b\n", 0o644)
 			write("stack/b/values.yaml", "stack:\n  b:\n    enabled: true\n", 0o644)
 			write("values.yaml", "policyNamespace: policies\n", 0o644)
 			write("fleet/c.yaml", "revision: main\n", 0o644)
@@ -340,15 +340,8 @@ func TestDependencyFailure(t *testing.T) {
 			if !slices.Equal(got, tt.want) {
 				t.Errorf("findings %q, want %q", got, tt.want)
 			}
-			calls, err := os.ReadFile(log)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !strings.Contains(string(calls), "template b-c "+filepath.Join(root, "stack/b")) {
-				t.Errorf("b not rendered:\n%s", calls)
-			}
-			if got := strings.Contains(string(calls), "template a-c "); got != tt.rendered {
-				t.Errorf("a rendered = %v, want %v:\n%s", got, tt.rendered, calls)
+			if b, _ := os.ReadFile(filepath.Join(root, "rd/c/b.yaml")); !strings.Contains(string(b), "name: b") {
+				t.Errorf("b not rendered: %q", b)
 			}
 		})
 	}
@@ -453,7 +446,6 @@ func TestPolicy051Wiring(t *testing.T) {
 // Diff can load a revision pinned before 4.0. Its schema fails the render, which RENDER000 reports.
 func TestV3Chart(t *testing.T) {
 	root := t.TempDir()
-	log := filepath.Join(root, "helm.log")
 	write := func(rel, body string, mode os.FileMode) {
 		p := filepath.Join(root, rel)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -463,10 +455,10 @@ func TestV3Chart(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("helm", "#!/bin/sh\necho \"$*\" >> "+log+"\nexit 0\n", 0o755)
 	for _, name := range []string{"old", "new"} {
 		write("stack/"+name+"/Chart.yaml", "apiVersion: v2\nname: "+name+"\nversion: 0.1.0\n", 0o644)
 		write("stack/"+name+"/converters/flat.yaml", "kind: ConfigMap\n", 0o644)
+		write("stack/"+name+"/templates/cm.yaml", "kind: ConfigMap\nmetadata:\n  name: "+name+"\n", 0o644)
 	}
 	write("stack/old/values.yaml", `stack:
   old:
@@ -490,7 +482,8 @@ func TestV3Chart(t *testing.T) {
 		LifecycleDir: filepath.Join(root, "lifecycle"),
 		ValuesDir:    filepath.Join(root, "values"),
 		FixturesDir:  filepath.Join(root, "fleet"),
-		HelmBin:      filepath.Join(root, "helm"),
+		HelmBin:      "true",
+		RenderDir:    filepath.Join(root, "rd"),
 		Only:         []string{"RENDER000"},
 		Logger:       slog.New(slog.DiscardHandler),
 	})
@@ -500,12 +493,8 @@ func TestV3Chart(t *testing.T) {
 	if len(res.Findings) != 0 {
 		t.Errorf("findings %+v", res.Findings)
 	}
-	calls, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(calls), "template old-c "+filepath.Join(root, "stack/old")) {
-		t.Errorf("old not rendered:\n%s", calls)
+	if old, _ := os.ReadFile(filepath.Join(root, "rd/c/old.yaml")); !strings.Contains(string(old), "name: old") {
+		t.Errorf("old not rendered: %q", old)
 	}
 }
 
@@ -568,29 +557,30 @@ func TestLoadCRDs(t *testing.T) {
 	}
 }
 
-// TestGeneratedValues checks that --all-on, then --enable, rank below ExtraValues, that the selector
-// the ApplicationSet injects ranks above them, and that the generated files are removed after the run.
+// TestGeneratedValues checks what --all-on and --enable set, that they rank above the cascade and
+// below ExtraValues, that the selector the ApplicationSet injects ranks above them, and that the
+// generated files are removed after the run. The cascade turns the element and policy p off; the
+// chart prints both, and the selector, which extra.yaml also sets.
 func TestGeneratedValues(t *testing.T) {
-	const (
-		allOnProfile = "stack:\n    a:\n        enabled: true\n        policies:\n            p:\n                enabled: true\n"
-		enabled      = "stack:\n    a:\n        enabled: true\n"
-		selector     = "selector:\n  matchExpressions:\n    name: {key: name, operator: In, values: [\"c\"]}\n"
-	)
+	const pOff, aOff = "    policies:\n      p:\n        enabled: false\n", "    enabled: false\n"
 	tests := []struct {
-		name   string
-		allOn  bool
-		enable []string
-		want   []string // the generated files' content, lowest first
+		name       string
+		allOn      bool
+		enable     []string
+		extra      string // extra.yaml lines under stack.a
+		enabled, p string // the rendered enabled values of the element and policy p
 	}{
-		{name: "neither"},
-		{name: "all-on", allOn: true, want: []string{allOnProfile}},
-		{name: "enable", enable: []string{"a"}, want: []string{enabled}},
-		{name: "both", allOn: true, enable: []string{"a"}, want: []string{allOnProfile, enabled}},
+		{name: "neither", enabled: "false", p: "false"},
+		{name: "all-on", allOn: true, enabled: "true", p: "true"},
+		{name: "all-on below extra", allOn: true, extra: pOff, enabled: "true", p: "false"},
+		{name: "enable", enable: []string{"a"}, enabled: "true", p: "false"},
+		{name: "enable below extra", enable: []string{"a"}, extra: aOff, enabled: "false", p: "false"},
+		{name: "both", allOn: true, enable: []string{"a"}, enabled: "true", p: "true"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			root := t.TempDir()
-			log := filepath.Join(root, "helm.log")
+			root, tmp := t.TempDir(), t.TempDir()
+			t.Setenv("TMPDIR", tmp)
 			write := func(rel, body string, mode os.FileMode) {
 				p := filepath.Join(root, rel)
 				if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -600,13 +590,12 @@ func TestGeneratedValues(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			// Logs each template call's -f files, then the content of each file outside root.
-			write("helm", "#!/bin/sh\n[ \"$1\" = template ] || exit 0\nshift 3\nfiles=\nwhile [ $# -gt 0 ]; do [ \"$1\" = -f ] && files=\"$files $2\"; shift; done\n"+
-				"echo \"$files\" >> "+log+"\nset -- $files\nfor f; do case $f in "+root+"/*) ;; *) cat \"$f\" >> "+log+";; esac; done\n", 0o755)
 			write("stack/a/Chart.yaml", "apiVersion: v2\nname: a\nversion: 0.1.0\n", 0o644)
 			write("stack/a/values.yaml", "stack:\n  a:\n    enabled: false\n    policies:\n      p:\n        enabled: false\n", 0o644)
+			write("stack/a/templates/cm.yaml", "kind: ConfigMap\nmetadata:\n  name: a\ndata:\n"+
+				"  enabled: {{ .Values.stack.a.enabled | quote }}\n  p: {{ .Values.stack.a.policies.p.enabled | quote }}\n  selector: {{ .Values.selector | toJson | quote }}\n", 0o644)
 			write("values.yaml", "policyNamespace: policies\n", 0o644)
-			write("extra.yaml", "stack: {}\n", 0o644)
+			write("extra.yaml", "stack:\n  a:\n"+cmp.Or(tt.extra, "    x: 1\n")+"selector: extra\n", 0o644)
 			write("fleet/c.yaml", "revision: main\n", 0o644)
 			_, err := Run(t.Context(), Options{
 				RepoRoot:     root,
@@ -614,34 +603,28 @@ func TestGeneratedValues(t *testing.T) {
 				LifecycleDir: filepath.Join(root, "lifecycle"),
 				ValuesDir:    filepath.Join(root, "values"),
 				FixturesDir:  filepath.Join(root, "fleet"),
-				HelmBin:      filepath.Join(root, "helm"),
+				HelmBin:      "true",
 				ExtraValues:  []string{filepath.Join(root, "extra.yaml")},
 				AllOn:        tt.allOn,
 				Enable:       tt.enable,
+				RenderDir:    filepath.Join(root, "rd"),
 				Only:         []string{"RENDER000"},
 				Logger:       slog.New(slog.DiscardHandler),
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			calls, err := os.ReadFile(log)
+			got, err := os.ReadFile(filepath.Join(root, "rd/c/a.yaml"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			line, contents, _ := strings.Cut(string(calls), "\n")
-			files := strings.Fields(line)
-			n := len(tt.want)
-			want := []string{filepath.Join(root, "stack/a/values.yaml"), filepath.Join(root, "values.yaml")}
-			if len(files) != n+4 || !slices.Equal(files[:2], want) || files[n+2] != filepath.Join(root, "extra.yaml") {
-				t.Fatalf("value files %q: want the cascade, %d generated, extra.yaml, the selector", files, n)
+			want := "---\n# Source: a/templates/cm.yaml\nkind: ConfigMap\nmetadata:\n  name: a\ndata:\n  enabled: \"" + tt.enabled + "\"\n  p: \"" + tt.p +
+				"\"\n  selector: \"{\\\"matchExpressions\\\":{\\\"name\\\":{\\\"key\\\":\\\"name\\\",\\\"operator\\\":\\\"In\\\",\\\"values\\\":[\\\"c\\\"]}}}\"\n"
+			if string(got) != want {
+				t.Errorf("render:\n%s\nwant:\n%s", got, want)
 			}
-			if got, want := contents, strings.Join(tt.want, "")+selector; got != want {
-				t.Errorf("generated files:\n%s\nwant:\n%s", got, want)
-			}
-			for _, f := range append(files[2:n+2], files[n+3]) {
-				if _, err := os.Stat(f); !os.IsNotExist(err) {
-					t.Errorf("%s not removed: %v", f, err)
-				}
+			if left, _ := os.ReadDir(tmp); len(left) > 0 {
+				t.Errorf("generated files not removed: %v", left)
 			}
 		})
 	}
@@ -667,15 +650,16 @@ func TestGeneratedValues(t *testing.T) {
 	}
 }
 
-// policy011Helm stands in for helm template: it renders Policy p for release a-c when a values file
-// turns something on, depending on hub-a-c when a values file names hub and on ready-odf-c otherwise.
-const policy011Helm = `#!/bin/sh
-[ "$1" = template ] || exit 0
-values=$(for f; do [ -f "$f" ] && cat "$f"; done)
-echo "$values" | grep -q 'enabled: true' || exit 0
-dep=ready-odf-c
-echo "$values" | grep -q 'name: hub' && dep=hub-a-c
-printf 'kind: Policy\nmetadata:\n  name: p-a-c\nspec:\n  dependencies:\n    - {kind: Policy, name: %s}\n' "$dep"
+// policy011Template renders Policy p for release a-c when element a is enabled, depending on hub-a-c
+// when p's first dependency is hub and on ready-odf-c otherwise.
+const policy011Template = `{{- if .Values.stack.a.enabled }}
+kind: Policy
+metadata:
+  name: p-a-c
+spec:
+  dependencies:
+    - {kind: Policy, name: {{ if eq (first .Values.stack.a.policies.p.dependencies).name "hub" }}hub-a-c{{ else }}ready-odf-c{{ end }}}
+{{- end }}
 `
 
 // TestPolicy011Wiring runs the check through Run: a missing element: target is reported only when a
@@ -701,8 +685,8 @@ func TestPolicy011Wiring(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			write("helm", policy011Helm, 0o755)
 			write("stack/a/Chart.yaml", "apiVersion: v2\nname: a\nversion: 0.1.0\n", 0o644)
+			write("stack/a/templates/policy.yaml", policy011Template, 0o644)
 			write("stack/a/values.yaml", "stack:\n  a:\n    enabled: false\n    policies:\n      p:\n        dependencies:\n          - name: ready\n            element: odf\n", 0o644)
 			write("values.yaml", "policyNamespace: policies\n", 0o644)
 			write("fleet/c.yaml", "revision: main\n", 0o644)
@@ -715,7 +699,7 @@ func TestPolicy011Wiring(t *testing.T) {
 				LifecycleDir: filepath.Join(root, "lifecycle"),
 				ValuesDir:    filepath.Join(root, "values"),
 				FixturesDir:  filepath.Join(root, "fleet"),
-				HelmBin:      filepath.Join(root, "helm"),
+				HelmBin:      "true",
 				AllOn:        tc.allOn,
 				Only:         []string{"POLICY011"},
 				Logger:       slog.New(slog.DiscardHandler),
@@ -730,8 +714,8 @@ func TestPolicy011Wiring(t *testing.T) {
 	}
 }
 
-// runPolicy011 writes files (path to body, helm as the stand-in helm) to a new repository and runs
-// POLICY011 on it with element, empty for every element.
+// runPolicy011 writes files (path to body) to a new repository and runs POLICY011 on it with
+// element, empty for every element.
 func runPolicy011(t *testing.T, files map[string]string, element string) (Result, string) {
 	t.Helper()
 	root := t.TempDir()
@@ -750,7 +734,7 @@ func runPolicy011(t *testing.T, files map[string]string, element string) (Result
 		LifecycleDir: filepath.Join(root, "lifecycle"),
 		ValuesDir:    filepath.Join(root, "values"),
 		FixturesDir:  filepath.Join(root, "fleet"),
-		HelmBin:      filepath.Join(root, "helm"),
+		HelmBin:      "true",
 		Element:      element,
 		Only:         []string{"POLICY011"},
 		Logger:       slog.New(slog.DiscardHandler),
@@ -771,26 +755,32 @@ var policy011Repo = map[string]string{
 
 // TestPolicy011UnrenderedWiring: a rendered dependency on a policy that no render of the fleet file
 // holds is a warning at the policy's entry, skipped with --element, which renders one element only.
-// The stand-in helm renders p-a-c depending on q-a-c, and q-a-c when a values file says q-on.
+// The chart renders p-a-c depending on q-a-c, and q-a-c when a values file sets qOn.
 func TestPolicy011UnrenderedWiring(t *testing.T) {
-	const helm = `#!/bin/sh
-[ "$1" = template ] || exit 0
-values=$(for f; do [ -f "$f" ] && cat "$f"; done)
-printf 'kind: Policy\nmetadata:\n  name: p-a-c\nspec:\n  dependencies:\n    - {kind: Policy, name: q-a-c}\n'
-echo "$values" | grep -q 'q-on' && printf -- '---\nkind: Policy\nmetadata:\n  name: q-a-c\n'
-exit 0
+	const tpl = `kind: Policy
+metadata:
+  name: p-a-c
+spec:
+  dependencies:
+    - {kind: Policy, name: q-a-c}
+{{- if .Values.qOn }}
+---
+kind: Policy
+metadata:
+  name: q-a-c
+{{- end }}
 `
 	for _, tc := range []struct {
 		name, clusterFile, element string
 		want                       bool
 	}{
 		{name: "q off", want: true},
-		{name: "q on", clusterFile: "# q-on\n"},
+		{name: "q on", clusterFile: "qOn: true\n"},
 		{name: "one element", element: "a"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			files := maps.Clone(policy011Repo)
-			files["helm"] = helm
+			files["stack/a/templates/policy.yaml"] = tpl
 			if tc.clusterFile != "" {
 				files["values/clusters/c.yaml"] = tc.clusterFile
 			}
@@ -814,21 +804,27 @@ exit 0
 }
 
 // TestPolicy011HubAndSpokeOfOneName: fleet/hubs/c.yaml and fleet/c.yaml are separate renders, so q
-// rendered for the spoke does not satisfy the hub's p. The stand-in helm renders p-a-c depending on
-// q-a-c for the hub's values file, and q-a-c for the spoke's.
+// rendered for the spoke does not satisfy the hub's p. The chart renders p-a-c depending on q-a-c
+// for the hub's values file, and q-a-c for the spoke's.
 func TestPolicy011HubAndSpokeOfOneName(t *testing.T) {
 	files := maps.Clone(policy011Repo)
-	files["helm"] = `#!/bin/sh
-[ "$1" = template ] || exit 0
-values=$(for f; do [ -f "$f" ] && cat "$f"; done)
-echo "$values" | grep -q '# hub' && printf 'kind: Policy\nmetadata:\n  name: p-a-c\nspec:\n  dependencies:\n    - {kind: Policy, name: q-a-c}\n'
-echo "$values" | grep -q '# spoke' && printf 'kind: Policy\nmetadata:\n  name: q-a-c\n'
-exit 0
+	files["stack/a/templates/policy.yaml"] = `{{- if eq .Values.role "hub" }}
+kind: Policy
+metadata:
+  name: p-a-c
+spec:
+  dependencies:
+    - {kind: Policy, name: q-a-c}
+{{- else if eq .Values.role "spoke" }}
+kind: Policy
+metadata:
+  name: q-a-c
+{{- end }}
 `
 	files["fleet/c.yaml"] = "revision: main\nvalueFiles: [spoke.yaml]\n"
 	files["fleet/hubs/c.yaml"] = "revision: main\nvalueFiles: [hub.yaml]\n"
-	files["values/spoke.yaml"] = "# spoke\n"
-	files["values/hub.yaml"] = "# hub\n"
+	files["values/spoke.yaml"] = "role: spoke\n"
+	files["values/hub.yaml"] = "role: hub\n"
 	res, root := runPolicy011(t, files, "")
 	if len(res.Findings) != 1 || res.Findings[0].Severity != checks.SevWarning || !strings.Contains(res.Findings[0].Message, `"q-a-c"`) {
 		t.Fatalf("findings %+v, want the hub's warning on q-a-c (%s)", res.Findings, root)
@@ -839,14 +835,11 @@ exit 0
 // from stack/ is reported once the render holds it, like a policy's dependency.
 func TestPolicy011ExtraDependencyWiring(t *testing.T) {
 	files := map[string]string{
-		"helm": `#!/bin/sh
-[ "$1" = template ] || exit 0
-printf 'kind: Policy\nmetadata:\n  name: p-a-c\nspec:\n  policy-templates:\n    - extraDependencies:\n        - {kind: Policy, name: ready-odf-c}\n'
-`,
-		"stack/a/Chart.yaml":  "apiVersion: v2\nname: a\nversion: 0.1.0\n",
-		"stack/a/values.yaml": "stack:\n  a:\n    enabled: true\n    policies:\n      p:\n        templates:\n          t:\n            extraDependencies:\n              - {kind: Policy, name: ready, element: odf}\n",
-		"values.yaml":         "policyNamespace: policies\n",
-		"fleet/c.yaml":        "revision: main\n",
+		"stack/a/templates/policy.yaml": "kind: Policy\nmetadata:\n  name: p-a-c\nspec:\n  policy-templates:\n    - extraDependencies:\n        - {kind: Policy, name: ready-odf-c}\n",
+		"stack/a/Chart.yaml":            "apiVersion: v2\nname: a\nversion: 0.1.0\n",
+		"stack/a/values.yaml":           "stack:\n  a:\n    enabled: true\n    policies:\n      p:\n        templates:\n          t:\n            extraDependencies:\n              - {kind: Policy, name: ready, element: odf}\n",
+		"values.yaml":                   "policyNamespace: policies\n",
+		"fleet/c.yaml":                  "revision: main\n",
 	}
 	res, _ := runPolicy011(t, files, "")
 	if len(res.Findings) != 1 || res.Findings[0].Severity != checks.SevError || !strings.Contains(res.Findings[0].Message, `names element "odf"`) {

@@ -49,18 +49,10 @@ jobs:
   # The validator (docs/develop/validation.md). Findings are annotated on the PR, fleet pins
   # (POLICY052) and install/ (POLICY071) included. Recipes in tools/validator/Makefile.
   validate:
-    name: validate (helm ${{ matrix.helm || 'floor' }})
+    name: validate
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        # '' is the mise.toml Helm, the hub floor. 4.2.1 is advisory until Argo CD 3.5 ships in
-        # OpenShift GitOps or Helm 3 reaches end of life (2027-02-10), whichever comes first.
-        helm: ['', '4.2.1']
-    continue-on-error: ${{ matrix.helm != '' }}
     env:
-      MISE_HELM_VERSION: ${{ matrix.helm }} # empty keeps mise.toml
       GOTOOLCHAIN: local
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

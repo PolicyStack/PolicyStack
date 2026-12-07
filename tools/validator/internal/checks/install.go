@@ -71,7 +71,7 @@ func (c *InstallCheck) Run(ctx Context) []Finding {
 	}
 	required := []string{"hubName=" + hub, "gitRepo=" + ciRepo}
 
-	if msg, err := c.Runner.Lint(bg, dir, "--set-string", required[0], "--set-string", required[1]); err != nil {
+	if msg, err := c.Runner.Lint(dir, required); err != nil {
 		report(dir, "helm lint failed: "+truncate(msg, 800))
 	}
 	for _, kv := range required {

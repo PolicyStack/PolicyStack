@@ -61,13 +61,6 @@ validate:
     # BASE_BRANCH is the MR's target, which GitHub passes as GITHUB_BASE_REF (POLICY052).
     - mise exec -- make -C tools/validator validate BASE_BRANCH="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}"
 
-# Advisory, as in ci.yml validate: the next GitOps Helm. Keep the version equal to ci.yml's.
-validate (helm 4.2.1):
-  extends: validate
-  variables:
-    MISE_HELM_VERSION: "4.2.1"
-  allow_failure: true
-
 # Every commit in the MR, rules in .gitleaks.toml. A merge is diffed against its first parent, so
 # what a conflict resolution adds is scanned. SOURCE_BRANCH_SHA is the MR's head in a merged
 # results pipeline (Premium), where CI_COMMIT_SHA is GitLab's merge.

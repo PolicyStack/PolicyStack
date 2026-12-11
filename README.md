@@ -7,7 +7,7 @@ Create your own repository from a release with the launcher (needs git 2.43 or l
 
 ```sh
 mise x uv@0.13 -- uvx --python 3.14 \
-  --from 'git+https://github.com/PolicyStack/PolicyStack.git@v2.1.0#subdirectory=tools/policystack' \
+  --from 'git+https://github.com/PolicyStack/PolicyStack.git@v2.1.1#subdirectory=tools/policystack' \
   policystack install ~/my-fleet
 ```
 

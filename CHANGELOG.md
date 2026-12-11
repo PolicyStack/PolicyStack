@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.1](https://github.com/PolicyStack/PolicyStack/compare/v2.1.0...v2.1.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** update k8s to v0.37.3 ([#138](https://github.com/PolicyStack/PolicyStack/issues/138)) ([ca5fe59](https://github.com/PolicyStack/PolicyStack/commit/ca5fe59fb93aa3dc673528eae15f945dc1362d9f))
+
 ## [2.1.0](https://github.com/PolicyStack/PolicyStack/compare/v2.0.1...v2.1.0) (2026-12-06)
 
 

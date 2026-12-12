@@ -1,1 +1,1 @@
-{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["local>PolicyStack/.github:renovate-config"]}
+{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["local>PolicyStack/.github:renovate-config"],"packageRules":[{"description":"The validator renders with the Helm Argo CD at the supported floor bundles; it moves only with the floor","matchManagers":["gomod"],"matchPackageNames":["helm.sh/helm/v3"],"enabled":false}]}

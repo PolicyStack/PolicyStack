@@ -86,8 +86,8 @@ uv run --with-requirements tools/doc-generator.py python -m unittest tools/test_
 | Target | Runs |
 | ------ | ---- |
 | `fixtures` | Run first by `validate` wherever `tools/validator/testdata/clusters` exists. Pass 1: the fixture clusters plus `tools/sample-element`, with POLICY071. Pass 2: `--all-on` with `testdata/inputs.yaml`, then each `testdata/profiles` file ([Profiles](develop/validation.md#profiles)) |
-| `test` | `go test -race ./...`. Tests that need Helm skip without it, or fail when `CI` is set. A rule missing from the README table fails |
-| `lint` | golangci-lint (gofmt and goimports included; `make fmt` fixes them), `go mod tidy -diff`, govulncheck (fetches the Go vulnerability database, so it needs network) |
+| `test` | `go test ./...`, then `go test -race` on the packages that run `run.Run`, the only code that starts goroutines, without `TestProfileCoverage`. Tests that need Helm 3.18.4 on `PATH` skip without it, or fail when `CI` is set. A rule missing from the README table fails |
+| `lint` | golangci-lint (gofmt and goimports included; `make fmt` fixes them), `go mod tidy -diff`, govulncheck (fetches the Go vulnerability database, so it needs network; `VULN_ALLOW` in the Makefile lists the IDs it lets pass, with why) |
 | `ci` | `lint`, `validate`, `test` |
 | `crds` | Refetches `tools/validator/crds/` from the SHAs pinned in `tools/validator/Makefile` |
 

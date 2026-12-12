@@ -59,7 +59,7 @@ Label and `openshift-gitops` Secret rights also change what a cluster runs ([Lab
 | Job | Runs |
 | --- | ---- |
 | `lint` | `prek run --all-files --show-diff-on-failure`: the [hooks](#hooks), with only their tools installed from `mise.toml`. On a PR, then the [secret scan](#secret-scan) of the PR's commits |
-| `validate` | The [validator](#policy-validate), once per Helm version |
+| `validate` | The [validator](#policy-validate) |
 | `ci` | The required check over `lint` and `validate` |
 
 Tool versions, the validator's included, come from `mise.toml`.
@@ -127,8 +127,10 @@ The `validate` job runs the [validator](../develop/validation.md): `make -C tool
 every pass ([What `validate` runs](../develop/validation.md#what-validate-runs)). Findings are
 annotated on the PR at the file and line to fix, a failing element
 [test case](../develop/elements.md#tests) at its entry in `tests.yaml`. Errors fail the job, warnings
-only annotate. mise downloads Helm and the `policystack-validator` binary from the release
-`mise.toml` pins; beyond that the job needs no network: the
+only annotate. The validator renders with Helm 3.18.4 built in, what OpenShift GitOps 1.18, the
+oldest PolicyStack supports, bundles: a pass means the hub renders it too. mise downloads Helm,
+which the validator runs only for `helm dependency update`, and the `policystack-validator` binary
+from the release `mise.toml` pins; beyond that the job needs no network: the
 [CRDs](../develop/validation.md#crd-schemas) are committed. Upstream, which has the validator's
 source, builds it with Go instead.
 
@@ -140,13 +142,6 @@ In your repository the `fleet/` pass adds three checks, each defined in
 | POLICY052 | A fleet file's `revision` or a hub file's `installRevision` doesn't resolve, lacks what the file uses, or is on a framework release its hub can't render. The pass renders the PR's tree, not each pin, so what a pinned cluster gets is in [Render Diff](#render-diff) |
 | POLICY053 | A changed fleet file pins a commit that fails to render or fails a safety rule |
 | POLICY071 | `install/`, which every hub syncs, is broken. Checked once `fleet/` has a file |
-
-The job runs twice, as two checks:
-
-| Check | Helm | Fails `ci` |
-|---|---|---|
-| `validate (helm floor)` | 3.18.4 from `mise.toml`, what OpenShift GitOps 1.18, the oldest PolicyStack supports, bundles: a pass means the hub renders it too | Yes |
-| `validate (helm 4.2.1)` | 4.2.1, the next GitOps Helm | No (`continue-on-error`) until Argo CD 3.5 ships in OpenShift GitOps or Helm 3 reaches end of life on 2027-02-10, whichever comes first |
 
 ## PR Title
 
@@ -232,8 +227,7 @@ GitLab caches the tools in `.mise/` per job, keyed on `mise.toml`.
 
 | Job | Pipelines | Same as | Fails the pipeline |
 | --- | --------- | ------- | ------------------ |
-| `validate` | Every MR, every push to the default branch, **Build > Pipelines > New pipeline** | [`validate (helm floor)`](#policy-validate), Helm 3.18.4 | Yes |
-| `validate (helm 4.2.1)` | The same | `validate (helm 4.2.1)`, the advisory check | No (`allow_failure`) |
+| `validate` | Every MR, every push to the default branch, **Build > Pipelines > New pipeline** | [`validate`](#policy-validate) | Yes |
 | `gitleaks` | Every MR | The [secret scan](#secret-scan) of every commit in the MR | Yes |
 | `render-diff` | MRs into the default branch that change the paths in [Render Diff](#render-diff) but `tools/validator/`, `.gitlab-ci.yml` included | [Render Diff](#render-diff), as an MR note | No (`allow_failure`) |
 

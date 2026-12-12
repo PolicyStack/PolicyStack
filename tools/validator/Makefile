@@ -49,14 +49,24 @@ CRD_URLS := \
 build:
 	$(if $(UPSTREAM),go build -trimpath -o $(BINARY) $(PKG))
 
+# Every test, then the race detector on the packages that call run.Run, the only code that starts
+# goroutines. Elsewhere it finds nothing and slows Helm's template engine sevenfold.
+# TestProfileCoverage renders the whole repository through the same goroutines the other run tests
+# start, so it is left out of the second pass.
 test:
-	go test -race ./...
+	go test ./...
+	go test -race -skip TestProfileCoverage ./cmd/... ./internal/imageset ./internal/run
 
 # golangci-lint also reports gofmt and goimports drift (.golangci.yml); make fmt fixes it.
+# govulncheck fails on any called vulnerability but VULN_ALLOW: Helm 3.18.4's, fixed in 3.18.5, whose
+# new schema validator renders differently from the 3.18.4 Argo CD runs. Both are denial of service by
+# a hostile chart, which the helm binary also had. Drop them when the Helm pin moves.
+VULN_ALLOW := GO-2025-3887 GO-2025-3888
 lint:
 	golangci-lint run
 	go mod tidy -diff
-	go tool govulncheck ./...
+	@ids=$$(go tool govulncheck -format json ./... | jq -r 'select(.finding.trace[0].function != null) | .finding.osv' | sort -u | grep -vxF $(VULN_ALLOW:%=-e %)); \
+	if [ -n "$$ids" ]; then go tool govulncheck ./...; echo "not allowed: $$ids"; exit 1; fi
 
 fmt:
 	golangci-lint fmt

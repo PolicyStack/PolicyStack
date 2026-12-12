@@ -107,7 +107,7 @@ every PR and `main` push; copier leaves it out of copies.
 | --- | ---- |
 | `lint` | The hooks in `.pre-commit-config.upstream.yaml`: actionlint and zizmor on `.github/workflows/`, shellcheck, `ruff check` and `ruff format --check`. copier leaves the file out, so they lint only the framework's own files |
 | `library` | `ct lint --config lib/ct.yaml` (fails a `lib/policy-library` change without a `version` bump; runs `helm lint --strict`), then `untt --strict` on `lib/tests`, failing on an uncommitted snapshot |
-| `validator` | `make -C tools/validator lint test`, the [Stable](#stable) gate's tests (`.github/scripts/stable-gate-test.sh`), then `make crds`, failing when `crds/` differs from the pins |
+| `validator` | Three parallel legs: `lint` (`make -C tools/validator lint`, then `make crds`, failing when `crds/` differs from the pins), `test` (`make test`) and `stable-gate` (the [Stable](#stable) gate's tests, `.github/scripts/stable-gate-test.sh`) |
 | `launcher` | `uv lock --check`, then `pytest tools/policystack/tests`: unit tests, checks of this checkout's `stack/` and `values/`, and install, add and update end to end through copier against a synthetic upstream |
 | `docs` | The doc generator tests, then `zensical build --strict` |
 | `upstream` | The required check over the five above |
@@ -193,7 +193,7 @@ adopters get the pins with framework updates.
 
 | Pinned in | What |
 | --------- | ---- |
-| `mise.toml` | The CLI tools adopters get, and Python. Not the Helm floor: it moves only with the supported OpenShift GitOps floor. Not the validator: release-please moves it ([Validator binaries](#validator-binaries)) |
+| `mise.toml` | The CLI tools adopters get, and Python, held below 3.15 while copier supports 3.14 at most (`renovate.json`). Not the Helm floor: it moves only with the supported OpenShift GitOps floor. Not the validator: release-please moves it ([Validator binaries](#validator-binaries)) |
 | `mise.upstream.toml` | Go, golangci-lint, helm-unittest and the framework's linters |
 | `tools/validator/go.mod` | Go libraries and `govulncheck` |
 | `tools/requirements*.txt` | PyYAML, Zensical. The mike fork is bumped by hand |
@@ -201,6 +201,12 @@ adopters get the pins with framework updates.
 | `.github/workflows/` | Actions, by commit SHA |
 | `.gitlab-ci.yml` | The mise image, by tag and digest. The yq version is bumped by hand |
 | `tools/validator/Makefile` | The CRD source SHAs ([Validator targets](#validator-targets)) |
+
+Updates wait seven days after release and open weekly, except security fixes. `renovate.json` turns
+on Renovate's OSV alerts, which read the same Go vulnerability database govulncheck does, so a
+vulnerable Go module or Python package gets a `[SECURITY]` PR the same day, `// indirect` Go modules
+included. OSV doesn't cover the Go toolchain in `mise.upstream.toml`, so Go patch releases, which
+carry the standard library's fixes, skip the wait and the schedule instead.
 
 ## Releases
 

@@ -107,7 +107,7 @@ every PR and `main` push; copier leaves it out of copies.
 | --- | ---- |
 | `lint` | The hooks in `.pre-commit-config.upstream.yaml`: actionlint and zizmor on `.github/workflows/`, shellcheck, `ruff check` and `ruff format --check`. copier leaves the file out, so they lint only the framework's own files |
 | `library` | `ct lint --config lib/ct.yaml` (fails a `lib/policy-library` change without a `version` bump; runs `helm lint --strict`), then `untt --strict` on `lib/tests`, failing on an uncommitted snapshot |
-| `validator` | `make -C tools/validator lint test`, the [Stable](#stable) gate's tests (`.github/scripts/stable-gate-test.sh`), then `make crds`, failing when `crds/` differs from the pins |
+| `validator` | Three parallel legs: `lint` (`make -C tools/validator lint`, then `make crds`, failing when `crds/` differs from the pins), `test` (`make test`) and `stable-gate` (the [Stable](#stable) gate's tests, `.github/scripts/stable-gate-test.sh`) |
 | `launcher` | `uv lock --check`, then `pytest tools/policystack/tests`: unit tests, checks of this checkout's `stack/` and `values/`, and install, add and update end to end through copier against a synthetic upstream |
 | `docs` | The doc generator tests, then `zensical build --strict` |
 | `upstream` | The required check over the five above |

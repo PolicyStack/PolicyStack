@@ -5,8 +5,8 @@
 # with the floor, so upstream's Renovate leaves it alone.
 helm = "3.18.4"
 # Runs tools/policystack, tools/doc-generator.py and the docs build: copier 9.19.1 supports Python
-# 3.14 at most.
-python = "3.15.2"
+# 3.14 at most, so upstream's Renovate keeps it on 3.14 (renovate.json).
+python = "3.14.11"
 # Runs tools/policystack (mise run ps), whose uv.lock pins copier, and tools/doc-generator.py. uv_build
 # in tools/policystack/pyproject.toml tracks this pin, and the launcher's first-run command
 # (docs/start/install.md, README.md) names its minor and Python's.

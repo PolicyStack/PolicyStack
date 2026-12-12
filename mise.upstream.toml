@@ -2,7 +2,7 @@
 # mise.toml when MISE_ENV=upstream. copier leaves this file out of a copy.
 [tools]
 # Builds tools/validator, whose Go libraries live in its go.mod.
-go = "1.27.4"
+go = "1.27.5"
 # helm-unittest as a standalone binary, so no Helm plugin install is needed: `untt <chart>`.
 "github:helm-unittest/helm-unittest" = { version = "1.3.0", rename_exe = "untt" }
 golangci-lint = "2.15.0"

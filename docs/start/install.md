@@ -71,7 +71,7 @@ Argo CD reads only your repository; upstream ships no fleet files and no live co
 
 ```sh
 mise x uv@0.13 -- uvx --python 3.14 \
-  --from 'git+https://github.com/PolicyStack/PolicyStack.git@v2.1.0#subdirectory=tools/policystack' \
+  --from 'git+https://github.com/PolicyStack/PolicyStack.git@v2.1.1#subdirectory=tools/policystack' \
   policystack install ~/<repo> # (1)!
 ```
 
@@ -93,7 +93,7 @@ It prints what it will create, asks `Proceed?`, and makes one commit:
 <!-- x-release-please-start-version -->
 
 ```text
-PolicyStack v2.1.0 into /home/me/fleet
+PolicyStack v2.1.1 into /home/me/fleet
   framework: install/, lifecycle/, lib/, tools/, CI, mise.toml
   elements: acm, gitops, odf, storage-nodes, upgrade
     + storage-nodes needed by odf

@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.1.1](https://github.com/PolicyStack/PolicyStack/compare/v2.1.0...v2.1.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **deps:** keep Python on 3.14 for copier ([#144](https://github.com/PolicyStack/PolicyStack/issues/144)) ([619e49b](https://github.com/PolicyStack/PolicyStack/commit/619e49b5b8906eaaa4dab77c12353f86d8a7ca3f))
+* **deps:** update k8s to v0.37.3 ([#138](https://github.com/PolicyStack/PolicyStack/issues/138)) ([ca5fe59](https://github.com/PolicyStack/PolicyStack/commit/ca5fe59fb93aa3dc673528eae15f945dc1362d9f))
+
+
+### Performance Improvements
+
+* **validator:** Swapped the subprocess helm for SDK ([#143](https://github.com/PolicyStack/PolicyStack/issues/143)) ([8f61c8a](https://github.com/PolicyStack/PolicyStack/commit/8f61c8a2545a31713d10e22ada213c29cb171921))
+
 ## [2.1.0](https://github.com/PolicyStack/PolicyStack/compare/v2.0.1...v2.1.0) (2026-12-06)
 
 

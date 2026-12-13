@@ -1,0 +1,2788 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://policystk.io/2.0/elements/node-remediation/">
+      
+      
+      
+      
+        <link rel="prev" href="../nfd/">
+      
+      
+        <link rel="next" href="../nvidia-gpu/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.3">
+    
+    
+      
+        <title>Node Remediation - PolicyStack</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.e2cf241e.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="PolicyStack" class="md-header__button md-logo" aria-label="PolicyStack" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            PolicyStack
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Node Remediation
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="teal"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="teal"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="teal"  aria-label="Switch to system preference"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/PolicyStack/PolicyStack" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    PolicyStack/PolicyStack
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../start/install/" class="md-tabs__link">
+          
+  
+  Get started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/overview/" class="md-tabs__link">
+          
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guides/rollout/" class="md-tabs__link">
+          
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../acs/" class="md-tabs__link">
+          
+  
+  Elements
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../develop/elements/" class="md-tabs__link">
+          
+  
+  Develop
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/fleet/" class="md-tabs__link">
+          
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../contributing/" class="md-tabs__link">
+        
+  
+  Contributing
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="PolicyStack" class="md-nav__button md-logo" aria-label="PolicyStack" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>
+
+    </a>
+    PolicyStack
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/PolicyStack/PolicyStack" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    PolicyStack/PolicyStack
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Get started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Get started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/first-cluster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  First cluster
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Concepts
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Concepts
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How PolicyStack works
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ApplicationSets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/acm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ACM policies in brief
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/elements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How an element is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/values/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Values cascade
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Placement and naming
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Cluster lifecycle
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/removal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Removal and pruning
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guides
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guides
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/rollout/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rolling out changes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/fleet-recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fleet recipes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/operators/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Operator versions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building clusters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/upgrades/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenShift upgrades
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/disconnected/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Disconnected clusters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/global-hub/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Global Hub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/upgrading/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upgrading PolicyStack
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elements
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elements
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../acs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ACS
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-hardening/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API Hardening
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compliance
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../eso/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  External Secrets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../file-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  File Integrity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../global-hub/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Global Hub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../kueue/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Kueue
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lws/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Leader Worker Set
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../logging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Logging
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../nfd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Node Feature Discovery
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Node Remediation
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Node Remediation
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#how-it-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How it works
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#before-you-turn-it-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Before you turn it on
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Before you turn it on">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#moving-from-machine-health" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Moving from machine-health
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#turn-it-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Turn it on
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fencing-through-the-bmc" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Fencing through the BMC
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-creates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What it creates
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ready" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ready
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#turning-a-check-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Turning a check off
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pausing-remediation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pausing remediation
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#failure-cases" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Failure cases
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#version" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Version
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#disconnected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Disconnected
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#turning-it-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Turning it off
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        References
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../nvidia-gpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  NVIDIA GPU
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../oauth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OAuth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rhoai/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenShift AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../virtualization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenShift Virtualization
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Develop
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Develop
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../develop/elements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Writing an element
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../develop/validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Validation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/fleet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fleet files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install chart
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/sizing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hub sizing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Lifecycle keys
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/launcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Launcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Validator rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/ci/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CI workflows
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+    <a href="https://github.com/PolicyStack/PolicyStack/edit/main/docs/elements/node-remediation.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-file-pen" viewBox="0 0 24 24"><path d="M12.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v9.34"/><path d="M14 2v5a1 1 0 0 0 1 1h5M10.378 12.622a1 1 0 0 1 3 3.003L8.36 20.637a2 2 0 0 1-.854.506l-2.867.837a.5.5 0 0 1-.62-.62l.836-2.869a2 2 0 0 1 .506-.853z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="node-remediation">Node Remediation<a class="headerlink" href="#node-remediation" title="Permanent link">&para;</a></h1>
+<p>The <a href="https://github.com/PolicyStack/PolicyStack/tree/main/stack/node-remediation"><code>node-remediation</code></a> element recovers workloads from a node that stops responding. It installs Red Hat's Workload Availability operators and configures them from Git: Node Health Check detects the dead node, and Self Node Remediation or Fence Agents Remediation fences it, so its pods and virtual machines can start on another node.</p>
+<h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
+<p>When a node stops responding, its <code>Ready</code> condition becomes <code>Unknown</code> after about 50 seconds without contact (<code>False</code> comes from a kubelet that still reports but is unhealthy). After five minutes Kubernetes marks the node's pods for deletion, but with no kubelet to confirm, they stay <code>Terminating</code> on it. A Deployment starts replacements; StatefulSet pods and VMs, whatever their storage, never restart elsewhere, and ReadWriteOnce volumes stay attached to the dead node. Nothing can tell a powered-off node from one that lost its network but is still writing to its disks, so starting those workloads elsewhere straight away could corrupt data.</p>
+<p>Remediation closes that gap in three steps:</p>
+<ol>
+<li><strong>Detect.</strong> A <code>NodeHealthCheck</code> (NHC) watches the nodes its selector matches. A node whose <code>Ready</code> condition has been <code>False</code> or <code>Unknown</code> for <code>unhealthyDuration</code> is unhealthy. NHC acts only while at least <code>minHealthy</code> of the selected nodes are healthy, so a network split that takes out half the cluster doesn't reboot the other half.</li>
+<li><strong>Fence.</strong> NHC creates a remediation object from a template. The remediator behind that template makes sure the node is really down: it reboots or powers it off. This is fencing, and it's what makes step 3 safe.</li>
+<li><strong>Recover.</strong> The remediator deletes the node's pods, and with <code>OutOfServiceTaint</code> releases its volume attachments too. Controllers recreate the pods elsewhere. VMs with <code>runStrategy: Always</code> or <code>RerunOnFailure</code> restart on another node; <code>Manual</code> and <code>Halted</code> VMs stay down.</li>
+</ol>
+<p>When the node comes back healthy, NHC deletes the remediation object and the node rejoins.</p>
+<p>Two remediators are available:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Self Node Remediation (<code>SelfNode</code>)</th>
+<th>Fence Agents Remediation (<code>FenceAgents</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How it fences</td>
+<td>A DaemonSet on every node. A node that loses the API server and its peers reboots itself through a watchdog</td>
+<td>A controller on a healthy node power-cycles the bad node through its BMC (Redfish, IPMI) or a hypervisor or cloud API</td>
+</tr>
+<tr>
+<td>Needs</td>
+<td>Nothing extra. A hardware watchdog is used when present, otherwise the <code>softdog</code> kernel module</td>
+<td>A management endpoint for every node, reachable from the other nodes, and its credentials</td>
+</tr>
+<tr>
+<td>Speed</td>
+<td>Waits until it is safe to assume the node rebooted, a minimum the operator calculates from its timeouts and the cluster size</td>
+<td>Faster. Red Hat: "Fence Agents Remediation uses supported fencing agents to reset failed nodes faster than the Self Node Remediation Operator. This improves overall virtual machine high availability."</td>
+</tr>
+<tr>
+<td>When it fails</td>
+<td>A hung node whose watchdog doesn't fire</td>
+<td>An unreachable BMC or wrong credentials</td>
+</tr>
+</tbody>
+</table>
+<p>The element ships Self Node Remediation on both checks, because it works without per-site data. For VM hosts with BMCs, list both remediators. NHC tries them in order, giving each <code>escalationTimeout</code> to bring the node back before starting the next: <code>[FenceAgents, SelfNode]</code> fences through the BMC and falls back to self-reboot if the BMC doesn't answer.</p>
+<div class="admonition info">
+<p class="admonition-title">Support</p>
+<p>Workload Availability operators are a rolling stream, updated separately from OpenShift. This page follows Workload Availability 26.2. Red Hat lists Node Health Check with Self Node Remediation or Fence Agents Remediation as one of the high-availability options for OpenShift Virtualization, available on both installer-provisioned and other clusters. Another, MachineHealthChecks, is what the machine-health element configures; this element excludes it.</p>
+</div>
+<h2 id="before-you-turn-it-on">Before you turn it on<a class="headerlink" href="#before-you-turn-it-on" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Need</th>
+<th>Without it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stack.machineHealth.enabled</code> not <code>true</code> on the cluster, and no MachineHealthCheck it left behind. machine-health is off by default; a cluster or platform layer turns it on</td>
+<td>The render fails while it is on: NHC disables itself while any MachineHealthCheck other than the unmodified installer default exists. Switch as <a href="#moving-from-machine-health">Moving from machine-health</a> describes</td>
+</tr>
+<tr>
+<td>A platform where NHC runs: not ROSA, not IBM Z (s390x)</td>
+<td>ROSA ships its own MachineHealthChecks, so NHC stays disabled. NHC isn't available on s390x</td>
+</tr>
+<tr>
+<td>More than one node in each checked role</td>
+<td>A single-node cluster has nowhere to restart workloads. With fewer than three control-plane nodes, <code>minHealthy: 51%</code> blocks control-plane remediation when one fails</td>
+</tr>
+<tr>
+<td>For <code>FenceAgents</code>: a BMC per node, reachable from the cluster nodes, and a hub Secret with its credentials</td>
+<td><code>config-fence-agents</code> stays NonCompliant and the checks are never created (<a href="#failure-cases">Failure cases</a>)</td>
+</tr>
+<tr>
+<td>VMs with <code>runStrategy: Always</code> or <code>RerunOnFailure</code></td>
+<td>Their node is fenced, but the VM doesn't restart anywhere</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition warning">
+<p class="admonition-title">Hosted control planes</p>
+<p>Red Hat's documentation doesn't cover these operators on hosted control plane clusters. The <code>controlPlane</code> check selects no nodes there, because the control plane runs on the management cluster. The upstream operator accepts the topology; treat it as untested.</p>
+</div>
+<h3 id="moving-from-machine-health">Moving from machine-health<a class="headerlink" href="#moving-from-machine-health" title="Permanent link">&para;</a></h3>
+<p>Turning machine-health off deletes its Policies but leaves the MachineHealthChecks it created, and NHC stays disabled while they exist. Remove them first, in two commits:</p>
+<ol>
+<li>Keep machine-health on and set <code>stack.machineHealth.config.worker.enabled: false</code> and <code>config.infra.enabled: false</code>. Its <code>config</code> Policy deletes the checks it created for those roles. If storage checks were on, delete them by hand: <code>oc delete machinehealthcheck -n openshift-machine-api &lt;machineset&gt;</code>.</li>
+<li>Once <code>oc get machinehealthcheck -n openshift-machine-api</code> shows only the installer's default (or nothing), set <code>stack.machineHealth.enabled: false</code> and <code>stack.nodeRemediation.enabled: true</code>.</li>
+</ol>
+<h2 id="turn-it-on">Turn it on<a class="headerlink" href="#turn-it-on" title="Permanent link">&para;</a></h2>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># values/clusters/virt-west-1.yaml</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">stack</span><span class="p">:</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">nodeRemediation</span><span class="p">:</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span></code></pre></div>
+<p>That installs Node Health Check and Self Node Remediation and creates two checks:</p>
+<table>
+<thead>
+<tr>
+<th>NodeHealthCheck</th>
+<th>Selects</th>
+<th>Remediation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nhc-workers</code></td>
+<td>Nodes with the <code>worker</code> role and without the <code>control-plane</code> role</td>
+<td>Self Node Remediation</td>
+</tr>
+<tr>
+<td><code>nhc-control-plane</code></td>
+<td>Nodes with the <code>control-plane</code> role</td>
+<td>Self Node Remediation</td>
+</tr>
+</tbody>
+</table>
+<p>Red Hat says not to select control-plane and worker nodes in one check, so there's one per role. On a compact cluster, where the three nodes carry both roles, only <code>nhc-control-plane</code> selects them. NHC remediates at most one control-plane node at a time, and pauses worker remediation while the cluster upgrades.</p>
+<table>
+<thead>
+<tr>
+<th>Key under <code>stack.nodeRemediation.config</code></th>
+<th>Default</th>
+<th>Allowed</th>
+<th>Sets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>checks.&lt;role&gt;.enabled</code></td>
+<td><code>true</code></td>
+<td><code>true</code>, <code>false</code></td>
+<td><code>false</code> deletes the check (<a href="#turning-a-check-off">Turning a check off</a>). <code>&lt;role&gt;</code> is <code>workers</code> or <code>controlPlane</code></td>
+</tr>
+<tr>
+<td><code>checks.&lt;role&gt;.minHealthy</code></td>
+<td><code>51%</code></td>
+<td>A count, or <code>0%</code> to <code>100%</code></td>
+<td><code>spec.minHealthy</code>: remediate only while this many selected nodes are healthy</td>
+</tr>
+<tr>
+<td><code>checks.&lt;role&gt;.unhealthyDuration</code></td>
+<td><code>300s</code></td>
+<td>Whole seconds, minutes or hours: <code>90s</code>, <code>5m</code>, <code>1h30m</code></td>
+<td>How long <code>Ready</code> may be <code>False</code> or <code>Unknown</code> before NHC acts</td>
+</tr>
+<tr>
+<td><code>checks.&lt;role&gt;.remediation</code></td>
+<td><code>[SelfNode]</code></td>
+<td><code>SelfNode</code>, <code>FenceAgents</code>, or both in the order to try</td>
+<td><code>spec.remediationTemplate</code> for one, <code>spec.escalatingRemediations</code> for two</td>
+</tr>
+<tr>
+<td><code>checks.&lt;role&gt;.escalationTimeout</code></td>
+<td><code>300s</code></td>
+<td>A duration of at least <code>60s</code></td>
+<td>How long each remediation gets before the next starts. Read only with two remediations</td>
+</tr>
+<tr>
+<td><code>fenceAgents.agent</code></td>
+<td><code>fence_redfish</code></td>
+<td>A <code>fence_</code> agent <a href="https://docs.redhat.com/en/documentation/workload_availability_for_red_hat_openshift/26.2/html/remediation_fencing_and_maintenance/fence-agents-remediation-operator-remediate-nodes">Red Hat supports</a></td>
+<td>The agent the operator runs</td>
+</tr>
+<tr>
+<td><code>fenceAgents.remediationStrategy</code></td>
+<td><code>OutOfServiceTaint</code></td>
+<td><code>OutOfServiceTaint</code>, <code>ResourceDeletion</code></td>
+<td><code>OutOfServiceTaint</code> also releases the node's volume attachments, so RWO-backed VMs restart without waiting</td>
+</tr>
+<tr>
+<td><code>fenceAgents.parameters</code></td>
+<td><code>{}</code></td>
+<td>Agent flag to value</td>
+<td>Flags for every node, such as <code>--ip</code> or <code>--action</code></td>
+</tr>
+<tr>
+<td><code>fenceAgents.nodes</code></td>
+<td><code>{}</code></td>
+<td>Node name to <code>{parameters, credentials}</code></td>
+<td>Flags and a credentials Secret for one node</td>
+</tr>
+<tr>
+<td><code>fenceAgents.credentials</code></td>
+<td><code>''</code></td>
+<td>A Secret name</td>
+<td>Hub Secret holding the credential flags for every node</td>
+</tr>
+<tr>
+<td><code>fenceAgents.retryCount</code>, <code>retryInterval</code>, <code>timeout</code></td>
+<td><code>5</code>, <code>5s</code>, <code>60s</code></td>
+<td>A whole number of at least 1, durations</td>
+<td>Tries per remediation, the wait between them, and the limit on each run</td>
+</tr>
+</tbody>
+</table>
+<p><code>fenceAgents</code> is read only while an enabled check lists <code>FenceAgents</code>. Set every key in <code>stack.nodeRemediation.config</code>, not per template. An unknown key directly under <code>config</code> renders but fails CI with POLICY035. Anything else fails the render, including:</p>
+<ul>
+<li>a flag containing <code>password</code> or <code>passwd</code> in any <code>parameters</code> map. Credentials go in the hub Secret;</li>
+<li><code>--action</code> other than <code>reboot</code> or <code>'off'</code>. Red Hat supports <code>off</code> only on cloud platforms, and a node powered off stays off until someone starts it;</li>
+<li><code>FenceAgents</code> with neither <code>fenceAgents.credentials</code> nor <code>fenceAgents.nodes.&lt;node&gt;.credentials</code> on every entry;</li>
+<li><code>FenceAgents</code> with no <code>fenceAgents.nodes.&lt;node&gt;.parameters</code> at all (<a href="#fencing-through-the-bmc">Fencing through the BMC</a>);</li>
+<li>a duration with fractions or units below a second.</li>
+</ul>
+<div class="admonition note">
+<p class="admonition-title">Durations are stored as Go prints them</p>
+<p><code>300s</code> renders as <code>5m0s</code> and <code>60s</code> as <code>1m0s</code>, the form the operators write back. Both mean the same, and writing it this way keeps the templates from fighting the operators.</p>
+</div>
+<h2 id="fencing-through-the-bmc">Fencing through the BMC<a class="headerlink" href="#fencing-through-the-bmc" title="Permanent link">&para;</a></h2>
+<p>A worked example: six bare-metal nodes with Redfish BMCs on <code>10.0.0.11</code> to <code>10.0.0.16</code>, one account for all of them. Workers try the BMC first and fall back to self-reboot; the control plane does the same.</p>
+<p>Create the credentials on the hub first, in the policy namespace <code>pstack</code>. Each key is an agent flag:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>oc<span class="w"> </span>-n<span class="w"> </span>pstack<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>bmc-fencing<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>--from-literal<span class="o">=</span>--username<span class="o">=</span>fence-admin<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>--from-literal<span class="o">=</span>--password<span class="o">=</span><span class="s1">'&lt;password&gt;'</span>
+</span></code></pre></div>
+<p>Then the layer:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">stack</span><span class="p">:</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">nodeRemediation</span><span class="p">:</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">      </span><span class="nt">checks</span><span class="p">:</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">        </span><span class="nt">workers</span><span class="p">:</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">          </span><span class="nt">remediation</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">FenceAgents</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">SelfNode</span><span class="p p-Indicator">]</span><span class="w"> </span><span class="c1"># (1)!</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">        </span><span class="nt">controlPlane</span><span class="p">:</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">          </span><span class="nt">remediation</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">FenceAgents</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">SelfNode</span><span class="p p-Indicator">]</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">      </span><span class="nt">fenceAgents</span><span class="p">:</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">        </span><span class="nt">agent</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">fence_redfish</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">        </span><span class="nt">credentials</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bmc-fencing</span><span class="w"> </span><span class="c1"># (2)!</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">        </span><span class="nt">parameters</span><span class="p">:</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">          </span><span class="nt">--ssl</span><span class="p">:</span><span class="w"> </span><span class="s">''</span><span class="w"> </span><span class="c1"># (3)!</span>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">          </span><span class="nt">--systems-uri</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/redfish/v1/Systems/1</span>
+</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">        </span><span class="nt">nodes</span><span class="p">:</span><span class="w"> </span><span class="c1"># (4)!</span>
+</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">          </span><span class="nt">master-0</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">parameters</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">--ip</span><span class="p">:</span><span class="w"> </span><span class="nv">10.0.0.11</span><span class="p p-Indicator">}}</span>
+</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">          </span><span class="nt">master-1</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">parameters</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">--ip</span><span class="p">:</span><span class="w"> </span><span class="nv">10.0.0.12</span><span class="p p-Indicator">}}</span>
+</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">          </span><span class="nt">master-2</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">parameters</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">--ip</span><span class="p">:</span><span class="w"> </span><span class="nv">10.0.0.13</span><span class="p p-Indicator">}}</span>
+</span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="w">          </span><span class="nt">worker-0</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">parameters</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">--ip</span><span class="p">:</span><span class="w"> </span><span class="nv">10.0.0.14</span><span class="p p-Indicator">}}</span>
+</span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="w">          </span><span class="nt">worker-1</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">parameters</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">--ip</span><span class="p">:</span><span class="w"> </span><span class="nv">10.0.0.15</span><span class="p p-Indicator">}}</span>
+</span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="w">          </span><span class="nt">worker-2</span><span class="p">:</span>
+</span><span id="__span-2-23"><a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="w">            </span><span class="nt">parameters</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">--ip</span><span class="p">:</span><span class="w"> </span><span class="nv">10.0.0.16</span><span class="p p-Indicator">}</span>
+</span><span id="__span-2-24"><a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="w">            </span><span class="nt">credentials</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bmc-fencing-worker-2</span><span class="w"> </span><span class="c1"># (5)!</span>
+</span></code></pre></div>
+<ol>
+<li>Fence Agents Remediation first. If the node isn't back within <code>escalationTimeout</code> (5 minutes), Self Node Remediation takes over.</li>
+<li>Copied to Secret <code>node-remediation-fence-agents</code> in <code>openshift-workload-availability</code>.</li>
+<li>A flag without a value takes <code>''</code>. Values are passed as strings: quote anything YAML would read as a number or boolean, <code>'off'</code> included.</li>
+<li>Keyed by the node name <code>oc get nodes</code> shows. At least one entry needs <code>parameters</code>, or the render fails: each node needs a flag that points the agent at its own BMC, such as <code>--ip</code> or <code>--ipport</code>. With shared flags alone, every remediation would fence the same address. A node missing here gets only the shared flags, so it can't be fenced.</li>
+<li>Overrides the shared credentials for this node. Copied as <code>node-remediation-fence-agents-worker-2</code>.</li>
+</ol>
+<p>That renders this template on the cluster, next to the copied Secrets:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">fence-agents-remediation.medik8s.io/v1alpha1</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">FenceAgentsRemediationTemplate</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">node-remediation-fence-agents</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openshift-workload-availability</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">  </span><span class="nt">template</span><span class="p">:</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">      </span><span class="nt">agent</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">fence_redfish</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">      </span><span class="nt">remediationStrategy</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">OutOfServiceTaint</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">      </span><span class="nt">retrycount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">      </span><span class="nt">retryinterval</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5s</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">      </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1m0s</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">      </span><span class="nt">sharedparameters</span><span class="p">:</span>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w">        </span><span class="nt">--ssl</span><span class="p">:</span><span class="w"> </span><span class="s">""</span>
+</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">        </span><span class="nt">--systems-uri</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/redfish/v1/Systems/1</span>
+</span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w">      </span><span class="nt">nodeparameters</span><span class="p">:</span><span class="w"> </span><span class="c1"># turned around: keyed by flag, then node</span>
+</span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="w">        </span><span class="nt">--ip</span><span class="p">:</span>
+</span><span id="__span-3-19"><a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="w">          </span><span class="nt">master-0</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10.0.0.11</span>
+</span><span id="__span-3-20"><a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="w">          </span><span class="c1"># ... one entry per node</span>
+</span><span id="__span-3-21"><a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="w">          </span><span class="nt">worker-2</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10.0.0.16</span>
+</span><span id="__span-3-22"><a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a><span class="w">      </span><span class="nt">sharedSecretName</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">node-remediation-fence-agents</span>
+</span><span id="__span-3-23"><a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="w">      </span><span class="nt">nodeSecretNames</span><span class="p">:</span>
+</span><span id="__span-3-24"><a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a><span class="w">        </span><span class="nt">worker-2</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">node-remediation-fence-agents-worker-2</span>
+</span></code></pre></div>
+<p>and <code>nhc-workers</code> escalates:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="w">  </span><span class="nt">escalatingRemediations</span><span class="p">:</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">remediationTemplate</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="nv">FenceAgentsRemediationTemplate</span><span class="p p-Indicator">,</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">node-remediation-fence-agents</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">...</span><span class="p p-Indicator">}</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">      </span><span class="nt">order</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">      </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5m0s</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">remediationTemplate</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="nv">SelfNodeRemediationTemplate</span><span class="p p-Indicator">,</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">self-node-remediation-automatic-strategy-template</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">...</span><span class="p p-Indicator">}</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">      </span><span class="nt">order</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">      </span><span class="nt">timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5m0s</span>
+</span></code></pre></div>
+<p>Test the flags and credentials before you rely on them: on a host that has the agent and reaches the BMC, run it with the same flags and <code>--action=status</code>. When the template is written, Fence Agents Remediation 0.6 (the version Workload Availability 26.2 ships) checks only that it ships the agent. Everything else, including the Secrets, is read when a remediation runs: a wrong flag, a missing Secret or a flag set twice shows up only as a failed <code>FenceAgentsRemediation</code> on the first real node failure, while <code>config-fence-agents</code> and <code>ready</code> stay Compliant. From 0.7 the operator also checks these at admission.</p>
+<p>A change to the hub Secret reaches every cluster without a commit. <code>copySecretData</code> copies every key, so keep only credential flags in it. A flag set in both a Secret and <code>parameters</code> fails each remediation with <code>invalid multiple definition of FAR param</code>.</p>
+<div class="admonition note">
+<p class="admonition-title">Per-node flags only through <code>nodes</code></p>
+<p>The operator also accepts a shared value with a <code>{{.NodeName}}</code> placeholder, such as <code>--plug: '{{.NodeName}}'</code>, instead of per-node flags. The element doesn't: ACM would evaluate <code>{{</code> in <code>parameters</code>, and the render requires <code>nodes.&lt;node&gt;.parameters</code>.</p>
+</div>
+<h2 id="what-it-creates">What it creates<a class="headerlink" href="#what-it-creates" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Policy</th>
+<th>Templates</th>
+<th>Creates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>install-node-remediation-&lt;cluster&gt;</code></td>
+<td><code>install-nhc</code>, <code>install-nhc-ns</code>, <code>install-nhc-status</code></td>
+<td>Namespace <code>openshift-workload-availability</code> with the cluster-monitoring label, and Subscription <code>node-healthcheck-operator</code> on channel <code>stable</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>install-snr</code>, <code>install-snr-ns</code>, <code>install-snr-status</code></td>
+<td>Subscription <code>self-node-remediation</code>. Only while an enabled check lists <code>SelfNode</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>install-far</code>, <code>install-far-ns</code>, <code>install-far-status</code></td>
+<td>Subscription <code>fence-agents-remediation</code>. Only while an enabled check lists <code>FenceAgents</code></td>
+</tr>
+<tr>
+<td><code>config-node-remediation-&lt;cluster&gt;</code></td>
+<td><code>config-fence-agents</code></td>
+<td>The copied credential Secrets and <code>FenceAgentsRemediationTemplate</code> <code>node-remediation-fence-agents</code>. Only while a check lists <code>FenceAgents</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>config-node-health-checks</code></td>
+<td><code>NodeHealthCheck</code> <code>nhc-workers</code> and <code>nhc-control-plane</code>, for each enabled check. Waits for the remediators it uses</td>
+</tr>
+<tr>
+<td></td>
+<td><code>config-node-health-checks-removed</code></td>
+<td>Deletes the check of each <code>enabled: false</code> role. Only while one is off</td>
+</tr>
+<tr>
+<td><code>ready-node-remediation-&lt;cluster&gt;</code></td>
+<td><code>ready-node-health-checks</code></td>
+<td>Nothing. NonCompliant while an enabled check reports condition <code>Disabled</code> <code>True</code></td>
+</tr>
+</tbody>
+</table>
+<p>The element owns the checks, the fence agent template and the copied Secrets (<code>mustonlyhave</code>): a setting removed from Git is removed on the cluster, and a hand edit is reverted.</p>
+<div class="admonition note">
+<p class="admonition-title">One OperatorGroup for the namespace</p>
+<p>The three operators share <code>openshift-workload-availability</code> with the <a href="https://github.com/PolicyStack/PolicyStack/tree/main/stack/node-maintenance"><code>node-maintenance</code></a> element, and a namespace with two OperatorGroups breaks OLM. Every entry therefore names the OperatorGroup node-maintenance already creates, <code>node-maintenance-operator-group</code>, where Red Hat's procedures name it <code>workload-availability-operator-group</code>. Where the operators were installed by hand, <code>oc get operatorgroup -n openshift-workload-availability</code> likely shows Red Hat's name, which doesn't match. To adopt them, set <code>operatorGroup.name</code> to the existing name on all four entries, <code>nhc</code>, <code>snr</code> and <code>far</code> here and <code>node-maintenance</code> in that element, in the cluster's layer before turning the element on.</p>
+</div>
+<h2 id="ready">Ready<a class="headerlink" href="#ready" title="Permanent link">&para;</a></h2>
+<p><code>ready-node-health-checks</code> reports NonCompliant while a check has condition <code>Disabled</code> <code>True</code>. A disabled check remediates nothing. The reason says why:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>oc<span class="w"> </span>get<span class="w"> </span>nodehealthcheck<span class="w"> </span>-o<span class="w"> </span>custom-columns<span class="o">=</span>NAME:.metadata.name,PHASE:.status.phase,REASON:.status.reason,HEALTHY:.status.healthyNodes,OBSERVED:.status.observedNodes
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Reason</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ConflictingMachineHealthCheckDetected</code></td>
+<td>A MachineHealthCheck other than the installer's unmodified default exists</td>
+<td>Delete it, or restore the default. machine-health enabled, checks it left after being turned off (<a href="#moving-from-machine-health">Moving from machine-health</a>), or a hand-made check all cause it</td>
+</tr>
+<tr>
+<td><code>RemediationTemplateNotFound</code></td>
+<td>The template the check names doesn't exist</td>
+<td><code>oc get selfnoderemediationtemplate,fenceagentsremediationtemplate -n openshift-workload-availability</code>. Self Node Remediation creates its template when it installs</td>
+</tr>
+<tr>
+<td><code>RemediationTemplateInvalid</code></td>
+<td>The template is rejected</td>
+<td>Check <code>config-fence-agents</code> on the hub</td>
+</tr>
+</tbody>
+</table>
+<h2 id="turning-a-check-off">Turning a check off<a class="headerlink" href="#turning-a-check-off" title="Permanent link">&para;</a></h2>
+<p>Set <code>enabled: false</code> on the role. <code>config-node-health-checks-removed</code> deletes its NodeHealthCheck, and the role's nodes are no longer remediated. Keep the entry: deleting it outright leaves the check on the cluster, unmanaged. Both checks ship on, so values without <code>enabled: false</code> never render a delete.</p>
+<p>The operator refuses to delete or change the remediators of a check while it is remediating a node. ACM retries, and the change lands once the node recovers.</p>
+<h2 id="pausing-remediation">Pausing remediation<a class="headerlink" href="#pausing-remediation" title="Permanent link">&para;</a></h2>
+<p>NHC stops starting new remediations while its <code>spec.pauseRequests</code> lists anything, for example during planned maintenance. The element owns the checks (<code>mustonlyhave</code>), so under <code>enforce</code> it removes a <code>pauseRequests</code> set by hand on the next evaluation. For the window, set the cluster's layer to <code>stack.nodeRemediation.policies.config.remediationAction: inform</code>, then pause:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>oc<span class="w"> </span>patch<span class="w"> </span>nodehealthcheck<span class="w"> </span>nhc-workers<span class="w"> </span>--type<span class="w"> </span>merge<span class="w"> </span>-p<span class="w"> </span><span class="s1">'{"spec":{"pauseRequests":["maintenance"]}}'</span>
+</span></code></pre></div>
+<p>Afterwards, remove the override. The policy enforces again and removes the pause.</p>
+<h2 id="failure-cases">Failure cases<a class="headerlink" href="#failure-cases" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The Application fails to render with <code>turn off stack.machineHealth on this cluster</code>. Existing Policies stay as last synced</td>
+<td>machine-health is on in a layer of this cluster</td>
+<td><a href="#moving-from-machine-health">Moving from machine-health</a></td>
+</tr>
+<tr>
+<td><code>config-fence-agents</code> NonCompliant with a hub template error naming <code>copySecretData</code></td>
+<td>The hub Secret named by <code>credentials</code> doesn't exist in <code>pstack</code></td>
+<td>Create it. Until then no fence agent template is written, and <code>config-node-health-checks</code> waits for it, so no check is created at all</td>
+</tr>
+<tr>
+<td><code>config-fence-agents</code> NonCompliant with an admission error</td>
+<td>The operator rejected the template: an agent it doesn't ship, or an unparsable value. From 0.7 also a flag in both a Secret and <code>parameters</code>, or missing per-node flags</td>
+<td>Fix the key the message names</td>
+</tr>
+<tr>
+<td>A node stays <code>NotReady</code> and nothing happens</td>
+<td>Fewer than <code>minHealthy</code> nodes are healthy, the cluster is upgrading (workers), another control-plane node is already being remediated, or the check is disabled</td>
+<td><code>oc get nodehealthcheck nhc-workers -o yaml</code>: <code>status.healthyNodes</code> and <code>status.unhealthyNodes</code></td>
+</tr>
+<tr>
+<td>The node was fenced but a VM didn't restart</td>
+<td>Its <code>runStrategy</code> is <code>Manual</code> or <code>Halted</code></td>
+<td>Set <code>Always</code> or <code>RerunOnFailure</code></td>
+</tr>
+<tr>
+<td>Fencing through the BMC never succeeds: Self Node Remediation takes over each time, or with <code>[FenceAgents]</code> alone the node is never fenced</td>
+<td>Wrong or duplicate flags, wrong credentials, a missing Secret, or the BMC isn't reachable from the nodes</td>
+<td><code>oc get fenceagentsremediation -n openshift-workload-availability -o yaml</code> while a remediation runs; the operator's log shows the agent's output</td>
+</tr>
+</tbody>
+</table>
+<p>Removing <code>credentials</code> or a node's <code>credentials</code> stops managing its copied Secret, but the Secret stays on the cluster with the credentials in it. Delete it by hand:
+<code>oc delete secret -n openshift-workload-availability node-remediation-fence-agents-&lt;node&gt;</code>.</p>
+<h2 id="version">Version<a class="headerlink" href="#version" title="Permanent link">&para;</a></h2>
+<p>Every operator follows channel <code>stable</code>. Pin a CSV per layer as for any operator (<a href="../../guides/operators/#pinning">Operator versions</a>).</p>
+<p>Self Node Remediation and Fence Agents Remediation install only while a check uses them. Once no check does, they stay installed and unmanaged; uninstall them by hand (<a href="../../guides/operators/#stopping-and-uninstalling">Stopping and uninstalling</a>).</p>
+<h2 id="disconnected">Disconnected<a class="headerlink" href="#disconnected" title="Permanent link">&para;</a></h2>
+<p>Mirror <code>node-healthcheck-operator</code>, <code>self-node-remediation</code> and <code>fence-agents-remediation</code> from <code>redhat-operator-index</code>; the <code>imageset</code> subcommand adds the ones a cluster renders.</p>
+<h2 id="turning-it-off">Turning it off<a class="headerlink" href="#turning-it-off" title="Permanent link">&para;</a></h2>
+<p>Turning off the element deletes its Policies but nothing they created (<a href="../../concepts/removal/#what-happens-on-the-managed-cluster">Removal and pruning</a>): the checks keep remediating. To remove it, delete the checks first, then the fence agent template and its Secrets, then the operators:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>oc<span class="w"> </span>delete<span class="w"> </span>nodehealthcheck<span class="w"> </span>nhc-workers<span class="w"> </span>nhc-control-plane
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>oc<span class="w"> </span>delete<span class="w"> </span>fenceagentsremediationtemplate<span class="w"> </span>node-remediation-fence-agents<span class="w"> </span>-n<span class="w"> </span>openshift-workload-availability
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>oc<span class="w"> </span>delete<span class="w"> </span>secret<span class="w"> </span>-n<span class="w"> </span>openshift-workload-availability<span class="w"> </span>node-remediation-fence-agents<span class="w">  </span><span class="c1"># and node-remediation-fence-agents-&lt;node&gt; for each node with credentials</span>
+</span></code></pre></div>
+<p>Then uninstall each operator (<a href="../../guides/operators/#stopping-and-uninstalling">Stopping and uninstalling</a>). Leave the namespace if node-maintenance is on.</p>
+<h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="https://docs.redhat.com/en/documentation/workload_availability_for_red_hat_openshift/26.2/html/remediation_fencing_and_maintenance/node-health-check-operator">Remediating nodes with Node Health Checks</a>, Workload Availability 26.2</li>
+<li><a href="https://docs.redhat.com/en/documentation/workload_availability_for_red_hat_openshift/26.2/html/remediation_fencing_and_maintenance/self-node-remediation-operator-remediate-nodes">Using Self Node Remediation</a>, Workload Availability 26.2</li>
+<li><a href="https://docs.redhat.com/en/documentation/workload_availability_for_red_hat_openshift/26.2/html/remediation_fencing_and_maintenance/fence-agents-remediation-operator-remediate-nodes">Using Fence Agents Remediation</a>, Workload Availability 26.2</li>
+<li><a href="https://docs.redhat.com/en/documentation/workload_availability_for_red_hat_openshift/25.9/html/remediation_fencing_and_maintenance/about-node-remediation-fencing-maintenance">About node remediation, fencing, and maintenance</a>, Workload Availability 25.9</li>
+<li><a href="https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/virtualization/installing">Cluster high availability options</a>, OpenShift Virtualization 4.20</li>
+<li><a href="https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/virtualization/nodes">Nodes: run strategies and eviction</a>, OpenShift Virtualization 4.20</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../nfd/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Node Feature Discovery">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Node Feature Discovery
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../nvidia-gpu/" class="md-footer__link md-footer__link--next" aria-label="Next: NVIDIA GPU">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                NVIDIA GPU
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+      
+<div class="md-progress" data-md-component="progress" role="progressbar" aria-label="Loading"></div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+          
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.edit","content.code.annotate","content.code.copy","content.code.select","content.tabs.link","content.tooltips","navigation.footer","navigation.instant","navigation.instant.progress","navigation.sections","navigation.tabs","navigation.tabs.sticky","navigation.top","search.highlight","toc.integrate"],"redirect":"../../redirect.json","search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"alias":true,"provider":"mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.9e76c64c.min.js"></script>
+      
+      
+    
+  </body>
+</html>

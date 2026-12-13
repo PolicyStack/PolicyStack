@@ -78,44 +78,55 @@ jobs:
             exit 1
           fi
 
-  # tools/validator: lint, the Go tests, the stable gate's tests, and crds/ against the files the
-  # Makefile pins.
+  # tools/validator, in three parallel legs: lint with crds/ against the files the Makefile pins, the
+  # Go tests, and the stable gate's tests.
   validator:
-    name: validator
+    name: validator (${{ matrix.check }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: lint
+            tools: go golangci-lint # mise.upstream.toml pins golangci-lint.
+          - check: test
+            tools: go helm
+          - check: stable-gate
+            tools: go helm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # mise.upstream.toml pins golangci-lint.
       - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           mise_env: upstream
-          install_args: go helm golangci-lint
+          install_args: ${{ matrix.tools }}
 
+      # One cache per leg: each builds different packages, and same-key legs race to save.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ hashFiles('tools/validator/go.sum') }}
-          restore-keys: go-${{ runner.os }}-
+          key: go-${{ runner.os }}-${{ matrix.check }}-${{ hashFiles('tools/validator/go.sum') }}
+          restore-keys: go-${{ runner.os }}-${{ matrix.check }}-
 
       # golangci-lint (gofmt and goimports included), go mod tidy -diff, govulncheck.
-      - run: make -C tools/validator lint
+      - if: matrix.check == 'lint'
+        run: make -C tools/validator lint
 
-      - run: make -C tools/validator test
+      - if: matrix.check == 'test'
+        run: make -C tools/validator test
 
       # .github/scripts/stable-gate.sh against one edited clone per case (docs/contributing.md#stable).
-      - name: Stable gate
-        if: ${{ !cancelled() }}
+      - if: matrix.check == 'stable-gate'
         run: make -C tools/validator build && .github/scripts/stable-gate-test.sh
 
       # A changed CRD pin without the refetched files, or an edited file under crds/.
       - name: CRDs match their pins
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.check == 'lint' }}
         run: |
           make -C tools/validator crds
           if [[ -n $(git status --porcelain -- tools/validator/crds) ]]; then
